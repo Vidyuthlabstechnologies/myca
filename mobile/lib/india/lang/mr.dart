@@ -2300,4 +2300,9 @@ const marathi = <String, String>{
   'Characters 3 to 12 of a GSTIN are the PAN, and these are not a PAN.': 'GSTIN चे अक्षर 3 ते 12 म्हणजे PAN, आणि हे PAN नाही.',
   'This GSTIN has a character that cannot be there.': 'या GSTIN मध्ये असे अक्षर आहे जे तिथे असू शकत नाही.',
   'The last character of this GSTIN does not match the rest. Check it with the customer.': 'या GSTIN चे शेवटचे अक्षर बाकीच्याशी जुळत नाही. ग्राहकाकडून तपासून घ्या.',
+  'App tour': 'ॲप टूर',
+  'A 2-minute walk-through with a voice. You can pick your language.': 'आवाजासह 2 मिनिटांची सफर. भाषा तुम्ही निवडू शकता.',
+  'Voice on': 'आवाज चालू',
+  'Voice off': 'आवाज बंद',
+  'No voice for this language on this phone. Reading is on.': 'या फोनमध्ये या भाषेचा आवाज नाही. वाचून समजून घ्या.',
 };

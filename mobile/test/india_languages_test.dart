@@ -43,7 +43,7 @@ void main() {
         expect(placeholders(entry.value), placeholders(entry.key), reason: '${entry.key} => ${entry.value}');
       }
     });
-    if (language.code != 'hi') {
+    if (language.code != 'hi' && !language.tourOnly) {
       test('${language.englishName} is either not started or keeps up with Hindi, and has no line Hindi lacks', () {
         if (language.table.isEmpty) return;
         final missing = hindi.keys.toSet().difference(language.table.keys.toSet());
@@ -144,9 +144,10 @@ void main() {
     });
   }
 
-  test('India launches with English, Hindi and Marathi, and another regional language is offered only once it is marked reviewed', () {
-    expect([for (final language in indiaOfferedLanguages) language.code], ['en', 'hi', 'mr']);
-    for (final language in indiaLanguages.where((language) => !['en', 'hi', 'mr'].contains(language.code))) {
+  test('India launches with English, Hindi, Marathi, Tamil, Telugu and Kannada; any other language is offered only once it is marked reviewed, and Malayalam is for the tour only', () {
+    expect([for (final language in indiaOfferedLanguages) language.code], ['en', 'hi', 'mr', 'ta', 'te', 'kn']);
+    expect([for (final language in indiaTourLanguages) language.code], ['en', 'hi', 'mr', 'ta', 'te', 'kn', 'ml']);
+    for (final language in indiaLanguages.where((language) => !['en', 'hi', 'mr', 'ta', 'te', 'kn'].contains(language.code))) {
       expect(language.table, isNotEmpty, reason: language.englishName);
       expect(language.offered, language.reviewed, reason: language.englishName);
       expect(indiaChosenLocale(language.code), language.reviewed ? language.locale : isNull, reason: language.englishName);
@@ -164,8 +165,8 @@ void main() {
     expect(hindi.keys.toSet().difference(indiaLanguage('mr').table.keys.toSet()), isEmpty);
   });
 
-  testWidgets('a Tamil phone opens the India app in English until Tamil is reviewed', (tester) async {
-    tester.platformDispatcher.localesTestValue = const [Locale('ta', 'IN')];
+  testWidgets('the language list offers the launch languages and not the ones still unreviewed', (tester) async {
+    tester.platformDispatcher.localesTestValue = const [Locale('fr', 'FR')];
     addTearDown(tester.platformDispatcher.clearLocalesTestValue);
     await tester.pumpWidget(MycaApp(state: testState(FakeMycaApi(signedIn: true))));
     await tester.pumpAndSettle();
@@ -174,7 +175,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('in.language.hi')), findsOneWidget);
     expect(find.byKey(const Key('in.language.mr')), findsOneWidget);
-    for (final code in ['gu', 'ta', 'te', 'kn', 'bn']) {
+    for (final code in ['ta', 'te', 'kn']) {
+      expect(find.byKey(Key('in.language.$code')), findsOneWidget);
+    }
+    for (final code in ['gu', 'bn', 'ml']) {
       expect(find.byKey(Key('in.language.$code')), findsNothing);
     }
     expect(tester.takeException(), isNull);

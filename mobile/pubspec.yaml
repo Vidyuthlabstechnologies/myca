@@ -62,6 +62,7 @@ dependencies:
     path: ../design/flutter/myca_fonts_arabic
   crypto: ^3.0.8
   sign_in_with_apple: ^8.2.0
+  flutter_tts: ^4.2.5
 
 dev_dependencies:
   flutter_test:

@@ -51,6 +51,7 @@ import 'theme.dart';
 import 'us/us_text_scaler.dart';
 import 'tour/tour.dart';
 import 'tour/tour_coach.dart';
+import 'tour/tour_voice.dart';
 import 'uae/uae_cloud_strings.dart';
 import 'uae/uae_format.dart';
 import 'uae/uae_strings.dart';
@@ -141,9 +142,10 @@ const _myDelegates = [MyStrings.delegate, ...MycaDesign.localizationsDelegates];
 Locale? _myLocale(String language) => MyStrings.supportedLanguages.contains(language) ? Locale(language, 'MY') : null;
 
 class MycaApp extends StatefulWidget {
-  const MycaApp({super.key, required this.state});
+  const MycaApp({super.key, required this.state, this.voice});
 
   final AppState state;
+  final TourVoice? voice;
 
   @override
   State<MycaApp> createState() => _MycaAppState();
@@ -151,7 +153,7 @@ class MycaApp extends StatefulWidget {
 
 class _MycaAppState extends State<MycaApp> with WidgetsBindingObserver {
   final _navigator = GlobalKey<NavigatorState>();
-  late final _tour = TourController(navigator: _navigator, onFinished: _tourFinished, shareText: widget.state.shareText);
+  late final _tour = TourController(navigator: _navigator, onFinished: _tourFinished, languageChoice: widget.state.languageChoice, voice: widget.voice, shareText: widget.state.shareText);
   final _messenger = GlobalKey<ScaffoldMessengerState>();
   bool _openingShared = false;
 
