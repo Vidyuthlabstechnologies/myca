@@ -50,6 +50,7 @@ import 'shared_file.dart';
 import 'theme.dart';
 import 'us/us_text_scaler.dart';
 import 'tour/tour.dart';
+import 'widgets/wallpaper.dart';
 import 'tour/tour_coach.dart';
 import 'tour/tour_voice.dart';
 import 'uae/uae_cloud_strings.dart';
@@ -242,7 +243,7 @@ class _MycaAppState extends State<MycaApp> with WidgetsBindingObserver {
                 children: [
                   if (child != null) _Readable(us: widget.state.edition == 'US', child: child),
                   if (_tour.coaching && !widget.state.locked) TourCoach(tour: _tour),
-                  if (widget.state.locked) AppScope(state: widget.state, child: const LockScreen()),
+                  if (widget.state.locked) AppScope(state: widget.state, child: const MycaWallpaper(child: LockScreen())),
                 ],
                 );
               },

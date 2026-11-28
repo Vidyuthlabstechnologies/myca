@@ -2087,4 +2087,5 @@ const telugu = <String, String>{
   'Voice on': 'వాయిస్ ఆన్',
   'Voice off': 'వాయిస్ ఆఫ్',
   'No voice for this language on this phone. Reading is on.': 'ఈ ఫోన్‌లో ఈ భాషకు వాయిస్ లేదు. చదివి తెలుసుకోండి.',
+  'Tour language': 'టూర్ భాష',
 };

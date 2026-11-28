@@ -152,15 +152,7 @@ class _CoachCardState extends State<_CoachCard> {
                           children: [
                             Expanded(
                               child: Text(
-                                inFormat(
-                                  context,
-                                  '{name} · {step} of {count}',
-                                  {
-                                    'name': Bahi.name,
-                                    'step': tour.index + 1,
-                                    'count': tour.count,
-                                  },
-                                ),
+                                inFormat(context, '{name} · {step} of {count}', {'name': Bahi.name, 'step': tour.index + 1, 'count': tour.count}),
                                 style: text.labelSmall?.copyWith(
                                   color: Palette.accent,
                                 ),
@@ -232,10 +224,7 @@ class _CoachCardState extends State<_CoachCard> {
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(
-                  inText(
-                    context,
-                    'No voice for this language on this phone. Reading is on.',
-                  ),
+                  inText(context, 'No voice for this language on this phone. Reading is on.'),
                   key: const Key('tour.voice.none'),
                   style: text.bodySmall?.copyWith(color: Palette.muted),
                 ),
@@ -332,10 +321,7 @@ Future<void> showTourLanguageSheet(
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-              child: Text(
-                'Tour language',
-                style: Theme.of(sheet).textTheme.titleMedium,
-              ),
+              child: Text(inText(context, 'Tour language'), style: Theme.of(sheet).textTheme.titleMedium),
             ),
             ListTile(
               key: const Key('tour.lang.app'),

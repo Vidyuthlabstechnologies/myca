@@ -4,6 +4,7 @@ import 'api/models.dart';
 import 'india/india_strings.dart';
 import 'marks.dart';
 import 'theme.dart';
+import 'widgets/glass.dart';
 import 'uae/uae_edition.dart';
 import 'uae/uae_strings.dart';
 
@@ -62,28 +63,45 @@ class TintTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final glyph = mark;
-    final p = paletteOf(context);
+    if (!glassLook(context)) {
+      final p = paletteOf(context);
+      return Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: glyph == null ? p.sunken : p.surface,
+          borderRadius: BorderRadius.circular(glyph == null ? size : radiusControl),
+          border: glyph == null ? null : Border.all(color: p.line),
+        ),
+        child: glyph != null
+            ? MarkIcon(mark: glyph, color: toneOf(context, tint.stroke), size: size * 0.55)
+            : Text(letter ?? '', style: TextStyle(color: p.ink, fontSize: size * 0.4, fontWeight: FontWeight.w500)),
+      );
+    }
+    final colors = switch (tint) {
+      Tint.sales => const [Color(0xFF4FB98A), Color(0xFF1B5E3F)],
+      Tint.purchases => const [Color(0xFF7FC3E6), Color(0xFF2C7DA6)],
+      Tint.taxes => const [Color(0xFFF6C560), Color(0xFFC98A14)],
+      Tint.ask => const [Color(0xFF4FB98A), Color(0xFF1B5E3F)],
+      Tint.expense => const [Color(0xFFFF9B7F), Color(0xFFD24A2B)],
+      Tint.urgent => const [Color(0xFFE8554A), Color(0xFFA2271F)],
+    };
+    final fills = glyph == null ? const [Color(0xFF1F7A56), Color(0xFF14472F)] : colors;
+    final corner = BorderRadius.circular(glyph == null ? size : size * 0.32);
     return Container(
       width: size,
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: glyph == null ? p.sunken : p.surface,
-        borderRadius: BorderRadius.circular(
-          glyph == null ? size : radiusControl,
-        ),
-        border: glyph == null ? null : Border.all(color: p.line),
+        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: fills),
+        borderRadius: corner,
+        boxShadow: [BoxShadow(color: colors.last.withValues(alpha: 0.4), blurRadius: 10, offset: const Offset(0, 5), spreadRadius: -4)],
       ),
+      foregroundDecoration: BoxDecoration(borderRadius: corner, border: Border.all(color: Colors.white.withValues(alpha: 0.35))),
       child: glyph != null
-          ? MarkIcon(mark: glyph, color: toneOf(context, tint.stroke), size: size * 0.55)
-          : Text(
-              letter ?? '',
-              style: TextStyle(
-                color: p.ink,
-                fontSize: size * 0.4,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
+          ? MarkIcon(mark: glyph, color: Colors.white, size: size * 0.55)
+          : Text(letter ?? '', style: TextStyle(color: Colors.white, fontSize: size * 0.4, fontWeight: FontWeight.w600)),
     );
   }
 }
@@ -125,13 +143,7 @@ class Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: paletteOf(context).surface,
-        borderRadius: BorderRadius.circular(radiusCard),
-        border: Border.all(color: paletteOf(context).line),
-      ),
+    return GlassSurface(
       child: Column(
         children: [
           for (var i = 0; i < children.length; i++) ...[
@@ -167,7 +179,7 @@ class RowCard extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final big = MediaQuery.textScalerOf(context).scale(14) / 14 > 1.3;
     return Material(
-      color: paletteOf(context).surface,
+      color: glassLook(context) ? Colors.transparent : paletteOf(context).surface,
       child: InkWell(
         onTap: onTap,
         child: Padding(

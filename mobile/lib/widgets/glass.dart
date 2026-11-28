@@ -125,3 +125,72 @@ Future<T?> showMycaSheet<T>({
     clipBehavior: Clip.none,
   );
 }
+
+class GlassSurface extends StatelessWidget {
+  const GlassSurface({super.key, required this.child, this.radius = 22, this.padding, this.tint, this.blur = 22});
+
+  final Widget child;
+  final double radius;
+  final EdgeInsetsGeometry? padding;
+  final Color? tint;
+  final double blur;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = paletteOf(context);
+    if (!glassLook(context)) {
+      return DecoratedBox(
+        decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(radiusCard), border: Border.all(color: p.line)),
+        child: ClipRRect(borderRadius: BorderRadius.circular(radiusCard), child: padding == null ? child : Padding(padding: padding!, child: child)),
+      );
+    }
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final solid = glassIsSolid(context);
+    final shape = BorderRadius.circular(radius);
+    final base = dark ? const Color(0xFF182420).withValues(alpha: 0.5) : Colors.white.withValues(alpha: 0.6);
+    final fill = solid
+        ? p.surface
+        : tint == null
+            ? base
+            : Color.alphaBlend(tint!.withValues(alpha: dark ? 0.18 : 0.35), base);
+    final body = DecoratedBox(
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: shape,
+        border: Border.all(color: solid ? p.line : Colors.white.withValues(alpha: dark ? 0.16 : 0.8)),
+      ),
+      child: padding == null ? child : Padding(padding: padding!, child: child),
+    );
+    return CustomPaint(
+      painter: solid ? null : _OutsideShadow(radius: radius, strong: dark),
+      child: ClipRRect(
+        borderRadius: shape,
+        child: solid ? body : BackdropFilter(filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur), child: body),
+      ),
+    );
+  }
+}
+
+class _OutsideShadow extends CustomPainter {
+  const _OutsideShadow({required this.radius, required this.strong});
+
+  final double radius;
+  final bool strong;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final card = RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(radius));
+    canvas.save();
+    canvas.clipPath(Path.combine(PathOperation.difference, Path()..addRect((Offset.zero & size).inflate(80)), Path()..addRRect(card)));
+    canvas.drawRRect(
+      card.shift(const Offset(0, 10)),
+      Paint()
+        ..color = const Color(0xFF0E3B2B).withValues(alpha: strong ? 0.55 : 0.2)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 14),
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_OutsideShadow old) => old.radius != radius || old.strong != strong;
+}

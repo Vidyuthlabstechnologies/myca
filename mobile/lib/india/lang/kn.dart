@@ -2087,4 +2087,5 @@ const kannada = <String, String>{
   'Voice on': 'ಧ್ವನಿ ಆನ್',
   'Voice off': 'ಧ್ವನಿ ಆಫ್',
   'No voice for this language on this phone. Reading is on.': 'ಈ ಫೋನ್‌ನಲ್ಲಿ ಈ ಭಾಷೆಗೆ ಧ್ವನಿ ಇಲ್ಲ. ಓದಿ ತಿಳಿದುಕೊಳ್ಳಿ.',
+  'Tour language': 'ಟೂರ್ ಭಾಷೆ',
 };

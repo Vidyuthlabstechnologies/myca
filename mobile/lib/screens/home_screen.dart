@@ -18,6 +18,7 @@ import '../tour/tour.dart';
 import '../theme.dart';
 import '../uae/uae_strings.dart';
 import '../widgets.dart';
+import '../widgets/glass.dart';
 import 'ask_screen.dart';
 import 'bank_screen.dart';
 import 'books_check_screen.dart';
@@ -181,6 +182,11 @@ class _HomeScreenState extends State<HomeScreen> {
         onPressed: () => showNewEntrySheet(context),
         icon: const Icon(Icons.add, size: 20),
         label: Text(s.newEntry),
+        elevation: 0,
+        focusElevation: 0,
+        hoverElevation: 0,
+        highlightElevation: 0,
+        shape: const StadiumBorder(side: BorderSide(color: Color(0x33FFFFFF))),
       ),
       body: RefreshIndicator(
         onRefresh: state.refresh,
@@ -532,9 +538,8 @@ class _UsTaxesPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return Material(
-      color: Palette.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radiusCard), side: BorderSide(color: Palette.line)),
+    return GlassSurface(child: Material(
+      color: Colors.transparent,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -557,7 +562,7 @@ class _UsTaxesPanel extends StatelessWidget {
           ),
         ),
       ),
-    );
+    ));
   }
 }
 
@@ -591,9 +596,8 @@ class _SalesTaxPanel extends StatelessWidget {
         : first?.lastPeriod == null
         ? '${first?.state}: no period has ended yet.'
         : '${first!.state} ${salesTaxPeriodWords(first.lastPeriod!)}';
-    return Material(
-      color: Palette.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radiusCard), side: BorderSide(color: Palette.line)),
+    return GlassSurface(child: Material(
+      color: Colors.transparent,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -621,7 +625,7 @@ class _SalesTaxPanel extends StatelessWidget {
           ),
         ),
       ),
-    );
+    ));
   }
 }
 
@@ -659,12 +663,8 @@ class _TodayPanel extends StatelessWidget {
         : data == null
         ? ''
         : inText(context, 'No returns overdue and nothing waiting on you.');
-    return Material(
-      color: Palette.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(radiusCard),
-        side: BorderSide(color: Palette.line),
-      ),
+    return GlassSurface(child: Material(
+      color: Colors.transparent,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -765,7 +765,7 @@ class _TodayPanel extends StatelessWidget {
           ],
         ),
       ),
-    );
+    ));
   }
 }
 
@@ -833,12 +833,7 @@ class _SummaryPanel extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final s = UaeStrings.of(context);
     final owed = summary.customers;
-    return Container(
-      decoration: BoxDecoration(
-        color: Palette.surface,
-        borderRadius: BorderRadius.circular(radiusCard),
-        border: Border.all(color: Palette.line),
-      ),
+    return GlassSurface(
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
