@@ -23,7 +23,11 @@ class TourCoach extends StatelessWidget {
     final lang = tour.language;
     final card = lang == null
         ? _CoachCard(tour: tour, step: step)
-        : Localizations.override(context: context, locale: indiaLanguage(lang).locale, child: _CoachCard(tour: tour, step: step));
+        : Localizations.override(
+            context: context,
+            locale: indiaLanguage(lang).locale,
+            child: _CoachCard(tour: tour, step: step),
+          );
     return Positioned(
       left: 0,
       right: 0,
@@ -36,7 +40,9 @@ class TourCoach extends StatelessWidget {
           duration: const Duration(milliseconds: 180),
           child: Center(
             child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: wide ? 520 : double.infinity),
+              constraints: BoxConstraints(
+                maxWidth: wide ? 520 : double.infinity,
+              ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: AnimatedSwitcher(
@@ -44,11 +50,17 @@ class TourCoach extends StatelessWidget {
                   transitionBuilder: (child, animation) => FadeTransition(
                     opacity: animation,
                     child: SlideTransition(
-                      position: Tween(begin: Offset(0, top ? -0.08 : 0.08), end: Offset.zero).animate(animation),
+                      position: Tween(
+                        begin: Offset(0, top ? -0.08 : 0.08),
+                        end: Offset.zero,
+                      ).animate(animation),
                       child: child,
                     ),
                   ),
-                  child: KeyedSubtree(key: ValueKey('${tour.index}-${tour.language}'), child: card),
+                  child: KeyedSubtree(
+                    key: ValueKey('${tour.index}-${tour.language}'),
+                    child: card,
+                  ),
                 ),
               ),
             ),
@@ -81,7 +93,8 @@ class _CoachCardState extends State<_CoachCard> {
     super.didChangeDependencies();
     if (_quiet != null) return;
     final spoken = step.say(context);
-    if (!MediaQuery.of(context).accessibleNavigation) unawaited(tour.speak(spoken, indiaLang(context)));
+    if (!MediaQuery.of(context).accessibleNavigation)
+      unawaited(tour.speak(spoken, indiaLang(context)));
     final words = spoken.split(' ').length;
     _quiet = Timer(Duration(milliseconds: (words * 140).clamp(900, 3200)), () {
       if (mounted) setState(() => _talking = false);
@@ -107,8 +120,16 @@ class _CoachCardState extends State<_CoachCard> {
           borderRadius: BorderRadius.circular(20),
           border: Border.all(color: Palette.line),
           boxShadow: const [
-            BoxShadow(color: Color(0x1F15181B), blurRadius: 24, offset: Offset(0, 10)),
-            BoxShadow(color: Color(0x0F15181B), blurRadius: 4, offset: Offset(0, 1)),
+            BoxShadow(
+              color: Color(0x1F15181B),
+              blurRadius: 24,
+              offset: Offset(0, 10),
+            ),
+            BoxShadow(
+              color: Color(0x0F15181B),
+              blurRadius: 4,
+              offset: Offset(0, 1),
+            ),
           ],
         ),
         padding: const EdgeInsets.fromLTRB(10, 12, 14, 10),
@@ -127,14 +148,79 @@ class _CoachCardState extends State<_CoachCard> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          inFormat(context, '{name} · {step} of {count}', {'name': Bahi.name, 'step': tour.index + 1, 'count': tour.count}),
-                          style: text.labelSmall?.copyWith(color: Palette.accent),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                inFormat(
+                                  context,
+                                  '{name} · {step} of {count}',
+                                  {
+                                    'name': Bahi.name,
+                                    'step': tour.index + 1,
+                                    'count': tour.count,
+                                  },
+                                ),
+                                style: text.labelSmall?.copyWith(
+                                  color: Palette.accent,
+                                ),
+                              ),
+                            ),
+                            if (tour.index == 0)
+                              Semantics(
+                                label: inText(context, 'Language'),
+                                button: true,
+                                child: IconButton(
+                                  key: const Key('tour.language'),
+                                  constraints: const BoxConstraints(
+                                    minWidth: 48,
+                                    minHeight: 44,
+                                  ),
+                                  icon: const Icon(Icons.translate),
+                                  onPressed: () {
+                                    final inside =
+                                        tour.navigator.currentContext;
+                                    if (inside != null)
+                                      showTourLanguageSheet(inside, tour);
+                                  },
+                                ),
+                              ),
+                            IconButton(
+                              key: const Key('tour.voice'),
+                              constraints: const BoxConstraints(
+                                minWidth: 48,
+                                minHeight: 44,
+                              ),
+                              icon: Semantics(
+                                label: tour.muted
+                                    ? inText(context, 'Voice off')
+                                    : inText(context, 'Voice on'),
+                                child: Icon(
+                                  tour.muted
+                                      ? Icons.volume_off
+                                      : Icons.volume_up,
+                                ),
+                              ),
+                              onPressed: () {
+                                tour.toggleVoice();
+                                if (!tour.muted)
+                                  unawaited(
+                                    tour.speak(
+                                      step.say(context),
+                                      indiaLang(context),
+                                    ),
+                                  );
+                              },
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 4),
                         Semantics(
                           liveRegion: true,
-                          child: Text(step.say(context), style: text.bodyLarge?.copyWith(height: 1.38)),
+                          child: Text(
+                            step.say(context),
+                            style: text.bodyLarge?.copyWith(height: 1.38),
+                          ),
                         ),
                       ],
                     ),
@@ -145,7 +231,14 @@ class _CoachCardState extends State<_CoachCard> {
             if (tour.voiceUnavailable && !tour.muted)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
-                child: Text(inText(context, 'No voice for this language on this phone. Reading is on.'), key: const Key('tour.voice.none'), style: text.bodySmall?.copyWith(color: Palette.muted)),
+                child: Text(
+                  inText(
+                    context,
+                    'No voice for this language on this phone. Reading is on.',
+                  ),
+                  key: const Key('tour.voice.none'),
+                  style: text.bodySmall?.copyWith(color: Palette.muted),
+                ),
               ),
             const SizedBox(height: 8),
             _Progress(index: tour.index, count: tour.count),
@@ -156,47 +249,35 @@ class _CoachCardState extends State<_CoachCard> {
               spacing: 8,
               overflowSpacing: 4,
               children: [
-                if (tour.index == 0)
-                  Semantics(
-                    label: inText(context, 'Language'),
-                    button: true,
-                    child: IconButton(
-                      key: const Key('tour.language'),
-                      constraints: const BoxConstraints(minWidth: 48, minHeight: 44),
-                      icon: const Icon(Icons.translate),
-                      onPressed: () {
-                        final inside = tour.navigator.currentContext;
-                        if (inside != null) showTourLanguageSheet(inside, tour);
-                      },
-                    ),
-                  ),
-                IconButton(
-                  key: const Key('tour.voice'),
-                  constraints: const BoxConstraints(minWidth: 48, minHeight: 44),
-                  icon: Semantics(label: tour.muted ? inText(context, 'Voice off') : inText(context, 'Voice on'), child: Icon(tour.muted ? Icons.volume_off : Icons.volume_up)),
-                  onPressed: () {
-                    tour.toggleVoice();
-                    if (!tour.muted) unawaited(tour.speak(step.say(context), indiaLang(context)));
-                  },
-                ),
                 TextButton(
                   onPressed: () => tour.finish(),
-                  style: TextButton.styleFrom(foregroundColor: Palette.muted, minimumSize: const Size(48, 44)),
+                  style: TextButton.styleFrom(
+                    foregroundColor: Palette.muted,
+                    minimumSize: const Size(48, 44),
+                  ),
                   child: Text(inText(context, 'End tour')),
                 ),
                 if (step.showMe != null)
                   OutlinedButton(
                     onPressed: tour.showMe,
-                    style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 44),
+                    ),
                     child: Text(inText(context, 'Show me')),
                   ),
                 FilledButton(
                   onPressed: tour.next,
                   style: FilledButton.styleFrom(
                     minimumSize: const Size(0, 44),
-                    backgroundColor: step.wait == TourWait.next ? Palette.accent : Palette.ink,
+                    backgroundColor: step.wait == TourWait.next
+                        ? Palette.accent
+                        : Palette.ink,
                   ),
-                  child: Text(step.wait == TourWait.next ? step.nextLabel(context) : inText(context, 'Skip ahead')),
+                  child: Text(
+                    step.wait == TourWait.next
+                        ? step.nextLabel(context)
+                        : inText(context, 'Skip ahead'),
+                  ),
                 ),
               ],
             ),
@@ -233,7 +314,10 @@ class _Progress extends StatelessWidget {
   }
 }
 
-Future<void> showTourLanguageSheet(BuildContext context, TourController tour) async {
+Future<void> showTourLanguageSheet(
+  BuildContext context,
+  TourController tour,
+) async {
   final current = tour.language ?? '';
   tour.hide(true);
   final picked = await showModalBottomSheet<String>(
@@ -248,7 +332,10 @@ Future<void> showTourLanguageSheet(BuildContext context, TourController tour) as
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-              child: Text('Tour language', style: Theme.of(sheet).textTheme.titleMedium),
+              child: Text(
+                'Tour language',
+                style: Theme.of(sheet).textTheme.titleMedium,
+              ),
             ),
             ListTile(
               key: const Key('tour.lang.app'),
@@ -260,8 +347,12 @@ Future<void> showTourLanguageSheet(BuildContext context, TourController tour) as
               ListTile(
                 key: Key('tour.lang.${language.code}'),
                 title: Text(language.nativeName),
-                subtitle: language.code == 'en' ? null : Text(language.englishName),
-                trailing: language.code == current ? const Icon(Icons.check) : null,
+                subtitle: language.code == 'en'
+                    ? null
+                    : Text(language.englishName),
+                trailing: language.code == current
+                    ? const Icon(Icons.check)
+                    : null,
                 onTap: () => Navigator.of(sheet).pop(language.code),
               ),
             const SizedBox(height: 8),
