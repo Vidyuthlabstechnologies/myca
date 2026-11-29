@@ -203,7 +203,7 @@ BoxDecoration glassPlate(BuildContext context, {double radius = radiusCard}) {
   final solid = glassIsSolid(context);
   return BoxDecoration(
     color: solid ? p.surface : (dark ? const Color(0xFF182420).withValues(alpha: 0.62) : Colors.white.withValues(alpha: 0.7)),
-    borderRadius: BorderRadius.circular(22),
+    borderRadius: BorderRadius.circular(solid ? radius : 22),
     border: Border.all(color: solid ? p.line : Colors.white.withValues(alpha: dark ? 0.16 : 0.8)),
   );
 }
@@ -213,11 +213,11 @@ class FabFade extends StatelessWidget {
 
   final Widget child;
 
-  static const dock = 88.0;
+  static const dock = 72.0;
 
   @override
   Widget build(BuildContext context) {
-    if (!glassLook(context)) return child;
+    if (!glassLook(context) || MediaQuery.sizeOf(context).height < 480) return child;
     return Column(
       children: [
         Expanded(
