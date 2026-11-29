@@ -2305,4 +2305,5 @@ const marathi = <String, String>{
   'Voice on': 'आवाज चालू',
   'Voice off': 'आवाज बंद',
   'No voice for this language on this phone. Reading is on.': 'या फोनमध्ये या भाषेचा आवाज नाही. वाचून समजून घ्या.',
+  'Tour language': 'टूरची भाषा',
 };

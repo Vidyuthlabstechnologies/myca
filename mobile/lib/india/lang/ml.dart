@@ -283,4 +283,5 @@ const malayalam = <String, String>{
   'Voice off': 'ശബ്ദം ഓഫ്',
   'No voice for this language on this phone. Reading is on.': 'ഈ ഫോണിൽ ഈ ഭാഷയുടെ ശബ്ദമില്ല. വായിച്ച് മനസ്സിലാക്കൂ.',
   'Take a 2-minute tour first': 'ആദ്യം 2 മിനിറ്റ് ടൂർ എടുക്കൂ',
+  'Tour language': 'ടൂർ ഭാഷ',
 };

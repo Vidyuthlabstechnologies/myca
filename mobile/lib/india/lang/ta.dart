@@ -2087,4 +2087,5 @@ const tamil = <String, String>{
   'Voice on': 'குரல் ஆன்',
   'Voice off': 'குரல் ஆஃப்',
   'No voice for this language on this phone. Reading is on.': 'இந்த போனில் இந்த மொழிக்கு குரல் இல்லை. படித்துப் புரிந்துகொள்ளுங்கள்.',
+  'Tour language': 'டூர் மொழி',
 };

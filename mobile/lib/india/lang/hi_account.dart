@@ -189,4 +189,5 @@ const hiAccount = <String, String>{
   'Voice on': 'आवाज़ चालू',
   'Voice off': 'आवाज़ बंद',
   'No voice for this language on this phone. Reading is on.': 'इस फ़ोन में इस भाषा की आवाज़ नहीं है। पढ़कर समझें।',
+  'Tour language': 'टूर की भाषा',
 };
