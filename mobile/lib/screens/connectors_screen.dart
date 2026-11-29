@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/glass.dart';
 
 import '../api/myca_api.dart';
 import '../app_state.dart';
@@ -356,14 +357,7 @@ class _ConnectorCardState extends State<ConnectorCard> {
     final fields = editableFields(view);
     final status = connectorStatus(context, view);
     final pullLabel = connectorPullLabel(context, view.channel);
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Palette.surface,
-        borderRadius: BorderRadius.circular(radiusCard),
-        border: Border.all(color: Palette.line),
-      ),
-      child: Column(
+    return GlassSurface(padding: const EdgeInsets.all(16), child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(view.title, style: text.titleMedium),
@@ -445,7 +439,6 @@ class _ConnectorCardState extends State<ConnectorCard> {
             ),
           ],
         ],
-      ),
-    );
+      ));
   }
 }

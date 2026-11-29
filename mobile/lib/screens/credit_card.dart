@@ -205,14 +205,7 @@ class _CreditCardState extends State<CreditCard> {
       future: _check,
       builder: (context, state) {
         final check = state.data;
-        return Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: Palette.surface,
-            borderRadius: BorderRadius.circular(radiusCard),
-            border: Border.all(color: Palette.line),
-          ),
-          child: Column(
+        return GlassSurface(padding: const EdgeInsets.all(18), child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
@@ -346,8 +339,7 @@ class _CreditCardState extends State<CreditCard> {
                   child: Text(_note, style: text.bodyMedium),
                 ),
             ],
-          ),
-        );
+          ));
       },
     );
   }

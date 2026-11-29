@@ -401,24 +401,9 @@ class Bubble extends StatelessWidget {
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
       child: GestureDetector(
         onTap: onTap,
-        child: Container(
-          margin: const EdgeInsets.symmetric(vertical: 4),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-          constraints: BoxConstraints(
+        child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: GlassSurface(tint: mine ? Palette.ink : Palette.surface, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11), child: ConstrainedBox(constraints: BoxConstraints(
             maxWidth: MediaQuery.sizeOf(context).width * 0.8,
-          ),
-          decoration: BoxDecoration(
-            color: mine ? Palette.ink : Palette.surface,
-            borderRadius: BorderRadius.circular(radiusCard),
-            border: mine
-                ? null
-                : Border.all(
-                    color: tone == BubbleTone.pending
-                        ? Palette.warn.withValues(alpha: 0.45)
-                        : Palette.line,
-                  ),
-          ),
-          child: Column(
+          ), child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (label != null || stamp != null)
@@ -481,8 +466,7 @@ class Bubble extends StatelessWidget {
                   ),
                 ),
             ],
-          ),
-        ),
+          )))),
       ),
     );
     if (!animate) return body;

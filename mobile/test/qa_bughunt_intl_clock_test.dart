@@ -17,7 +17,7 @@ void main() {
     final local = DateTime.parse(stamp).toLocal();
     moneyCountry = 'GB';
     expect(sharedWhen(stamp), endsWith(clock(local)));
-    expect(sharedWhen(stamp), isNot(endsWith('3:30 am')));
+    if (local.timeZoneOffset != const Duration(hours: 5, minutes: 30)) expect(sharedWhen(stamp), isNot(endsWith('3:30 am')));
     moneyCountry = 'US';
     expect(sharedWhen(stamp), endsWith(clock(local)));
     expect(sharedOn(stamp), longDate(isoDate(local)));

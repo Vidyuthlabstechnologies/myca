@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/glass.dart';
 
 import '../api/models.dart';
 import '../app_state.dart';
@@ -64,7 +65,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(_sales ? s.sales : s.purchases)),
       floatingActionButton: FloatingActionButton.extended(onPressed: _newParty, icon: const Icon(Icons.add), label: Text(s.newParty(_sales))),
-      body: RefreshIndicator(
+      body: FabFade(child: RefreshIndicator(
         onRefresh: state.refresh,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 110),
@@ -114,7 +115,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
           ],
         ),
-      ),
+      )),
     );
   }
 }

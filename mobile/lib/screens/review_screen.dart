@@ -261,14 +261,7 @@ class _StepCard extends StatelessWidget {
         : step.waitingFor != null
         ? inText(context, 'Waiting for the step above')
         : '';
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Palette.surface,
-        borderRadius: BorderRadius.circular(radiusCard),
-        border: Border.all(color: current ? Palette.ink : Palette.line),
-      ),
-      child: Column(
+    return GlassSurface(padding: const EdgeInsets.all(18), child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
@@ -334,8 +327,7 @@ class _StepCard extends StatelessWidget {
             ),
           ],
         ],
-      ),
-    );
+      ));
   }
 }
 

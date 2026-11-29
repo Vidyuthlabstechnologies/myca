@@ -127,12 +127,13 @@ Future<T?> showMycaSheet<T>({
 }
 
 class GlassSurface extends StatelessWidget {
-  const GlassSurface({super.key, required this.child, this.radius = 22, this.padding, this.tint, this.blur = 22});
+  const GlassSurface({super.key, required this.child, this.radius = 22, this.padding, this.tint, this.edge, this.blur = 22});
 
   final Widget child;
   final double radius;
   final EdgeInsetsGeometry? padding;
   final Color? tint;
+  final Color? edge;
   final double blur;
 
   @override
@@ -140,7 +141,7 @@ class GlassSurface extends StatelessWidget {
     final p = paletteOf(context);
     if (!glassLook(context)) {
       return DecoratedBox(
-        decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(radiusCard), border: Border.all(color: p.line)),
+        decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(radiusCard), border: Border.all(color: edge ?? p.line)),
         child: ClipRRect(borderRadius: BorderRadius.circular(radiusCard), child: padding == null ? child : Padding(padding: padding!, child: child)),
       );
     }
@@ -157,7 +158,7 @@ class GlassSurface extends StatelessWidget {
       decoration: BoxDecoration(
         color: fill,
         borderRadius: shape,
-        border: Border.all(color: solid ? p.line : Colors.white.withValues(alpha: dark ? 0.16 : 0.8)),
+        border: Border.all(color: edge ?? (solid ? p.line : Colors.white.withValues(alpha: dark ? 0.16 : 0.8)), width: edge == null ? 1 : 1.6),
       ),
       child: padding == null ? child : Padding(padding: padding!, child: child),
     );
@@ -193,4 +194,46 @@ class _OutsideShadow extends CustomPainter {
 
   @override
   bool shouldRepaint(_OutsideShadow old) => old.radius != radius || old.strong != strong;
+}
+
+BoxDecoration glassPlate(BuildContext context, {double radius = radiusCard}) {
+  final p = paletteOf(context);
+  if (!glassLook(context)) return BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(radius), border: Border.all(color: p.line));
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  final solid = glassIsSolid(context);
+  return BoxDecoration(
+    color: solid ? p.surface : (dark ? const Color(0xFF182420).withValues(alpha: 0.62) : Colors.white.withValues(alpha: 0.7)),
+    borderRadius: BorderRadius.circular(solid ? radius : 22),
+    border: Border.all(color: solid ? p.line : Colors.white.withValues(alpha: dark ? 0.16 : 0.8)),
+  );
+}
+
+class FabFade extends StatelessWidget {
+  const FabFade({super.key, required this.child});
+
+  final Widget child;
+
+  static const dock = 72.0;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!glassLook(context) || MediaQuery.sizeOf(context).height < 480) return child;
+    return Column(
+      children: [
+        Expanded(
+          child: ShaderMask(
+            shaderCallback: (rect) => LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: const [Color(0xFF000000), Color(0xFF000000), Color(0x00000000)],
+              stops: [0, 1 - 28 / rect.height, 1],
+            ).createShader(rect),
+            blendMode: BlendMode.dstIn,
+            child: child,
+          ),
+        ),
+        const SizedBox(height: dock),
+      ],
+    );
+  }
 }

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import '../widgets/glass.dart';
 import 'package:flutter/services.dart';
 
 import '../secure_window.dart';
-import '../theme.dart';
 import '../uae/uae_cloud_strings.dart';
 import '../uae/uae_strings.dart';
 
@@ -39,18 +39,10 @@ class _RecoveryCodesScreenState extends State<RecoveryCodesScreen> with SecureWi
             style: text.bodyMedium,
           ),
           const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: Palette.surface,
-              borderRadius: BorderRadius.circular(radiusCard),
-              border: Border.all(color: Palette.line),
-            ),
-            child: SelectableText(
+          GlassSurface(padding: const EdgeInsets.all(14), child: SelectableText(
               widget.codes.join('\n'),
               style: text.titleMedium?.copyWith(fontFamily: 'monospace', height: 1.8, letterSpacing: 1),
-            ),
-          ),
+            )),
           const SizedBox(height: 16),
           OutlinedButton(onPressed: _copyAll, child: Text(_copied ? s.copied : s.copyAll)),
           const SizedBox(height: 8),

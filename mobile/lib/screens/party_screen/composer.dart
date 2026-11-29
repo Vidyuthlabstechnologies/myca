@@ -111,16 +111,7 @@ class _ComposerCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return SafeArea(
       top: false,
-      child: Container(
-        margin: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-        decoration: BoxDecoration(
-          color: Palette.surface,
-          borderRadius: BorderRadius.circular(radiusCard),
-          border: Border.all(color: Palette.line),
-        ),
-        constraints: BoxConstraints(maxHeight: maxHeight),
-        child: SingleChildScrollView(
+      child: Padding(padding: const EdgeInsets.fromLTRB(12, 4, 12, 12), child: GlassSurface(padding: const EdgeInsets.fromLTRB(16, 12, 16, 16), child: ConstrainedBox(constraints: BoxConstraints(maxHeight: maxHeight), child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -156,8 +147,7 @@ class _ComposerCard extends StatelessWidget {
               FilledButton(onPressed: onSubmit, child: Text(UaeStrings.of(context).preview)),
             ],
           ),
-        ),
-      ),
+        )))),
     );
   }
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/glass.dart';
 
 import '../api/myca_api.dart';
 import '../app_services.dart';
@@ -290,11 +291,7 @@ class _QuickoScreenState extends State<QuickoScreen> {
             ),
           if (_resultTitle.isNotEmpty) ...[
             const SizedBox(height: 16),
-            Container(
-              key: const ValueKey('quicko.result'),
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(color: Palette.surface, borderRadius: BorderRadius.circular(radiusCard), border: Border.all(color: Palette.line)),
-              child: Column(
+            GlassSurface(key: const ValueKey('quicko.result'), padding: const EdgeInsets.all(14), child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(_resultTitle, style: text.titleSmall),
@@ -306,8 +303,7 @@ class _QuickoScreenState extends State<QuickoScreen> {
                   if (_rows.isEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(inText(context, 'Quicko sent nothing back to show.'), style: text.bodyMedium)),
                   if (_resultNote.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_resultNote, style: text.bodySmall)),
                 ],
-              ),
-            ),
+              )),
           ],
           if (_busy.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_busy, style: text.bodyMedium)),
           if (_error.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_error, style: TextStyle(color: Palette.danger, fontWeight: FontWeight.w500))),

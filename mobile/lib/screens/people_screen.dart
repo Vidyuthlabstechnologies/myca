@@ -298,7 +298,7 @@ class _PeopleScreenState extends State<PeopleScreen> {
               label: Text(s.ar ? s.inviteSomeone : inText(context, 'Invite someone')),
             )
           : null,
-      body: FutureBuilder<People>(
+      body: FabFade(child: FutureBuilder<People>(
         future: _people,
         builder: (context, loaded) {
           final people = loaded.data;
@@ -369,7 +369,7 @@ class _PeopleScreenState extends State<PeopleScreen> {
             ],
           );
         },
-      ),
+      )),
     );
   }
 }
