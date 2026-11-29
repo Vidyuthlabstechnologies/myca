@@ -93,8 +93,9 @@ class _CoachCardState extends State<_CoachCard> {
     super.didChangeDependencies();
     if (_quiet != null) return;
     final spoken = step.say(context);
-    if (!MediaQuery.of(context).accessibleNavigation)
+    if (!MediaQuery.of(context).accessibleNavigation) {
       unawaited(tour.speak(spoken, indiaLang(context)));
+    }
     final words = spoken.split(' ').length;
     _quiet = Timer(Duration(milliseconds: (words * 140).clamp(900, 3200)), () {
       if (mounted) setState(() => _talking = false);
@@ -172,8 +173,9 @@ class _CoachCardState extends State<_CoachCard> {
                                   onPressed: () {
                                     final inside =
                                         tour.navigator.currentContext;
-                                    if (inside != null)
+                                    if (inside != null) {
                                       showTourLanguageSheet(inside, tour);
+                                    }
                                   },
                                 ),
                               ),
@@ -195,13 +197,14 @@ class _CoachCardState extends State<_CoachCard> {
                               ),
                               onPressed: () {
                                 tour.toggleVoice();
-                                if (!tour.muted)
+                                if (!tour.muted) {
                                   unawaited(
                                     tour.speak(
                                       step.say(context),
                                       indiaLang(context),
                                     ),
                                   );
+                                }
                               },
                             ),
                           ],
