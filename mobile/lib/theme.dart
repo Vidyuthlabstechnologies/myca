@@ -2,6 +2,8 @@ import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:myca_design/myca_design.dart' show MycaPalette, MycaSurfaceColors, mycaCountryLooks;
 
+import 'widgets/wallpaper.dart';
+
 class PaletteSet {
   const PaletteSet({
     required this.canvas,
@@ -177,13 +179,13 @@ ThemeData mycaTheme([Brightness brightness = Brightness.light]) {
         borderSide: BorderSide(color: color, width: width),
       );
   return base.copyWith(
-    extensions: [mycaPaletteOf(p)],
-    scaffoldBackgroundColor: p.canvas,
+    extensions: [mycaPaletteOf(p), const MycaGlassLook()],
+    scaffoldBackgroundColor: Colors.transparent,
     splashFactory: InkSparkle.splashFactory,
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: {
-        TargetPlatform.android: CupertinoPageTransitionsBuilder(),
-        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.android: _WallpaperTransitions(),
+        TargetPlatform.iOS: _WallpaperTransitions(),
       },
     ),
     textTheme: text.copyWith(
@@ -239,7 +241,7 @@ ThemeData mycaTheme([Brightness brightness = Brightness.light]) {
       ),
     ),
     appBarTheme: AppBarTheme(
-      backgroundColor: p.canvas,
+      backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
       foregroundColor: p.ink,
       elevation: 0,
@@ -293,7 +295,7 @@ ThemeData mycaTheme([Brightness brightness = Brightness.light]) {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: p.surface,
+      fillColor: p.surface.withValues(alpha: 0.72),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       border: field(p.line),
       enabledBorder: field(p.line),
@@ -343,3 +345,24 @@ ThemeData mycaTheme([Brightness brightness = Brightness.light]) {
     ),
   );
 }
+
+class _WallpaperTransitions extends PageTransitionsBuilder {
+  const _WallpaperTransitions();
+
+  @override
+  Widget buildTransitions<T>(PageRoute<T> route, BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) {
+    return const CupertinoPageTransitionsBuilder().buildTransitions<T>(route, context, animation, secondaryAnimation, MycaWallpaper(child: child));
+  }
+}
+
+class MycaGlassLook extends ThemeExtension<MycaGlassLook> {
+  const MycaGlassLook();
+
+  @override
+  MycaGlassLook copyWith() => this;
+
+  @override
+  MycaGlassLook lerp(ThemeExtension<MycaGlassLook>? other, double t) => this;
+}
+
+bool glassLook(BuildContext context) => Theme.of(context).extension<MycaGlassLook>() != null;
