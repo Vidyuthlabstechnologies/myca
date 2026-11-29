@@ -15,6 +15,7 @@ import '../screens/expenses_screen.dart';
 import '../screens/party_screen.dart';
 import '../screens/taxes_screen.dart';
 import 'sample_books_api.dart';
+import 'tour_voice.dart';
 
 enum TourWait { next, sale, posted }
 
@@ -171,13 +172,20 @@ class TourApi implements MycaApi {
 }
 
 class TourController extends ChangeNotifier {
-  TourController({required this.navigator, this.onFinished, DateTime Function()? now, Future<bool> Function(String text)? shareText})
-    : _now = now ?? (() => DateTime(2026, 10, 5, 10, 30)),
+  TourController({required this.navigator, this.onFinished, this.languageChoice, TourVoice? voice, DateTime Function()? now, Future<bool> Function(String text)? shareText})
+    : voice = voice ?? DeviceTourVoice(),
+      _now = now ?? (() => DateTime(2026, 10, 5, 10, 30)),
       _shareText = shareText ?? _noShare;
 
   static Future<bool> _noShare(String text) async => false;
 
   final GlobalKey<NavigatorState> navigator;
+  final ValueNotifier<String>? languageChoice;
+  final TourVoice voice;
+  bool muted = false;
+  String? language;
+  bool hidden = false;
+  bool voiceUnavailable = false;
   final Future<void> Function(bool startBooks)? onFinished;
   final DateTime Function() _now;
   final Future<bool> Function(String text) _shareText;
@@ -228,6 +236,7 @@ class TourController extends ChangeNotifier {
       store: _TourStore(),
       pickTextFile: (_) async => null,
       now: _now,
+      languageChoice: languageChoice,
     );
     sample = state;
     notifyListeners();
@@ -279,7 +288,38 @@ class TourController extends ChangeNotifier {
     unawaited(navigator.currentState?.push(MaterialPageRoute<void>(builder: (_) => build())));
   }
 
+  void hide(bool value) {
+    if (hidden == value) return;
+    hidden = value;
+    notifyListeners();
+  }
+
+  void setLanguage(String? code) {
+    if (code == language) return;
+    language = code;
+    unawaited(voice.stop());
+    notifyListeners();
+  }
+
+  void toggleVoice() {
+    muted = !muted;
+    if (muted) unawaited(voice.stop());
+    notifyListeners();
+  }
+
+  Future<void> speak(String text, String language) async {
+    if (muted) return;
+    final state = await voice.speak(text, language);
+    final gone = state == TourVoiceState.unavailable;
+    if (gone != voiceUnavailable) {
+      voiceUnavailable = gone;
+      notifyListeners();
+    }
+  }
+
   Future<void> finish({bool startBooks = false}) async {
+    unawaited(voice.stop());
+    language = null;
     if (!active) return;
     navigator.currentState?.popUntil((route) => route.isFirst);
     sample = null;

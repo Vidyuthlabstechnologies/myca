@@ -14,6 +14,7 @@ import '../brand.dart';
 import '../format.dart';
 import '../marks.dart';
 import '../registers.dart';
+import '../tour/tour.dart';
 import '../theme.dart';
 import '../uae/uae_strings.dart';
 import '../widgets.dart';
@@ -473,6 +474,15 @@ class _HomeScreenState extends State<HomeScreen> {
                   trailing: const Chevron(),
                   onTap: () => _open(const BooksCheckScreen()),
                 ),
+                if (company.country == 'IN' && TourScope.maybeOf(context) != null)
+                  RowCard(
+                    key: const Key('more.tour'),
+                    leading: const TintTile(tint: Tint.ask, mark: Mark.ask),
+                    title: inText(context, 'App tour'),
+                    subtitle: inText(context, 'A 2-minute walk-through with a voice. You can pick your language.'),
+                    trailing: const Chevron(),
+                    onTap: () => TourScope.maybeOf(context)?.start(),
+                  ),
               ],
             ),
           ],

@@ -2082,4 +2082,10 @@ const kannada = <String, String>{
   'Points expire after (months)': 'ಎಷ್ಟು ತಿಂಗಳ ನಂತರ ಪಾಯಿಂಟ್ ಮುಗಿಯಬೇಕು',
   '0 means points never expire': '0 ಅಂದರೆ ಪಾಯಿಂಟ್ ಎಂದಿಗೂ ಮುಗಿಯುವುದಿಲ್ಲ',
   'Points customers earn and use, and what the shop owes in points': 'ಗ್ರಾಹಕರು ಗಳಿಸಿದ ಮತ್ತು ಬಳಸಿದ ಪಾಯಿಂಟ್, ಮತ್ತು ಅಂಗಡಿ ಪಾಯಿಂಟ್‌ನಲ್ಲಿ ಎಷ್ಟು ಬಾಕಿ ಕೊಡಬೇಕು',
+  'App tour': 'ಆ್ಯಪ್ ಟೂರ್',
+  'A 2-minute walk-through with a voice. You can pick your language.': 'ಧ್ವನಿಯೊಂದಿಗೆ 2 ನಿಮಿಷದ ಟೂರ್. ನಿಮ್ಮ ಭಾಷೆಯನ್ನು ನೀವೇ ಆರಿಸಬಹುದು.',
+  'Voice on': 'ಧ್ವನಿ ಆನ್',
+  'Voice off': 'ಧ್ವನಿ ಆಫ್',
+  'No voice for this language on this phone. Reading is on.': 'ಈ ಫೋನ್‌ನಲ್ಲಿ ಈ ಭಾಷೆಗೆ ಧ್ವನಿ ಇಲ್ಲ. ಓದಿ ತಿಳಿದುಕೊಳ್ಳಿ.',
+  'Tour language': 'ಟೂರ್ ಭಾಷೆ',
 };

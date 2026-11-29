@@ -7,12 +7,13 @@ import 'lang/bn.dart';
 import 'lang/gu.dart';
 import 'lang/hi.dart';
 import 'lang/kn.dart';
+import 'lang/ml.dart';
 import 'lang/mr.dart';
 import 'lang/ta.dart';
 import 'lang/te.dart';
 
 class IndiaLanguage {
-  const IndiaLanguage(this.code, this.nativeName, this.englishName, this.table, {required this.reviewed, this.launch = false, this.script});
+  const IndiaLanguage(this.code, this.nativeName, this.englishName, this.table, {required this.reviewed, this.launch = false, this.tourOnly = false, this.script});
 
   final String code;
 
@@ -24,7 +25,11 @@ class IndiaLanguage {
 
   final bool launch;
 
-  bool get offered => code == 'en' || (table.isNotEmpty && (reviewed || launch));
+  final bool tourOnly;
+
+  bool get offered => code == 'en' || (!tourOnly && table.isNotEmpty && (reviewed || launch));
+
+  bool get tourOffered => offered || (tourOnly && table.isNotEmpty);
 
   final RegExp? script;
 
@@ -36,11 +41,14 @@ final indiaLanguages = <IndiaLanguage>[
   IndiaLanguage('hi', 'हिन्दी', 'Hindi', hindi, reviewed: false, launch: true, script: RegExp(r'[ऀ-ॿ]')),
   IndiaLanguage('mr', 'मराठी', 'Marathi', marathi, reviewed: false, launch: true, script: RegExp(r'[ऀ-ॿ]')),
   IndiaLanguage('gu', 'ગુજરાતી', 'Gujarati', gujarati, reviewed: false, script: RegExp(r'[઀-૿]')),
-  IndiaLanguage('ta', 'தமிழ்', 'Tamil', tamil, reviewed: false, script: RegExp(r'[஀-௿]')),
-  IndiaLanguage('te', 'తెలుగు', 'Telugu', telugu, reviewed: false, script: RegExp(r'[ఀ-౿]')),
-  IndiaLanguage('kn', 'ಕನ್ನಡ', 'Kannada', kannada, reviewed: false, script: RegExp(r'[ಀ-೿]')),
+  IndiaLanguage('ta', 'தமிழ்', 'Tamil', tamil, reviewed: false, launch: true, script: RegExp(r'[஀-௿]')),
+  IndiaLanguage('te', 'తెలుగు', 'Telugu', telugu, reviewed: false, launch: true, script: RegExp(r'[ఀ-౿]')),
+  IndiaLanguage('kn', 'ಕನ್ನಡ', 'Kannada', kannada, reviewed: false, launch: true, script: RegExp(r'[ಀ-೿]')),
+  IndiaLanguage('ml', 'മലയാളം', 'Malayalam', malayalam, reviewed: false, tourOnly: true, script: RegExp(r'[ഀ-ൿ]')),
   IndiaLanguage('bn', 'বাংলা', 'Bengali', bengali, reviewed: false, script: RegExp(r'[ঀ-৿]')),
 ];
+
+List<IndiaLanguage> get indiaTourLanguages => [for (final language in indiaLanguages) if (language.tourOffered) language];
 
 List<IndiaLanguage> get indiaOfferedLanguages => [for (final language in indiaLanguages) if (language.offered) language];
 

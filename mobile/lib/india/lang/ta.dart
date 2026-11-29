@@ -2082,4 +2082,10 @@ const tamil = <String, String>{
   'Points expire after (months)': 'பாயிண்ட்கள் காலாவதியாகும் காலம் (மாதங்கள்)',
   '0 means points never expire': '0 என்றால் பாயிண்ட்கள் காலாவதியாகாது',
   'Points customers earn and use, and what the shop owes in points': 'கஸ்டமர்கள் பெற்ற, பயன்படுத்திய பாயிண்ட்கள், கடை பாயிண்ட்டாகக் கொடுக்க வேண்டியது',
+  'App tour': 'ஆப் டூர்',
+  'A 2-minute walk-through with a voice. You can pick your language.': 'குரலுடன் 2 நிமிட சுற்றுப்பயணம். உங்கள் மொழியை நீங்களே தேர்வு செய்யலாம்.',
+  'Voice on': 'குரல் ஆன்',
+  'Voice off': 'குரல் ஆஃப்',
+  'No voice for this language on this phone. Reading is on.': 'இந்த போனில் இந்த மொழிக்கு குரல் இல்லை. படித்துப் புரிந்துகொள்ளுங்கள்.',
+  'Tour language': 'டூர் மொழி',
 };

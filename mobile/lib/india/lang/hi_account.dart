@@ -184,4 +184,10 @@ const hiAccount = <String, String>{
   'Show me': 'दिखाइए',
   'Skip ahead': 'छोड़कर आगे',
   '{name} · {step} of {count}': '{name} · {count} में से {step}',
+  'App tour': 'ऐप टूर',
+  'A 2-minute walk-through with a voice. You can pick your language.': 'आवाज़ के साथ 2 मिनट की सैर। भाषा आप चुन सकते हैं।',
+  'Voice on': 'आवाज़ चालू',
+  'Voice off': 'आवाज़ बंद',
+  'No voice for this language on this phone. Reading is on.': 'इस फ़ोन में इस भाषा की आवाज़ नहीं है। पढ़कर समझें।',
+  'Tour language': 'टूर की भाषा',
 };

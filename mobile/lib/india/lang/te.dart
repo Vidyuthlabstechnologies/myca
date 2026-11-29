@@ -2082,4 +2082,10 @@ const telugu = <String, String>{
   'Points expire after (months)': 'పాయింట్లు ఎన్ని నెలల తర్వాత ముగుస్తాయి',
   '0 means points never expire': '0 అంటే పాయింట్లు ఎప్పటికీ ముగియవు',
   'Points customers earn and use, and what the shop owes in points': 'కస్టమర్లు సంపాదించిన, వాడిన పాయింట్లు, షాప్ పాయింట్లలో ఎంత బాకీ ఉంది',
+  'App tour': 'యాప్ టూర్',
+  'A 2-minute walk-through with a voice. You can pick your language.': 'వాయిస్‌తో 2 నిమిషాల టూర్. మీ భాషను మీరే ఎంచుకోవచ్చు.',
+  'Voice on': 'వాయిస్ ఆన్',
+  'Voice off': 'వాయిస్ ఆఫ్',
+  'No voice for this language on this phone. Reading is on.': 'ఈ ఫోన్‌లో ఈ భాషకు వాయిస్ లేదు. చదివి తెలుసుకోండి.',
+  'Tour language': 'టూర్ భాష',
 };
