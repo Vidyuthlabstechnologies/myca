@@ -94,7 +94,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
         icon: const Icon(Icons.add, size: 20),
         label: Text(s.connectSomething),
       ),
-      body: FutureBuilder<List<InboundKey>>(
+      body: FabFade(child: FutureBuilder<List<InboundKey>>(
         future: _keys,
         builder: (context, loaded) {
           final keys = loaded.data;
@@ -155,7 +155,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
             ],
           );
         },
-      ),
+      )),
     );
   }
 }

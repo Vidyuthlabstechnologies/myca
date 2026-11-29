@@ -188,7 +188,7 @@ class _HomeScreenState extends State<HomeScreen> {
         highlightElevation: 0,
         shape: const StadiumBorder(side: BorderSide(color: Color(0x33FFFFFF))),
       ),
-      body: RefreshIndicator(
+      body: FabFade(child: RefreshIndicator(
         onRefresh: state.refresh,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
@@ -493,7 +493,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ],
         ),
-      ),
+      )),
     );
   }
 }
@@ -507,15 +507,10 @@ class _RecoveryNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return Container(
+    return GlassSurface(
       key: const ValueKey('home.recovery'),
-      width: double.infinity,
+      tint: Palette.warnSoft,
       padding: const EdgeInsets.fromLTRB(16, 14, 8, 6),
-      decoration: BoxDecoration(
-        color: Palette.warnSoft,
-        borderRadius: BorderRadius.circular(radiusCard),
-        border: Border.all(color: Palette.line),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

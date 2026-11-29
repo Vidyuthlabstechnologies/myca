@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/glass.dart';
 import 'package:flutter/services.dart';
 
 import '../api/models.dart';
@@ -54,7 +55,7 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
         icon: const Icon(Icons.add, size: 20),
         label: Text(inText(context, 'Add employee')),
       ),
-      body: FutureBuilder<EmployeeList>(
+      body: FabFade(child: FutureBuilder<EmployeeList>(
         future: _list,
         builder: (context, snap) {
           final list = snap.data;
@@ -133,7 +134,7 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
             ],
           );
         },
-      ),
+      )),
     );
   }
 }

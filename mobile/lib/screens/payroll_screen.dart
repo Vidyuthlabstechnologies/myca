@@ -350,14 +350,7 @@ class _Totals extends StatelessWidget {
         style: (strong ? text.titleMedium : text.bodyMedium)?.copyWith(fontFeatures: moneyFigures),
       ),
     );
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Palette.surface,
-        borderRadius: BorderRadius.circular(radiusCard),
-        border: Border.all(color: Palette.line),
-      ),
-      child: Column(
+    return GlassSurface(padding: const EdgeInsets.all(16), child: Column(
         children: [
           line(totals.hasOwnLines ? inText(context, 'Gross wages') : inText(context, 'Gross salaries'), totals.gross),
           if (totals.hasOwnLines)
@@ -376,8 +369,7 @@ class _Totals extends StatelessWidget {
             line(inText(context, 'Employer contributions'), totals.employerContributions),
           line(inText(context, 'Total cost'), totals.employerCost, strong: true),
         ],
-      ),
-    );
+      ));
   }
 }
 

@@ -173,13 +173,9 @@ Future<void> showBusinessSheet(BuildContext context, Snapshot snapshot) {
                     style: text.bodyMedium,
                   ),
                 ),
-                Material(
-                  color: Palette.surface,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(radiusCard),
-                    side: BorderSide(color: Palette.line),
-                  ),
-                  clipBehavior: Clip.antiAlias,
+                GlassSurface(child: Material(
+  color: Colors.transparent,
+  clipBehavior: Clip.antiAlias,
                   child: InkWell(
                     onTap: () {
                       navigator.pop();
@@ -221,7 +217,7 @@ Future<void> showBusinessSheet(BuildContext context, Snapshot snapshot) {
                       ),
                     ),
                   ),
-                ),
+                )),
               const SizedBox(height: 14),
               OutlinedButton(
                 onPressed: () {
@@ -280,12 +276,9 @@ class _BriefSwitchState extends State<_BriefSwitch> {
   @override
   Widget build(BuildContext context) {
     final s = UaeStrings.of(context);
-    return Material(
-      color: Palette.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(radiusCard),
-        side: BorderSide(color: Palette.line),
-      ),
+    return GlassSurface(child: Material(
+  color: Colors.transparent,
+  clipBehavior: Clip.antiAlias,
       child: SwitchListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 14),
         title: Text(
@@ -297,7 +290,7 @@ class _BriefSwitchState extends State<_BriefSwitch> {
         activeTrackColor: Palette.ink,
         onChanged: _on == null || _busy ? null : _set,
       ),
-    );
+    ));
   }
 }
 
