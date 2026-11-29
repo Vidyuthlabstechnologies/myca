@@ -131,7 +131,7 @@ test('OIDC discovery follows no redirect and takes a keys link only when it is h
 
 test('the WhatsApp gateway and SMS senders follow no redirect', async () => {
   const calls = [];
-  const fetchImpl = async (url, init) => { calls.push({ url: String(url), init }); return { ok: true, status: 201, text: async () => '{}' }; };
+  const fetchImpl = async (url, init) => { calls.push({ url: String(url), init }); return { ok: true, status: 201, text: async () => '{"type":"success"}' }; };
   await createWahaSender({ baseUrl: 'https://wa.example.in/', apiKey: 'k', session: 'myca', fetchImpl }).sendText('+919700000011', 'hello');
   await smsSenderFromEnv({ MYCA_SMS_PROVIDER: 'msg91', MYCA_SMS_MSG91_AUTHKEY: 'key', MYCA_SMS_MSG91_TEMPLATE_ID: 'tpl' }, { fetchImpl }).send('+919700000011', '123456');
   assert.ok(calls.length >= 2);
