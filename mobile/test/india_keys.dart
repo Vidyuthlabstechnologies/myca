@@ -22,7 +22,9 @@ IndiaKeys indiaKeys([String root = 'lib']) {
   final dynamic = RegExp('inDynamic\\(\\s*[\\w.]+,\\s*$_plain\\s*\\)');
   final offline = RegExp('(?<![\\w.])off\\(\\s*$_plain\\s*[,)]');
   for (final entity in Directory(root).listSync(recursive: true)) {
-    if (entity is! File || !entity.path.endsWith('.dart') || entity.path.contains('/india/lang/')) continue;
+    if (entity is! File) continue;
+    final path = entity.path.replaceAll(r'\', '/');
+    if (!path.endsWith('.dart') || path.contains('/india/lang/')) continue;
     final source = entity.readAsLinesSync().where((line) => !line.trimLeft().startsWith('//')).join('\n');
     final definitions = entity.path.endsWith('india_strings.dart');
     void collect(String name, RegExp call, int groups) {
@@ -45,7 +47,7 @@ IndiaKeys indiaKeys([String root = 'lib']) {
     collect('inText', text, 1);
     collect('inFormat', format, 1);
     collect('inCount', count, 2);
-    if (!definitions && !entity.path.contains('/uae/uae_')) collect('inLine', line, 1);
+    if (!definitions && !path.contains('/uae/uae_')) collect('inLine', line, 1);
   }
   used.addAll(_serverLines('$root/cloud/cloud_session.dart'));
   final sharedSource = ['$root/uae/uae_strings.dart', '$root/uae/uae_cloud_strings.dart'].map((path) => File(path).readAsLinesSync().where((line) => !line.trimLeft().startsWith('//')).join('\n')).join('\n');
