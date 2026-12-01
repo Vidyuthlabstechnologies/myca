@@ -11,6 +11,7 @@ import '../tour/tour.dart';
 import '../uae/uae_strings.dart';
 import '../widgets.dart';
 import '../widgets/glass.dart';
+import '../widgets/motion.dart';
 
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
@@ -130,18 +131,22 @@ class WelcomeScreen extends StatelessWidget {
                         const Spacer(flex: 2),
                         SizedBox(
                           width: double.infinity,
-                          child: FilledButton(
-                            onPressed: state.finishWelcome,
-                            child: Text(ae?.getStarted ?? inText(context, 'Get started')),
+                          child: PressScale(
+                            child: FilledButton(
+                              onPressed: state.finishWelcome,
+                              child: Text(ae?.getStarted ?? inText(context, 'Get started')),
+                            ),
                           ),
                         ),
                         if (tour != null) ...[
                           const SizedBox(height: 10),
                           SizedBox(
                             width: double.infinity,
-                            child: OutlinedButton(
-                              onPressed: tour.start,
-                              child: Text(inText(context, 'Take a 2-minute tour first')),
+                            child: PressScale(
+                              child: OutlinedButton(
+                                onPressed: tour.start,
+                                child: Text(inText(context, 'Take a 2-minute tour first')),
+                              ),
                             ),
                           ),
                         ],

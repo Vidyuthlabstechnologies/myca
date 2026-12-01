@@ -19,6 +19,7 @@ import '../theme.dart';
 import '../uae/uae_strings.dart';
 import '../widgets.dart';
 import '../widgets/glass.dart';
+import '../widgets/motion.dart';
 import 'ask_screen.dart';
 import 'bank_screen.dart';
 import 'books_check_screen.dart';
@@ -177,7 +178,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: PressScale(child: FloatingActionButton.extended(
         tooltip: s.newEntry,
         onPressed: () => showNewEntrySheet(context),
         icon: const Icon(Icons.add, size: 20),
@@ -187,7 +188,7 @@ class _HomeScreenState extends State<HomeScreen> {
         hoverElevation: 0,
         highlightElevation: 0,
         shape: const StadiumBorder(side: BorderSide(color: Color(0x33FFFFFF))),
-      ),
+      )),
       body: FabFade(child: RefreshIndicator(
         onRefresh: state.refresh,
         child: ListView(
