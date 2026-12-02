@@ -1127,6 +1127,26 @@ export function pdfBytesOf(content) {
   return null;
 }
 
+// Just the page count, from the page tree itself (a PDF's own /Count is never trusted), without reading any text.
+// Used to price and limit a PDF before it is sent anywhere. { ok: false } when the file cannot be parsed.
+export function countPdfPages(content, options = {}) {
+  const limits = { ...PDF_LIMITS, ...options };
+  try {
+    const buf = pdfBytesOf(content);
+    if (!buf || !buf.length) return { ok: false, error: 'NOT_A_PDF' };
+    if (buf.length > limits.maxBytes) return { ok: false, error: 'PDF_TOO_LARGE' };
+    const head = buf.indexOf('%PDF-');
+    if (head < 0 || head > 1024) return { ok: false, error: 'NOT_A_PDF' };
+    const doc = new Document(buf, limits);
+    doc.scan();
+    if (!doc.objects.size) return { ok: false, error: 'PDF_UNREADABLE' };
+    const pageCount = collectPages(doc).length;
+    return pageCount > 0 ? { ok: true, pageCount } : { ok: false, error: 'PDF_UNREADABLE' };
+  } catch (err) {
+    return { ok: false, error: err instanceof PdfStop ? err.code : 'PDF_UNREADABLE' };
+  }
+}
+
 export function readPdf(content, options = {}) {
   const limits = { ...PDF_LIMITS, ...options };
   try {
