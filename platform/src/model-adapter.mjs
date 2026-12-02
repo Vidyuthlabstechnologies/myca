@@ -3,8 +3,8 @@ import { redactModelRequest } from './us-identity.mjs';
 import { currentCountryCode } from './country.mjs';
 import { pseudonymiseAadhaar, restoreAadhaar } from './india-identity.mjs';
 import { shortlistTools } from './tool-shortlist.mjs';
-import { reserveModelBudget, tokensOf, estimateRequestTokens, pdfPageLimitError } from './model-budget.mjs';
-import { modelCache, clearModelCaches, sha256Hex } from './model-cache.mjs';
+import { reserveModelBudget, tokensOf, estimateRequestTokens, pdfPageLimitError, currentModelScope } from './model-budget.mjs';
+import { modelCache, scopedModelCache, clearModelCaches, sha256Hex, PERSONAL_ID } from './model-cache.mjs';
 
 const DEFAULT_MODEL = 'claude-sonnet-5-5';
 const DEFAULT_BASE_URL = 'https://api.anthropic.com';
@@ -17,10 +17,8 @@ const CHOOSE_MAX_TOKENS = 256;
 const TRANSLATE_MAX_TOKENS = 2048;
 // A chat message or reply longer than this is not sent for translation (it is shown as written, in English), and a message this long is not routed through the model.
 export const MAX_TRANSLATE_CHARS = 2000;
-// Text carrying an Aadhaar-like or SSN-like number is never kept in the cache.
-const PERSONAL_ID = /\b\d{4}[ -]?\d{4}[ -]?\d{4}\b|\b\d{3}[ -]\d{2}[ -]\d{4}\b/;
 const translations = modelCache({ max: 500, ttlMs: 60 * 60 * 1000 });
-const extractions = modelCache({ max: 32, ttlMs: 60 * 60 * 1000 });
+const extractions = scopedModelCache({ max: 32, ttlMs: 60 * 60 * 1000 });
 
 let transportOverride = null;
 
@@ -219,7 +217,8 @@ function documentBlock(content) {
 export async function extractWithModel({ content, schema, name, instructions = '' }) {
   // The same document read the same way (same file, schema and instructions) is read once.
   const key = sha256Hex(JSON.stringify([modelConfig().model, currentCountryCode(), name, sha256Hex(JSON.stringify(schema ?? null)), sha256Hex(instructions), sha256Hex(content)]));
-  const known = extractions.get(key);
+  const business = currentModelScope();
+  const known = extractions.get(business, key);
   if (known !== undefined) return { ok: true, extracted: structuredClone(known), cached: true };
   const called = await callModel({
     system: `${SYSTEM_READ} ${instructions}`.trim(),
@@ -232,6 +231,8 @@ export async function extractWithModel({ content, schema, name, instructions = '
   if (!use || use.name !== name) return { ok: false, error: 'MODEL_NO_TOOL' };
   const extracted = use.input && typeof use.input === 'object' ? use.input : {};
   // An empty read is not worth keeping: a second try may do better.
-  if (Object.keys(extracted).length) extractions.set(key, structuredClone(extracted));
+  // Never when the document or what was read from it carries a personal identifier (a TIN, SSN, Aadhaar-like number).
+  const plainText = /^data:/i.test(String(content || '').trim()) ? '' : String(content || '');
+  if (Object.keys(extracted).length && !PERSONAL_ID.test(JSON.stringify(extracted)) && !PERSONAL_ID.test(plainText)) extractions.set(business, key, structuredClone(extracted));
   return { ok: true, extracted };
 }

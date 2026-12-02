@@ -1,14 +1,17 @@
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { chooseTool, chooseAmong, translateWithModel, extractWithModel, setModelTransport, trimHistory, MAX_TRANSLATE_CHARS } from '../src/model-adapter.mjs';
-import { LruCache } from '../src/model-cache.mjs';
+import { countPdfPages } from '../src/pdf-read.mjs';
+import { LruCache, PERSONAL_ID } from '../src/model-cache.mjs';
 import { throughLanguage, needsTranslation, figuresKept } from '../src/chat-language.mjs';
 import { suggestExpenseHead } from '../src/expense-head-model.mjs';
-import { estimateRequestTokens, pdfPagesOf, PDF_MAX_PAGES, PDF_PAGE_TOKENS, PDF_REFUSE_PAGES, modelUsageToday, resetModelBudgetForTests } from '../src/model-budget.mjs';
+import { estimateRequestTokens, pdfPagesOf, withModelBudget, modelScopeKey, PDF_MAX_PAGES, PDF_PAGE_TOKENS, PDF_REFUSE_PAGES, modelUsageToday, resetModelBudgetForTests } from '../src/model-budget.mjs';
 import { recentTurns, rememberTurn } from '../src/chat-memory.mjs';
 
 afterEach(() => setModelTransport(null));
 
+// Cached answers belong to a business: run the call as that business's request.
+const as = (business, fn) => withModelBudget(business, fn);
 const toolUse = (name, input, extra = {}) => ({ ok: true, response: { content: [{ type: 'tool_use', id: 'tu_1', name, input }], ...extra } });
 const translating = (calls, make = (text, body) => `[tr] ${text}`) => (body) => {
   calls.push(body);
@@ -115,63 +118,127 @@ test('chat: a reply that is only figures, ids or dates is not sent for translati
   assert.equal(calls.length, 0);
 });
 
-test('expense head: the same payee and wording is asked once, whatever its case or spacing; failures and other wording are asked again', async () => {
+test('expense head: the same payee and wording is asked once per business, whatever its spacing; failures and other wording are asked again', async () => {
+  const business = {};
   let asked = 0;
   setModelTransport(() => { asked += 1; return toolUse('choose', { value: '5110' }); });
-  const a = await suggestExpenseHead({ description: 'Shop rent for April', payee: 'Mehta Brothers' });
-  const b = await suggestExpenseHead({ description: '  shop RENT for april ', payee: 'mehta  brothers.' });
+  const a = await as(business, () => suggestExpenseHead({ description: 'Shop rent for April', payee: 'Mehta Brothers' }));
+  const b = await as(business, () => suggestExpenseHead({ description: '  Shop  rent for   April ', payee: 'Mehta\tBrothers' }));
   assert.equal(a.ok, true);
   assert.equal(b.head, a.head);
+  assert.match(b.why, /"Shop  rent for   April paid to Mehta\tBrothers"/, 'the owner sees their own wording');
   assert.equal(asked, 1);
-  await suggestExpenseHead({ description: 'Shop rent for April', payee: 'Other Landlord' });
-  assert.equal(asked, 2);
+  await as(business, () => suggestExpenseHead({ description: 'shop rent for april', payee: 'Mehta Brothers' }));
+  assert.equal(asked, 2, 'different case is different wording: the key is the exact text the model is shown');
+  await as(business, () => suggestExpenseHead({ description: 'Shop rent for April', payee: 'Other Landlord' }));
+  assert.equal(asked, 3);
 
   let fails = 0;
   setModelTransport(() => { fails += 1; return fails === 1 ? { ok: false, error: 'MODEL_UNREACHABLE' } : toolUse('choose', { value: '5110' }); });
   const wording = { description: 'unique wording for failure test', payee: 'Zed' };
-  assert.equal((await suggestExpenseHead(wording)).ok, false);
-  assert.equal((await suggestExpenseHead(wording)).ok, true);
+  assert.equal((await as(business, () => suggestExpenseHead(wording))).ok, false);
+  assert.equal((await as(business, () => suggestExpenseHead(wording))).ok, true);
   assert.equal(fails, 2);
-  await suggestExpenseHead(wording);
+  await as(business, () => suggestExpenseHead(wording));
   assert.equal(fails, 2);
+});
+
+test('expense head: one business never gets another business\'s remembered answer, and with no business in scope nothing is remembered', async () => {
+  let asked = 0;
+  setModelTransport(() => { asked += 1; return toolUse('choose', { value: '5110' }); });
+  const args = { description: 'godown rent', payee: 'Shah Estates' };
+  await as({}, () => suggestExpenseHead(args));
+  await as({}, () => suggestExpenseHead(args));
+  assert.equal(asked, 2, 'two businesses, two questions');
+  await suggestExpenseHead(args); await suggestExpenseHead(args);
+  assert.equal(asked, 4, 'no scope, no cache');
+  // The same books seen through different per-request views are one business.
+  const root = {};
+  assert.equal(modelScopeKey({ __root: root }), root);
+  assert.equal(modelScopeKey({ __book: root, __root: {} }), root);
+  await as({ __root: root }, () => suggestExpenseHead(args));
+  await as({ __root: root }, () => suggestExpenseHead(args));
+  assert.equal(asked, 5);
+});
+
+test('expense head: the model is shown exactly the text the key is made from, with combining marks kept; wording with an identifier is never remembered', async () => {
+  const business = {};
+  const questions = [];
+  setModelTransport((body) => { questions.push(body.messages[0].content); return toolUse('choose', { value: '5110' }); });
+  await as(business, () => suggestExpenseHead({ description: 'किराया  दुकान का', payee: '' }));
+  assert.match(questions[0], /"किराया दुकान का"/, 'marks survive normalisation');
+  await as(business, () => suggestExpenseHead({ description: 'किराया दुकान का', payee: '' }));
+  assert.equal(questions.length, 1);
+  await as(business, () => suggestExpenseHead({ description: 'किरया दुकान का', payee: '' }));
+  assert.equal(questions.length, 2, 'a different vowel sign is different wording');
+  for (const id of ['123-45-6789', '123456789', '2345 6789 0123', '12-3456789']) {
+    assert.match(id, PERSONAL_ID, id);
+    const before = questions.length;
+    await as(business, () => suggestExpenseHead({ description: `fee for ${id}`, payee: 'Agent' }));
+    await as(business, () => suggestExpenseHead({ description: `fee for ${id}`, payee: 'Agent' }));
+    assert.equal(questions.length, before + 2, `${id} is not remembered`);
+  }
+  assert.doesNotMatch('invoice 7781 for 1200.50', PERSONAL_ID);
 });
 
 test('expense head: a "none" answer is remembered too, and a bad answer is not', async () => {
+  const business = {};
   let asked = 0;
   setModelTransport(() => { asked += 1; return toolUse('choose', { value: 'none' }); });
   const vague = { description: 'misc stuff', payee: '' };
-  assert.equal((await suggestExpenseHead(vague)).error, 'MODEL_NO_MATCH');
-  assert.equal((await suggestExpenseHead(vague)).error, 'MODEL_NO_MATCH');
+  assert.equal((await as(business, () => suggestExpenseHead(vague))).error, 'MODEL_NO_MATCH');
+  assert.equal((await as(business, () => suggestExpenseHead(vague))).error, 'MODEL_NO_MATCH');
   assert.equal(asked, 1);
   setModelTransport(() => { asked += 1; return toolUse('choose', { value: 'not-a-head' }); });
   const odd = { description: 'strange thing', payee: '' };
-  await suggestExpenseHead(odd); await suggestExpenseHead(odd);
+  await as(business, () => suggestExpenseHead(odd)); await as(business, () => suggestExpenseHead(odd));
   assert.equal(asked, 3);
 });
 
-test('document extraction: one document read the same way is read once, and each caller gets its own copy', async () => {
+test('document extraction: one document read the same way is read once per business, and each caller gets its own copy', async () => {
+  const business = {};
   let asked = 0;
   setModelTransport(() => { asked += 1; return toolUse('bill', { supplierName: 'Ganga Mills', lines: [{ description: 'Cloth', rate: 100 }] }); });
   const args = { content: 'Invoice 7781 Ganga Mills cloth 100', schema: { type: 'object' }, name: 'bill', instructions: 'India' };
-  const first = await extractWithModel(args);
+  const first = await as(business, () => extractWithModel(args));
   first.extracted.supplierName = 'changed by the caller';
-  const second = await extractWithModel(args);
+  const second = await as(business, () => extractWithModel(args));
   assert.equal(asked, 1);
   assert.equal(second.extracted.supplierName, 'Ganga Mills');
-  await extractWithModel({ ...args, instructions: 'United States' });
-  await extractWithModel({ ...args, content: 'Invoice 7782 Ganga Mills cloth 100' });
+  await as(business, () => extractWithModel({ ...args, instructions: 'United States' }));
+  await as(business, () => extractWithModel({ ...args, content: 'Invoice 7782 Ganga Mills cloth 100' }));
   assert.equal(asked, 3);
+  await as({}, () => extractWithModel(args));
+  assert.equal(asked, 4, 'another business reads it afresh');
+  await extractWithModel(args); await extractWithModel(args);
+  assert.equal(asked, 6, 'outside any business nothing is kept');
 });
 
-test('document extraction: failures and empty reads are not cached', async () => {
+test('document extraction: failures, empty reads and anything carrying an identifier are not cached', async () => {
+  const business = {};
   let asked = 0;
   setModelTransport(() => { asked += 1; return asked === 1 ? { ok: false, error: 'MODEL_TIMEOUT' } : asked === 2 ? toolUse('bill', {}) : toolUse('bill', { supplierName: 'X' }); });
   const args = { content: 'a document nobody has read', schema: { type: 'object' }, name: 'bill' };
-  assert.equal((await extractWithModel(args)).ok, false);
-  assert.deepEqual((await extractWithModel(args)).extracted, {});
-  assert.equal((await extractWithModel(args)).extracted.supplierName, 'X');
-  await extractWithModel(args);
+  assert.equal((await as(business, () => extractWithModel(args))).ok, false);
+  assert.deepEqual((await as(business, () => extractWithModel(args))).extracted, {});
+  assert.equal((await as(business, () => extractWithModel(args))).extracted.supplierName, 'X');
+  await as(business, () => extractWithModel(args));
   assert.equal(asked, 3);
+
+  // A TIN in what was read, bare or not, keeps the result out of the cache.
+  for (const tin of ['123456789', '12-3456789', '123-45-6789']) {
+    let calls = 0;
+    setModelTransport(() => { calls += 1; return toolUse('form', { payerTin: tin, wages: 1000 }); });
+    const form = { content: `data:application/octet-stream;base64,AAAA`, schema: { type: 'object' }, name: 'form' };
+    await as(business, () => extractWithModel(form)); await as(business, () => extractWithModel(form));
+    assert.equal(calls, 2, `${tin} read from the page is not kept`);
+  }
+  // A TIN in the document text itself, too.
+  let textCalls = 0;
+  setModelTransport(() => { textCalls += 1; return toolUse('form', { wages: 1000 }); });
+  const text = { content: 'W-2 for employee 123456789 wages 1000', schema: { type: 'object' }, name: 'form' };
+  await as(business, () => extractWithModel(text)); await as(business, () => extractWithModel(text));
+  assert.equal(textCalls, 2);
 });
 
 test('PDF pages come from the file itself, not its size', () => {
@@ -297,4 +364,73 @@ test('a chat message over 2,000 characters is not sent to the model to pick a to
   assert.equal(asked, 0);
   assert.equal((await chooseTool({ message: 'a'.repeat(2000), tools: [] })).ok, false);
   assert.equal(asked, 1);
+});
+
+// A PDF whose page tree is written by hand, to test how pages are counted.
+function pdfFrom(objects, root = 1) {
+  let body = '%PDF-1.4\n';
+  objects.forEach((o, i) => { body += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  return Buffer.from(`${body}trailer\n<< /Root ${root} 0 R /Size ${objects.length + 1} >>\n%%EOF\n`, 'latin1');
+}
+const pagesOfBuf = (buf) => pdfPagesOf(buf.toString('base64'));
+
+test('PDF pages: a page listed again and again counts each time, whatever /Count says', () => {
+  const repeated = Array.from({ length: 25 }, () => '3 0 R').join(' ');
+  const one = pdfFrom(['<< /Type /Catalog /Pages 2 0 R >>', `<< /Type /Pages /Count 1 /Kids [${repeated}] >>`, '<< /Type /Page /Parent 2 0 R >>']);
+  assert.equal(pagesOfBuf(one), 25, 'one Page object listed 25 times is 25 pages of tokens');
+  // A nested tree that lists the same subtree twice multiplies, and the cycle guard does not undercount it.
+  const nested = pdfFrom(['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R 3 0 R 3 0 R] >>', '<< /Type /Pages /Kids [4 0 R 4 0 R 4 0 R 4 0 R 4 0 R 4 0 R 4 0 R] >>', '<< /Type /Page >>']);
+  assert.equal(pagesOfBuf(nested), 21);
+  const out = estimateRequestTokens({ messages: [{ role: 'user', content: [{ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: one.toString('base64') } }] }] });
+  assert.ok(out >= 25 * PDF_PAGE_TOKENS);
+});
+
+test('PDF pages: the largest of the listed pages, the declared /Count and the Page objects is believed', () => {
+  const kids = (n) => Array.from({ length: n }, (_, i) => `${3 + i} 0 R`).join(' ');
+  const pages = (n) => Array.from({ length: n }, () => '<< /Type /Page /Parent 2 0 R >>');
+  assert.equal(pagesOfBuf(pdfFrom(['<< /Type /Catalog /Pages 2 0 R >>', `<< /Type /Pages /Count 40 /Kids [${kids(2)}] >>`, ...pages(2)])), 40, 'a declared count above the listed pages');
+  assert.equal(pagesOfBuf(pdfFrom(['<< /Type /Catalog /Pages 2 0 R >>', `<< /Type /Pages /Count 2 /Kids [${kids(2)}] >>`, ...pages(2), ...pages(30)])), 32, 'Page objects that are not in the tree still count');
+  assert.equal(pagesOfBuf(pdfFrom(['<< /Type /Catalog /Pages 2 0 R >>', `<< /Type /Pages /Count 3 /Kids [${kids(3)}] >>`, ...pages(3)])), 3);
+});
+
+test('PDF pages: a page tree that loops back on itself is counted and ends', () => {
+  const loop = pdfFrom(['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R 4 0 R] >>', '<< /Type /Pages /Kids [2 0 R 4 0 R] >>', '<< /Type /Page >>']);
+  assert.equal(pagesOfBuf(loop), 2);
+});
+
+test('PDF pages: a PDF whose pages cannot be counted is refused before any model call, not priced as one page', async () => {
+  resetModelBudgetForTests();
+  let asked = 0;
+  setModelTransport(() => { asked += 1; return toolUse('bill', { supplierName: 'X' }); });
+  const noPages = pdfFrom(['<< /Type /Catalog >>']);
+  const junk = `data:application/pdf;base64,${Buffer.from('this is not a pdf at all').toString('base64')}`;
+  for (const content of [junk, `data:application/pdf;base64,${noPages.toString('base64')}`]) {
+    const out = await extractWithModel({ content, schema: { type: 'object' }, name: 'bill' });
+    assert.equal(out.ok, false);
+    assert.equal(out.error, 'PDF_UNREADABLE');
+    assert.match(out.hint, /not sent/);
+  }
+  assert.equal(asked, 0);
+  assert.equal(modelUsageToday().total, 0);
+  resetModelBudgetForTests();
+});
+
+test('PDF pages: hostile input (long digit runs, long blanks) is rejected quickly, and a file past the size cap is not decoded', () => {
+  const header = '%PDF-1.4\n';
+  const hostile = [
+    header + '1'.repeat(400000) + ' '.repeat(40) + 'x',
+    header + ('1' + ' '.repeat(30)).repeat(20000) + 'x',
+    header + '1 1 '.repeat(100000) + 'obj',
+    header + '9'.repeat(300000) + ' 0 ' + ' '.repeat(100000) + 'obj',
+  ];
+  for (const text of hostile) {
+    const started = Date.now();
+    const out = countPdfPages(Buffer.from(text, 'latin1'));
+    const took = Date.now() - started;
+    assert.ok(took < 1500, `took ${took} ms`);
+    assert.equal(out.ok, false);
+  }
+  const started = Date.now();
+  assert.equal(pdfPagesOf('A'.repeat(40 * 1024 * 1024)), null);
+  assert.ok(Date.now() - started < 1500);
 });

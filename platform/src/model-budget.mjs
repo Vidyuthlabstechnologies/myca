@@ -31,8 +31,21 @@ export function budgetCaps() {
 const today = () => new Date(clock()).toISOString().slice(0, 10);
 
 // Run one owner's request with their budget attached; the key is the session state object.
+// The key is the business's own books, not the per-request view wrapped around them, so a business keeps one count and one
+// set of cached answers across requests.
+export function modelScopeKey(state) {
+  if (!state || typeof state !== 'object') return null;
+  return state.__book ?? state.__root ?? state;
+}
+
 export function withModelBudget(key, fn) {
-  return key && typeof key === 'object' ? scope.run(key, fn) : fn();
+  const own = modelScopeKey(key);
+  return own ? scope.run(own, fn) : fn();
+}
+
+// The business whose request is running, or null outside one.
+export function currentModelScope() {
+  return scope.getStore() ?? null;
 }
 
 function entryFor(key) {
@@ -75,10 +88,15 @@ export const PDF_REFUSE_PAGES = 20;
 
 const pageMemo = new LruCache({ max: 16, ttlMs: 10 * 60 * 1000 });
 
-// The real page count of a base64 PDF, read from its page tree; null when it cannot be parsed.
+// The real page count of a base64 PDF, read from its page tree; null when it cannot be counted.
+const MAX_PDF_BASE64 = Math.ceil((20 * 1024 * 1024 * 4) / 3) + 8;
+
 export function pdfPagesOf(base64) {
-  const data = String(base64 || '').replace(/\s+/g, '');
-  if (!data) return null;
+  const raw = String(base64 || '');
+  // Past the largest file the reader accepts there is nothing to count: refused without decoding it.
+  if (raw.length > 2 * MAX_PDF_BASE64) return null;
+  const data = raw.replace(/\s+/g, '');
+  if (!data || data.length > MAX_PDF_BASE64) return null;
   const key = sha256Hex(data);
   const known = pageMemo.get(key);
   if (known !== undefined) return known;
@@ -92,7 +110,8 @@ export function pdfTokensOf(base64) {
   return (pages == null ? PDF_MAX_PAGES : Math.min(PDF_MAX_PAGES, pages)) * PDF_PAGE_TOKENS;
 }
 
-// The first PDF in a request that is over the page limit, as a refusal; null when every PDF is within it.
+// The first PDF in a request that cannot be sent, as a refusal: over the page limit, or pages that cannot be counted
+// (a file MyCA cannot read is not guessed at and not sent). null when every PDF is counted and within the limit.
 export function pdfPageLimitError(request) {
   let found = null;
   const walk = (value) => {
@@ -100,7 +119,8 @@ export function pdfPageLimitError(request) {
     if (Array.isArray(value)) { value.forEach(walk); return; }
     if (value.type === 'document' && value.source && value.source.media_type === 'application/pdf') {
       const pages = pdfPagesOf(value.source.data);
-      if (pages != null && pages > PDF_REFUSE_PAGES) found = { ok: false, error: 'PDF_TOO_MANY_PAGES', pages, maxPages: PDF_REFUSE_PAGES, hint: `This PDF has ${pages} pages; MyCA reads at most ${PDF_REFUSE_PAGES} pages at a time. Upload just the pages you need, or enter the figures by hand.` };
+      if (pages == null) found = { ok: false, error: 'PDF_UNREADABLE', hint: 'MyCA could not read the pages of this PDF, so it was not sent. Upload it again, save it as a fresh PDF, or enter the figures by hand.' };
+      else if (pages > PDF_REFUSE_PAGES) found = { ok: false, error: 'PDF_TOO_MANY_PAGES', pages, maxPages: PDF_REFUSE_PAGES, hint: `This PDF has ${pages} pages; MyCA reads at most ${PDF_REFUSE_PAGES} pages at a time. Upload just the pages you need, or enter the figures by hand.` };
       return;
     }
     for (const item of Object.values(value)) walk(item);

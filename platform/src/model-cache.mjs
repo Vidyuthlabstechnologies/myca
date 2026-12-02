@@ -42,8 +42,13 @@ export class LruCache {
 
 export const sha256Hex = (text) => createHash('sha256').update(String(text ?? ''), 'utf8').digest('hex');
 
+// Text that carries a personal identifier is never kept in any model cache: an Aadhaar-like 12-digit number, a US SSN or
+// EIN, or any bare nine-digit number (a TIN written without separators).
+export const PERSONAL_ID = /\b\d{4}[ -]?\d{4}[ -]?\d{4}\b|\b\d{3}[ -]?\d{2}[ -]?\d{4}\b|\b\d{2}-?\d{7}\b/;
+
 // Caches of model answers register here so a change of model transport (and the tests) can empty them all at once.
 const registry = new Set();
+let generation = 0;
 
 export function modelCache(options) {
   const cache = new LruCache(options);
@@ -51,6 +56,27 @@ export function modelCache(options) {
   return cache;
 }
 
+// One cache per business: entries live under the business's own state object (never shared between businesses, and gone
+// with it). Without a business to scope to there is nothing to look in and nothing is stored.
+export function scopedModelCache(options) {
+  const byScope = new WeakMap();
+  const forScope = (scope) => {
+    if (!scope || typeof scope !== 'object') return null;
+    let entry = byScope.get(scope);
+    if (!entry || entry.generation !== generation) {
+      entry = { generation, cache: new LruCache(options) };
+      byScope.set(scope, entry);
+    }
+    return entry.cache;
+  };
+  return {
+    get: (scope, key) => forScope(scope)?.get(key),
+    set: (scope, key, value) => forScope(scope)?.set(key, value),
+    clear: (scope) => { if (scope && typeof scope === 'object') byScope.delete(scope); },
+  };
+}
+
 export function clearModelCaches() {
+  generation += 1;
   for (const cache of registry) cache.clear();
 }
