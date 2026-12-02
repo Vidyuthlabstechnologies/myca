@@ -185,6 +185,8 @@ class TourController extends ChangeNotifier {
   bool muted = false;
   String? language;
   bool hidden = false;
+  int popups = 0;
+  bool get sheetOpen => popups > 0;
   bool voiceUnavailable = false;
   final Future<void> Function(bool startBooks)? onFinished;
   final DateTime Function() _now;
@@ -288,6 +290,8 @@ class TourController extends ChangeNotifier {
     unawaited(navigator.currentState?.push(MaterialPageRoute<void>(builder: (_) => build())));
   }
 
+  void refresh() => notifyListeners();
+
   void hide(bool value) {
     if (hidden == value) return;
     hidden = value;
@@ -336,28 +340,39 @@ class _TourObserver extends NavigatorObserver {
 
   final TourController tour;
   int _depth = 0;
+  int _popups = 0;
 
   @override
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
     if (route is PageRoute && previousRoute != null) _depth++;
+    if (route is PopupRoute) _popups++;
     _notify();
   }
 
   @override
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
     if (route is PageRoute && _depth > 0) _depth--;
+    if (route is PopupRoute && _popups > 0) _popups--;
     _notify();
   }
 
   @override
   void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
     if (route is PageRoute && _depth > 0) _depth--;
+    if (route is PopupRoute && _popups > 0) _popups--;
     _notify();
   }
 
   void _notify() {
     final depth = _depth;
-    WidgetsBinding.instance.addPostFrameCallback((_) => tour._routeChanged(depth));
+    final popups = _popups;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (tour.popups != popups) {
+        tour.popups = popups;
+        tour.refresh();
+      }
+      tour._routeChanged(depth);
+    });
   }
 }
 

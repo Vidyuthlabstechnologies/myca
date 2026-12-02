@@ -17,7 +17,7 @@ class TourCoach extends StatelessWidget {
     if (tour.hidden) return const SizedBox.shrink();
     final step = tour.step;
     final media = MediaQuery.of(context);
-    final top = step.place == TourPlace.top;
+    final top = step.place == TourPlace.top || tour.sheetOpen;
     final wide = media.size.width > 600;
     final typing = media.viewInsets.bottom > 0;
     final lang = tour.language;
