@@ -38,6 +38,9 @@ test('end to end over a fake NIM host: right URL, bearer key, tool chosen', asyn
   const saved = { ...process.env };
   const realFetch = globalThis.fetch;
   process.env.NVIDIA_NIM_API_KEY = 'nvapi-test';
+  process.env.MYCA_MODEL_PROVIDER = 'nim';
+  delete process.env.NVIDIA_NIM_BASE_URL;
+  delete process.env.NVIDIA_NIM_MODEL;
   delete process.env.MYCA_MODEL_API_KEY;
   delete process.env.MYCA_MODEL_BASE_URL;
   delete process.env.MYCA_MODEL;
@@ -57,6 +60,40 @@ test('end to end over a fake NIM host: right URL, bearer key, tool chosen', asyn
     assert.equal(seen.init.headers.authorization, 'Bearer nvapi-test');
   } finally {
     globalThis.fetch = realFetch;
+    for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key];
+    Object.assign(process.env, saved);
+  }
+});
+
+test('a NIM key alone never sends chat to NVIDIA: it needs MYCA_MODEL_PROVIDER=nim', () => {
+  const saved = { ...process.env };
+  process.env.NVIDIA_NIM_API_KEY = 'nvapi-test';
+  delete process.env.MYCA_MODEL_API_KEY;
+  delete process.env.MYCA_MODEL_PROVIDER;
+  try {
+    assert.equal(modelConfig().configured, false);
+    assert.equal(modelConfig().apiKey, '');
+  } finally {
+    for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key];
+    Object.assign(process.env, saved);
+  }
+});
+
+test('with the opt-in, NIM uses its own host and model, not the Anthropic settings', () => {
+  const saved = { ...process.env };
+  process.env.MYCA_MODEL_PROVIDER = 'nim';
+  process.env.NVIDIA_NIM_API_KEY = 'nvapi-test';
+  process.env.NVIDIA_NIM_BASE_URL = 'https://nim.example.test/v1/';
+  process.env.NVIDIA_NIM_MODEL = 'nvidia/some-model';
+  process.env.MYCA_MODEL_API_KEY = 'sk-ant-other';
+  process.env.MYCA_MODEL_BASE_URL = 'https://api.anthropic.com';
+  process.env.MYCA_MODEL = 'claude-haiku-5-5';
+  try {
+    const config = modelConfig();
+    assert.equal(config.apiKey, 'nvapi-test');
+    assert.equal(config.baseUrl, 'https://nim.example.test/v1');
+    assert.equal(config.model, 'nvidia/some-model');
+  } finally {
     for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key];
     Object.assign(process.env, saved);
   }

@@ -25,14 +25,25 @@ function setting(name) {
 }
 
 export function modelConfig() {
-  const own = setting('MYCA_MODEL_API_KEY');
-  const nim = own ? '' : (setting('NVIDIA_NIM_API_KEY') || setting('NIM_API_KEY'));
-  const apiKey = own || nim;
+  // NVIDIA NIM is chosen only by name (MYCA_MODEL_PROVIDER=nim). Having a NIM key lying around
+  // never sends chat messages to NVIDIA, and each provider keeps its own key, host and model.
+  if (setting('MYCA_MODEL_PROVIDER').toLowerCase() === 'nim') {
+    const apiKey = setting('NVIDIA_NIM_API_KEY') || setting('NIM_API_KEY');
+    return {
+      configured: Boolean(apiKey) || Boolean(transportOverride),
+      model: setting('NVIDIA_NIM_MODEL') || NIM_MODEL,
+      baseUrl: (setting('NVIDIA_NIM_BASE_URL') || NIM_BASE_URL).replace(/\/+$/, ''),
+      apiKey,
+      provider: 'nim',
+    };
+  }
+  const apiKey = setting('MYCA_MODEL_API_KEY');
   return {
     configured: Boolean(apiKey) || Boolean(transportOverride),
-    model: setting('MYCA_MODEL') || (nim ? NIM_MODEL : DEFAULT_MODEL),
-    baseUrl: (setting('MYCA_MODEL_BASE_URL') || (nim ? NIM_BASE_URL : DEFAULT_BASE_URL)).replace(/\/+$/, ''),
+    model: setting('MYCA_MODEL') || DEFAULT_MODEL,
+    baseUrl: (setting('MYCA_MODEL_BASE_URL') || DEFAULT_BASE_URL).replace(/\/+$/, ''),
     apiKey,
+    provider: 'anthropic',
   };
 }
 
@@ -43,6 +54,7 @@ export function modelConfigured() {
 // Anthropic speaks /v1/messages; NVIDIA NIM and other OpenAI-compatible hosts speak /chat/completions.
 // MYCA_MODEL_PROTOCOL picks one; unset, only api.anthropic.com is treated as Anthropic.
 export function modelProtocol(config = modelConfig()) {
+  if (config.provider === 'nim') return 'openai';
   const named = setting('MYCA_MODEL_PROTOCOL').toLowerCase();
   if (named === 'anthropic' || named === 'openai') return named;
   try {
