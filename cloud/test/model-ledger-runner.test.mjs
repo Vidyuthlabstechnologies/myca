@@ -82,3 +82,45 @@ test('when the allowance cannot be read the assistant stops and the books still 
   assert.equal(out, 'books ok');
   assert.equal(slot.ok, false);
 });
+
+test('if the count cannot be read the assistant is paused even though the allowance was read', async () => {
+  const broken = createBooksRunner({ db: api.db, now: () => clock.at, vault: { read: async () => [], write: async () => {} }, booksKey: BOOKS_KEY, modelBudget: { ledger: { used: async () => { throw new Error('ledger down'); }, add: async () => {} }, allowanceFor: async () => 1000000000 } });
+  const { businessId, context } = await business();
+  let slot = null;
+  await broken.withBooks(businessId, context, async () => { slot = reserveModelBudget(10); });
+  assert.equal(slot.ok, false);
+});
+
+test('provider-journal requests are metered too, so /ask cannot bypass the allowance', async () => {
+  allowance = 10000;
+  const { businessId, context } = await business();
+  await runner.withProviderBooks(businessId, context, async () => { reserveModelBudget(900).settle(777); }, {});
+  assert.equal(Number((await rowOf(businessId)).tokens), 777);
+  allowance = 500;
+  let refused = null;
+  await runner.withProviderBooks(businessId, context, async () => { refused = reserveModelBudget(100); }, {});
+  assert.equal(refused.ok, false);
+});
+
+test('read-only and shared-view opens are metered', async () => {
+  allowance = 10000;
+  const { businessId, context } = await business();
+  await runner.withReadOnlyBooks(businessId, context, async () => { reserveModelBudget(400).settle(350); });
+  assert.equal(Number((await rowOf(businessId)).tokens), 350);
+});
+
+test('the ledger is read before the transaction opens and not again for nested work', async () => {
+  allowance = 10000;
+  let reads = 0;
+  let readOutsideTransaction = true;
+  const counting = createBooksRunner({
+    db: api.db, now: () => clock.at, vault: { read: async () => [], write: async () => {} }, booksKey: BOOKS_KEY,
+    modelBudget: { ledger: { used: async () => { reads += 1; return 0; }, add: async () => {} }, allowanceFor: async () => { readOutsideTransaction = readOutsideTransaction && reads === 0; return 10000; } },
+  });
+  const { businessId, context } = await business();
+  await counting.withBooks(businessId, context, async (_session, q) => {
+    await counting.withReadOnlyBooks(businessId, context, async () => {}, { q });
+  });
+  assert.equal(reads, 1, 'one read for the outer request, none for the nested one');
+  assert.equal(readOutsideTransaction, true);
+});

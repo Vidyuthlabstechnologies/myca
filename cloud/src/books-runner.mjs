@@ -5,7 +5,7 @@ import { redactTinsDeepFor } from '../../platform/src/us-identity.mjs';
 import { countryOf } from '../../platform/src/country.mjs';
 import { storeWatch, settleStore } from './store-front.mjs';
 import { withProviderJournal } from '../../platform/src/provider-journal.mjs';
-import { runWithModelBudget } from '../../platform/src/model-budget.mjs';
+import { runWithModelBudget, hasLedgerScope } from '../../platform/src/model-budget.mjs';
 
 const SHA256 = /^[a-f0-9]{64}$/;
 const CLAIM_SEQ = 0;
@@ -63,16 +63,22 @@ export function createBooksRunner({ db, now = () => Date.now(), vault, booksKey 
   const inside = (given, work) => (given ? work(given) : db.tx(work));
 
   // Every model call made while a business's books are open is counted against that business's own daily allowance.
-  // The allowance and the count are read and written outside the books transaction, so a rolled-back request still pays
-  // for tokens it spent. If either read fails the allowance is 0: the assistant stops, the books keep working.
+  // The allowance and the count are read BEFORE the books transaction opens and the spend is written AFTER it ends, so the
+  // ledger never holds a second pool connection while a transaction holds one, and a rolled-back request still pays for the
+  // tokens it spent. If either read fails the allowance is 0 and the count 0: the assistant stops, the books keep working.
+  // The ledger is not read again for work already inside a business account (a nested call).
   async function metered(businessId, work) {
-    if (!modelBudget) return work();
+    if (!modelBudget || hasLedgerScope()) return work();
     let allowance = 0;
     let used = 0;
     try {
-      allowance = await modelBudget.allowanceFor(businessId);
-      used = await modelBudget.ledger.used(businessId);
+      const gotAllowance = await modelBudget.allowanceFor(businessId);
+      const gotUsed = await modelBudget.ledger.used(businessId);
+      allowance = gotAllowance;
+      used = gotUsed;
     } catch (err) {
+      allowance = 0;
+      used = 0;
       log({ modelLedger: 'could not read the allowance, the assistant is paused for this request', error: String(err && err.message ? err.message : err) });
     }
     return runWithModelBudget({ id: businessId, allowance, used }, work, async (spent) => {
@@ -132,7 +138,7 @@ export function createBooksRunner({ db, now = () => Date.now(), vault, booksKey 
     return row;
   }
 
-  async function withBooks(businessId, context, run, { hashes: wanted = [], q: given = null } = {}) {
+  async function withBooksInner(businessId, context, run, { hashes: wanted = [], q: given = null } = {}) {
     return inside(given, async (q) => {
       const row = await lockLive(q, businessId, context);
       const { books, documents, session } = await open(q, businessId, row.state, row.version, wanted);
@@ -140,7 +146,7 @@ export function createBooksRunner({ db, now = () => Date.now(), vault, booksKey 
       const demo = (await q('select demo from businesses where id = $1', [businessId])).rows[0]?.demo === true;
       const identity = demo ? identityOf(session.state) : '';
       const watched = storeWatch(session.state);
-      const out = await metered(businessId, () => run(session, q));
+      const out = await run(session, q);
       if (demo && identityOf(session.state) !== identity) throw demoIdentityFixed();
       await settleStore(q, businessId, session, watched);
       await q('update books set state = $2::jsonb, version = version + 1, updated_at = now() where business_id = $1', [
@@ -178,7 +184,7 @@ export function createBooksRunner({ db, now = () => Date.now(), vault, booksKey 
     });
   }
 
-  async function withReadOnlyBooks(businessId, context, run, { q: given = null } = {}) {
+  async function withReadOnlyBooksInner(businessId, context, run, { q: given = null } = {}) {
     return inside(given, async (q) => {
       const found = await q('select version, state from books where business_id = $1 for share', [businessId]);
       const row = found.rows[0];
@@ -186,13 +192,13 @@ export function createBooksRunner({ db, now = () => Date.now(), vault, booksKey 
       await stillSignedIn(q, context);
       const { session } = await open(q, businessId, row.state, row.version);
       const auditedBefore = session.state.auditEvents.length;
-      const out = await metered(businessId, () => run(session, q));
+      const out = await run(session, q);
       await audit(q, businessId, context, session.state.auditEvents.slice(auditedBefore), session.state);
       return out;
     });
   }
 
-  async function withSharedBooks(businessId, context, run, { q: given = null } = {}) {
+  async function withSharedBooksInner(businessId, context, run, { q: given = null } = {}) {
     return inside(given, async (q) => {
       await lockLive(q, businessId, context);
       const found = await q('select version, state, as_of from shared_books where business_id = $1', [businessId]);
@@ -200,7 +206,7 @@ export function createBooksRunner({ db, now = () => Date.now(), vault, booksKey 
       if (!shared) throw fail(409, 'NOT_SHARED_YET');
       const { session } = await open(q, businessId, shared.state, shared.version);
       const auditedBefore = session.state.auditEvents.length;
-      const out = await metered(businessId, () => run(session, { asOf: shared.as_of }, q));
+      const out = await run(session, { asOf: shared.as_of }, q);
       await audit(q, businessId, context, session.state.auditEvents.slice(auditedBefore), session.state);
       return out;
     });
@@ -302,7 +308,7 @@ export function createBooksRunner({ db, now = () => Date.now(), vault, booksKey 
   // the answer and never calls the provider a second time. Work with no key still replays within
   // this request; when a provider tool is waiting to be confirmed, autoKey names it so even a
   // chat "yes" is protected across requests.
-  async function withProviderBooks(businessId, context, run, { key = '', keyParts = null, autoKey = null, hashes: wanted = [], replayMs = JOURNAL_REPLAY_MS, claimMs = CLAIM_MS, log = () => {} } = {}) {
+  async function withProviderBooksInner(businessId, context, run, { key = '', keyParts = null, autoKey = null, hashes: wanted = [], replayMs = JOURNAL_REPLAY_MS, claimMs = CLAIM_MS, log = () => {} } = {}) {
     const owner = randomUUID();
     let keyed = key ? (Array.isArray(keyParts) ? `${key}:${keyDigest(keyParts)}` : String(key)) : '';
     let heartbeat = null;
@@ -372,6 +378,12 @@ export function createBooksRunner({ db, now = () => Date.now(), vault, booksKey 
       if (keyed) await release(businessId, keyed, owner);
     }
   }
+
+  // One entry per way of opening a business's books; each runs inside that business's model allowance.
+  const withBooks = (businessId, ...rest) => metered(businessId, () => withBooksInner(businessId, ...rest));
+  const withReadOnlyBooks = (businessId, ...rest) => metered(businessId, () => withReadOnlyBooksInner(businessId, ...rest));
+  const withSharedBooks = (businessId, ...rest) => metered(businessId, () => withSharedBooksInner(businessId, ...rest));
+  const withProviderBooks = (businessId, ...rest) => metered(businessId, () => withProviderBooksInner(businessId, ...rest));
 
   return { withBooks, withProviderBooks, withReadOnlyBooks, withSharedBooks, share, replaceBooks };
 }

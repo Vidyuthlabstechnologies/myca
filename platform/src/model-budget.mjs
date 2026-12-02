@@ -47,6 +47,10 @@ export async function runWithModelBudget({ id = '', allowance, used = 0 }, work,
   }
 }
 
+export function hasLedgerScope() {
+  return scope.getStore()?.allowance !== undefined;
+}
+
 let scopeRequired = false;
 // In a multi-tenant service a model call with no business attached is refused, not given an unlimited free ride.
 export function requireModelScope(on = true) {
@@ -83,7 +87,7 @@ export function checkModelBudget() {
   rollTotal();
   if (caps.total && total.tokens >= caps.total) return { ok: false, error: 'MODEL_BUDGET_EXCEEDED', limit: 'total' };
   const key = scope.getStore();
-  if (!key && scopeRequired) return { ok: false, error: 'MODEL_BUDGET_EXCEEDED', limit: 'unscoped' };
+  if (scopeRequired && key?.allowance === undefined) return { ok: false, error: 'MODEL_BUDGET_EXCEEDED', limit: 'unscoped' };
   const account = accountFor(key);
   if (account && account.cap !== 0 && account.tokens() >= account.cap) return { ok: false, error: 'MODEL_BUDGET_EXCEEDED', limit: 'business' };
   if (account && account.cap === 0 && key.allowance !== undefined) return { ok: false, error: 'MODEL_BUDGET_EXCEEDED', limit: 'business' };
@@ -135,7 +139,7 @@ export function reserveModelBudget(estimate) {
   const key = scope.getStore();
   const held = Math.max(0, Math.floor(Number(estimate) || 0));
   if (caps.total && total.tokens + held > caps.total) return { ok: false, error: 'MODEL_BUDGET_EXCEEDED', limit: 'total' };
-  if (!key && scopeRequired) return { ok: false, error: 'MODEL_BUDGET_EXCEEDED', limit: 'unscoped' };
+  if (scopeRequired && key?.allowance === undefined) return { ok: false, error: 'MODEL_BUDGET_EXCEEDED', limit: 'unscoped' };
   const account = accountFor(key);
   // A ledger account (hosted API) treats 0 as "no calls"; the in-process cap treats 0 as "off".
   const hard = key && key.allowance !== undefined;

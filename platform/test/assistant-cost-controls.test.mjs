@@ -210,3 +210,15 @@ test('with a scope required, a model call that belongs to no business is refused
     resetModelBudgetForTests();
   }
 });
+
+test('with a scope required, a session-state scope is not enough: only a business account counts', async () => {
+  resetModelBudgetForTests();
+  requireModelScope(true);
+  try {
+    withModelBudget({}, () => assert.equal(reserveModelBudget(10).limit, 'unscoped'));
+    await runWithModelBudget({ id: 'b5', allowance: 1000 }, async () => assert.equal(reserveModelBudget(10).ok, true));
+  } finally {
+    requireModelScope(false);
+    resetModelBudgetForTests();
+  }
+});
