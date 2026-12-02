@@ -124,3 +124,18 @@ test('the ledger is read before the transaction opens and not again for nested w
   assert.equal(reads, 1, 'one read for the outer request, none for the nested one');
   assert.equal(readOutsideTransaction, true);
 });
+
+test('work that runs inside a caller\'s transaction never reads the ledger through the pool and gets no model calls', async () => {
+  let reads = 0;
+  const counting = createBooksRunner({
+    db: api.db, now: () => clock.at, vault: { read: async () => [], write: async () => {} }, booksKey: BOOKS_KEY,
+    modelBudget: { ledger: { used: async () => { reads += 1; return 0; }, add: async () => {} }, allowanceFor: async () => { reads += 1; return 10000; } },
+  });
+  const { businessId, context } = await business();
+  let slot = null;
+  await api.db.tx(async (q) => {
+    await counting.withBooks(businessId, context, async () => { slot = reserveModelBudget(10); }, { q });
+  });
+  assert.equal(reads, 0, 'no ledger or allowance read while the caller holds a transaction');
+  assert.equal(slot.ok, false);
+});

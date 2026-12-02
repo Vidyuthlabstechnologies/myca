@@ -222,3 +222,35 @@ test('with a scope required, a session-state scope is not enough: only a busines
     resetModelBudgetForTests();
   }
 });
+
+test('two requests for one business running together count each other, so they cannot both start from the same database count', async () => {
+  process.env.MYCA_MODEL_DAILY_TOKENS_TOTAL = '0';
+  resetModelBudgetForTests();
+  try {
+    let release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    let firstSpent = 0;
+    const first = runWithModelBudget({ id: 'same-biz', allowance: 1000, used: 0 }, async () => {
+      const slot = reserveModelBudget(600);
+      assert.equal(slot.ok, true);
+      slot.settle(600);
+      await gate;
+    }, (spent) => { firstSpent = spent; });
+    await new Promise((resolve) => setImmediate(resolve));
+    let secondOk = null;
+    await runWithModelBudget({ id: 'same-biz', allowance: 1000, used: 0 }, async () => { secondOk = reserveModelBudget(600).ok; });
+    assert.equal(secondOk, false, '600 spent by the other request + 600 is over 1000');
+    let otherBusiness = null;
+    await runWithModelBudget({ id: 'other-biz', allowance: 1000, used: 0 }, async () => { otherBusiness = reserveModelBudget(600).ok; });
+    assert.equal(otherBusiness, true);
+    release();
+    await first;
+    assert.equal(firstSpent, 600);
+    let after = null;
+    await runWithModelBudget({ id: 'same-biz', allowance: 1000, used: 600 }, async () => { after = reserveModelBudget(300).ok; });
+    assert.equal(after, true, 'once the first request has finished its spend is in the database count, not counted twice');
+  } finally {
+    delete process.env.MYCA_MODEL_DAILY_TOKENS_TOTAL;
+    resetModelBudgetForTests();
+  }
+});

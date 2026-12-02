@@ -38,12 +38,36 @@ export function withModelBudget(key, fn) {
 // The hosted API runs each request for one business with that business's allowance for the day and what it already
 // used (from the database). `allowance` is a hard number: 0 means no model calls. onSpent(tokens) is called once when the
 // work ends, even if it threw, so the caller can write the spend back.
+// Requests for the same business that are running at the same moment on this instance count each other's spend, so
+// they cannot all start from the same stale database count. (Other instances are covered only by the database count.)
+const active = new Map();
+
+function peersSpent(account) {
+  const set = account.id ? active.get(account.id) : null;
+  if (!set) return 0;
+  let sum = 0;
+  for (const other of set) if (other !== account) sum += other.spent;
+  return sum;
+}
+
 export async function runWithModelBudget({ id = '', allowance, used = 0 }, work, onSpent = null) {
   const account = { id, allowance: Math.max(0, Math.floor(Number(allowance) || 0)), base: Math.max(0, Math.floor(Number(used) || 0)), spent: 0 };
+  if (id) {
+    if (!active.has(id)) active.set(id, new Set());
+    active.get(id).add(account);
+  }
   try {
     return await scope.run(account, work);
   } finally {
-    if (onSpent) await onSpent(account.spent);
+    try {
+      if (onSpent) await onSpent(account.spent);
+    } finally {
+      if (id) {
+        const set = active.get(id);
+        set?.delete(account);
+        if (set && !set.size) active.delete(id);
+      }
+    }
   }
 }
 
@@ -60,7 +84,7 @@ export function requireModelScope(on = true) {
 function accountFor(key) {
   if (!key) return null;
   if (key.allowance !== undefined) {
-    return { cap: key.allowance, tokens: () => key.base + key.spent, add: (n) => { key.spent = Math.max(0, key.spent + n); }, valid: () => true };
+    return { cap: key.allowance, tokens: () => key.base + key.spent + peersSpent(key), add: (n) => { key.spent = Math.max(0, key.spent + n); }, valid: () => true };
   }
   const entry = entryFor(key);
   return { cap: budgetCaps().perBusiness, tokens: () => entry.tokens, add: (n) => { entry.tokens = Math.max(0, entry.tokens + n); }, valid: () => perScope.get(key) === entry };

@@ -67,8 +67,11 @@ export function createBooksRunner({ db, now = () => Date.now(), vault, booksKey 
   // ledger never holds a second pool connection while a transaction holds one, and a rolled-back request still pays for the
   // tokens it spent. If either read fails the allowance is 0 and the count 0: the assistant stops, the books keep working.
   // The ledger is not read again for work already inside a business account (a nested call).
-  async function metered(businessId, work) {
+  async function metered(businessId, work, { inTransaction = false } = {}) {
     if (!modelBudget || hasLedgerScope()) return work();
+    // The caller already holds a transaction (and a pool connection). Reading the ledger through the pool from here could
+    // starve the pool, so this work gets no model calls; it needs none (an inbound sale, a nested read).
+    if (inTransaction) return runWithModelBudget({ id: businessId, allowance: 0, used: 0 }, work);
     let allowance = 0;
     let used = 0;
     try {
@@ -380,10 +383,11 @@ export function createBooksRunner({ db, now = () => Date.now(), vault, booksKey 
   }
 
   // One entry per way of opening a business's books; each runs inside that business's model allowance.
-  const withBooks = (businessId, ...rest) => metered(businessId, () => withBooksInner(businessId, ...rest));
-  const withReadOnlyBooks = (businessId, ...rest) => metered(businessId, () => withReadOnlyBooksInner(businessId, ...rest));
-  const withSharedBooks = (businessId, ...rest) => metered(businessId, () => withSharedBooksInner(businessId, ...rest));
-  const withProviderBooks = (businessId, ...rest) => metered(businessId, () => withProviderBooksInner(businessId, ...rest));
+  const opened = (inner) => (businessId, context, run, options = {}) => metered(businessId, () => inner(businessId, context, run, options), { inTransaction: Boolean(options && options.q) });
+  const withBooks = opened(withBooksInner);
+  const withReadOnlyBooks = opened(withReadOnlyBooksInner);
+  const withSharedBooks = opened(withSharedBooksInner);
+  const withProviderBooks = opened(withProviderBooksInner);
 
   return { withBooks, withProviderBooks, withReadOnlyBooks, withSharedBooks, share, replaceBooks };
 }
