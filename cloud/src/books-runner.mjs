@@ -72,19 +72,17 @@ export function createBooksRunner({ db, now = () => Date.now(), vault, booksKey 
     // The caller already holds a transaction (and a pool connection). Reading the ledger through the pool from here could
     // starve the pool, so this work gets no model calls; it needs none (an inbound sale, a nested read).
     if (inTransaction) return runWithModelBudget({ id: businessId, allowance: 0, used: 0 }, work);
-    let allowance = 0;
-    let used = 0;
-    try {
-      const gotAllowance = await modelBudget.allowanceFor(businessId);
-      const gotUsed = await modelBudget.ledger.used(businessId);
-      allowance = gotAllowance;
-      used = gotUsed;
-    } catch (err) {
-      allowance = 0;
-      used = 0;
-      log({ modelLedger: 'could not read the allowance, the assistant is paused for this request', error: String(err && err.message ? err.message : err) });
-    }
-    return runWithModelBudget({ id: businessId, allowance, used }, work, async (spent) => {
+    const load = async () => {
+      try {
+        const gotAllowance = await modelBudget.allowanceFor(businessId);
+        const gotUsed = await modelBudget.ledger.used(businessId);
+        return { allowance: gotAllowance, used: gotUsed };
+      } catch (err) {
+        log({ modelLedger: 'could not read the allowance, the assistant is paused for this request', error: String(err && err.message ? err.message : err) });
+        return { allowance: 0, used: 0 };
+      }
+    };
+    return runWithModelBudget({ id: businessId, load }, work, async (spent) => {
       if (!spent) return;
       try {
         await modelBudget.ledger.add(businessId, spent);

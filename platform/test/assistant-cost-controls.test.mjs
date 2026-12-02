@@ -254,3 +254,38 @@ test('two requests for one business running together count each other, so they c
     resetModelBudgetForTests();
   }
 });
+
+test('a request that finishes while another is still reading the database stays counted for it', async () => {
+  process.env.MYCA_MODEL_DAILY_TOKENS_TOTAL = '0';
+  resetModelBudgetForTests();
+  try {
+    let releaseLoad;
+    const slowLoad = new Promise((resolve) => { releaseLoad = resolve; });
+    // B registers first and is still "reading" (used=0) when A runs to the end and writes back.
+    const b = runWithModelBudget({ id: 'race-biz', load: async () => { await slowLoad; return { allowance: 1000, used: 0 }; } }, async () => reserveModelBudget(500).ok);
+    await new Promise((resolve) => setImmediate(resolve));
+    await runWithModelBudget({ id: 'race-biz', allowance: 1000, used: 0 }, async () => { reserveModelBudget(700).settle(700); });
+    releaseLoad();
+    assert.equal(await b, false, 'A spent 700 and finished; B read used=0, but 700 + 500 is over 1000');
+  } finally {
+    delete process.env.MYCA_MODEL_DAILY_TOKENS_TOTAL;
+    resetModelBudgetForTests();
+  }
+});
+
+test('A and B start together, A spends and finishes, then B tries to reserve', async () => {
+  process.env.MYCA_MODEL_DAILY_TOKENS_TOTAL = '0';
+  resetModelBudgetForTests();
+  try {
+    let releaseB;
+    const gate = new Promise((resolve) => { releaseB = resolve; });
+    const b = runWithModelBudget({ id: 'ab-biz', allowance: 1000, used: 0 }, async () => { await gate; return reserveModelBudget(500).ok; });
+    await new Promise((resolve) => setImmediate(resolve));
+    await runWithModelBudget({ id: 'ab-biz', allowance: 1000, used: 0 }, async () => { reserveModelBudget(700).settle(700); });
+    releaseB();
+    assert.equal(await b, false);
+  } finally {
+    delete process.env.MYCA_MODEL_DAILY_TOKENS_TOTAL;
+    resetModelBudgetForTests();
+  }
+});

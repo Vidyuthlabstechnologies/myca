@@ -50,13 +50,20 @@ function peersSpent(account) {
   return sum;
 }
 
-export async function runWithModelBudget({ id = '', allowance, used = 0 }, work, onSpent = null) {
-  const account = { id, allowance: Math.max(0, Math.floor(Number(allowance) || 0)), base: Math.max(0, Math.floor(Number(used) || 0)), spent: 0 };
+// `load` (optional) reads the allowance and the count from the database. The request is registered BEFORE it runs, so any
+// request that finishes while this one is still reading is counted too; a small double count is the safe direction.
+export async function runWithModelBudget({ id = '', allowance = 0, used = 0, load = null }, work, onSpent = null) {
+  const account = { id, allowance: Math.max(0, Math.floor(Number(allowance) || 0)), base: Math.max(0, Math.floor(Number(used) || 0)), spent: 0, peerFinished: 0 };
   if (id) {
     if (!active.has(id)) active.set(id, new Set());
     active.get(id).add(account);
   }
   try {
+    if (load) {
+      const got = await load();
+      account.allowance = Math.max(0, Math.floor(Number(got?.allowance) || 0));
+      account.base = Math.max(0, Math.floor(Number(got?.used) || 0));
+    }
     return await scope.run(account, work);
   } finally {
     try {
@@ -64,8 +71,12 @@ export async function runWithModelBudget({ id = '', allowance, used = 0 }, work,
     } finally {
       if (id) {
         const set = active.get(id);
-        set?.delete(account);
-        if (set && !set.size) active.delete(id);
+        if (set) {
+          // What this request spent stays visible to every request that overlapped it, whether or not their database read caught it.
+          for (const other of set) if (other !== account) other.peerFinished += account.spent;
+          set.delete(account);
+          if (!set.size) active.delete(id);
+        }
       }
     }
   }
@@ -84,7 +95,7 @@ export function requireModelScope(on = true) {
 function accountFor(key) {
   if (!key) return null;
   if (key.allowance !== undefined) {
-    return { cap: key.allowance, tokens: () => key.base + key.spent + peersSpent(key), add: (n) => { key.spent = Math.max(0, key.spent + n); }, valid: () => true };
+    return { cap: key.allowance, tokens: () => key.base + key.spent + key.peerFinished + peersSpent(key), add: (n) => { key.spent = Math.max(0, key.spent + n); }, valid: () => true };
   }
   const entry = entryFor(key);
   return { cap: budgetCaps().perBusiness, tokens: () => entry.tokens, add: (n) => { entry.tokens = Math.max(0, entry.tokens + n); }, valid: () => perScope.get(key) === entry };
