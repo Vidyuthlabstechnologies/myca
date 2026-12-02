@@ -2,6 +2,8 @@ import { loadEnvFile } from './runtime-config.mjs';
 import { redactModelRequest } from './us-identity.mjs';
 import { currentCountryCode } from './country.mjs';
 import { pseudonymiseAadhaar, restoreAadhaar } from './india-identity.mjs';
+import { shortlistTools } from './tool-shortlist.mjs';
+import { checkModelBudget, recordModelUsage } from './model-budget.mjs';
 
 const DEFAULT_MODEL = 'claude-sonnet-5-5';
 const DEFAULT_BASE_URL = 'https://api.anthropic.com';
@@ -41,7 +43,12 @@ const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 async function callModel(unredacted, country = currentCountryCode()) {
   const india = String(country || 'IN').toUpperCase() === 'IN';
   const { body: swapped, vault } = india ? pseudonymiseAadhaar(unredacted) : { body: unredacted, vault: [] };
-  const called = await sendToModel(redactModelRequest(swapped, country));
+  const budget = checkModelBudget();
+  if (!budget.ok) return budget;
+  const request = redactModelRequest(swapped, country);
+  const called = await sendToModel(request);
+  // Count what the provider says it billed; when it says nothing (a test transport), estimate from the request size.
+  if (called?.ok) recordModelUsage(called.response?.usage, Math.ceil(JSON.stringify(request).length / 4));
   if (!vault.length || !called?.ok) return called;
   return { ...called, response: restoreAadhaar(called.response, vault) };
 }
@@ -88,9 +95,11 @@ const SYSTEM_CHOOSE = [
 export async function chooseTool({ message, tools, country = 'IN', history = [] }) {
   const text = String(message || '').trim();
   if (!text) return { ok: false, error: 'EMPTY_MESSAGE' };
-  const offered = (tools || []).map((tool) => ({ name: tool.name, description: tool.description, input_schema: tool.parameters }));
+  // Offer only the tools that fit the words of this message (and the last turns), not all ~370.
+  const shortlist = shortlistTools(text, tools || [], { history });
+  const offered = shortlist.map((tool) => ({ name: tool.name, description: tool.description, input_schema: tool.parameters }));
   offered.push({ name: NO_ACTION, description: 'Nothing offered fits this message, or it is too ambiguous to act on.', input_schema: { type: 'object', additionalProperties: false, properties: { reason: { type: 'string' } } } });
-  // The tool list is ~60k tokens and identical on every call: mark its end cacheable so repeat calls within the cache window bill the prefix at the cached rate.
+  // The shortlist for the same wording repeats within the cache window: mark its end cacheable.
   offered[offered.length - 1].cache_control = { type: 'ephemeral' };
   const called = await callModel({
     system: `${SYSTEM_CHOOSE} The business is in ${country === 'US' ? 'the United States' : 'India'}.`,

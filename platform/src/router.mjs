@@ -45,6 +45,7 @@ import { usBrokerageCsvWords } from './us-brokerage-import.mjs';
 import { cpaPackWords } from './us-cpa-pack.mjs';
 import { payrollFileWords } from './us-payroll-files.mjs';
 import { chooseTool, modelConfigured } from './model-adapter.mjs';
+import { withModelBudget } from './model-budget.mjs';
 import { rememberTurn, recentTurns } from './chat-memory.mjs';
 import { logEvalEvent } from './practice.mjs';
 import { modelTools } from './assistant-contract.mjs';
@@ -1221,6 +1222,9 @@ async function chatCore(state, message, how = {}) {
         const chosenResult = await runTool(state, modelPlan.name, { ...modelPlan.args, actorId: 'assistant' });
         return { reply: fmtToolResult(modelPlan.name, chosenResult, modelPlan.args), tools: [{ name: modelPlan.name, result: chosenResult }], viaModel: true };
       }
+      if (chosen.error === 'MODEL_BUDGET_EXCEEDED') {
+        return { reply: 'The assistant has used its allowance for today, so it cannot work out free-form requests until tomorrow. Everything else still works: the screens, and plain commands like "invoice Kiran Stores 50000 GST 18%", "paid 12000 rent" or "who owes me?".', tools: [], blocked: true };
+      }
       if (chosen.error === 'MODEL_UNOFFERED_TOOL') {
         return { reply: 'I did not match that to anything I can do from a message, so nothing was recorded.', tools: [], blocked: true, viaModel: true };
       }
@@ -1253,7 +1257,7 @@ export function discardPending(state) {
 
 export async function chat(state, said, { lang } = {}) {
   const message = redactTinsFor(setCurrentCountry(state), said);
-  const out = await throughLanguage(message, async (english, how) => spoken(await chatCore(state, english, how)), { lang });
+  const out = await withModelBudget(state, () => throughLanguage(message, async (english, how) => spoken(await chatCore(state, english, how)), { lang }));
   rememberTurn(state, message, out.reply);
   logEvalEvent(state, { input: message, toolName: out.tools?.[0]?.name || out.preview?.tool || out.pending?.name || out.pending?.tool || '', outcome: out.blocked ? 'blocked' : out.awaitingConfirmation || out.pending ? 'held' : out.tools?.length ? 'ran' : 'answered', viaModel: Boolean(out.viaModel), blocked: Boolean(out.blocked), reply: out.reply });
   return out;
