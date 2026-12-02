@@ -4,7 +4,7 @@ import { TOOLS } from '../src/router.mjs';
 import { modelTools } from '../src/assistant-contract.mjs';
 import { shortlistTools } from '../src/tool-shortlist.mjs';
 import { chooseTool, setModelTransport } from '../src/model-adapter.mjs';
-import { withModelBudget, checkModelBudget, recordModelUsage, reserveModelBudget, tokensOf, modelUsageToday, estimateRequestTokens, setBudgetClock, resetModelBudgetForTests } from '../src/model-budget.mjs';
+import { runWithModelBudget, requireModelScope, withModelBudget, checkModelBudget, recordModelUsage, reserveModelBudget, tokensOf, modelUsageToday, estimateRequestTokens, setBudgetClock, resetModelBudgetForTests } from '../src/model-budget.mjs';
 
 const offered = modelTools(TOOLS, (name) => TOOLS.find((t) => t.name === name)?.risk === 'writes_books' || false);
 
@@ -151,4 +151,62 @@ test('the estimate does not undercount Indian scripts and prices documents and i
   assert.ok(image >= 1600 && image < 5000, `image ${image}`);
   const pdf = estimateRequestTokens({ messages: [{ role: 'user', content: [{ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: 'A'.repeat(400000) } }] }] });
   assert.ok(pdf >= 2000 && pdf <= 200000, `pdf ${pdf}`);
+});
+
+test('a business account starts from what the database says it already used and reports what it spent, even when the work throws', async () => {
+  process.env.MYCA_MODEL_DAILY_TOKENS_TOTAL = '0';
+  resetModelBudgetForTests();
+  let reported = -1;
+  try {
+    await assert.rejects(() => runWithModelBudget({ id: 'b1', allowance: 5000, used: 4000 }, async () => {
+      const first = reserveModelBudget(900);
+      assert.equal(first.ok, true);
+      first.settle(700);
+      assert.equal(reserveModelBudget(900).ok, false, '4000 + 700 + 900 is over 5000');
+      throw new Error('boom');
+    }, (spent) => { reported = spent; }));
+    assert.equal(reported, 700);
+  } finally {
+    delete process.env.MYCA_MODEL_DAILY_TOKENS_TOTAL;
+    resetModelBudgetForTests();
+  }
+});
+
+test('an allowance of 0 means no model calls, unlike the in-process cap where 0 means off', async () => {
+  process.env.MYCA_MODEL_DAILY_TOKENS_TOTAL = '0';
+  resetModelBudgetForTests();
+  try {
+    await runWithModelBudget({ id: 'b2', allowance: 0 }, async () => {
+      assert.equal(reserveModelBudget(1).ok, false);
+      assert.equal(checkModelBudget().ok, false);
+    });
+  } finally {
+    delete process.env.MYCA_MODEL_DAILY_TOKENS_TOTAL;
+    resetModelBudgetForTests();
+  }
+});
+
+test('the router wrapper keeps the business account instead of replacing it with the session', async () => {
+  resetModelBudgetForTests();
+  let reported = 0;
+  await runWithModelBudget({ id: 'b3', allowance: 100000 }, async () => {
+    await withModelBudget({}, async () => {
+      const slot = reserveModelBudget(500);
+      slot.settle(500);
+    });
+  }, (spent) => { reported = spent; });
+  assert.equal(reported, 500);
+});
+
+test('with a scope required, a model call that belongs to no business is refused', async () => {
+  resetModelBudgetForTests();
+  requireModelScope(true);
+  try {
+    assert.equal(reserveModelBudget(10).ok, false);
+    assert.equal(reserveModelBudget(10).limit, 'unscoped');
+    await runWithModelBudget({ id: 'b4', allowance: 1000 }, async () => assert.equal(reserveModelBudget(10).ok, true));
+  } finally {
+    requireModelScope(false);
+    resetModelBudgetForTests();
+  }
 });

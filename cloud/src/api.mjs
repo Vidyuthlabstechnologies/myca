@@ -17,6 +17,8 @@ import { createBusinesses, engineRole } from './businesses.mjs';
 import { hostedCountries, publicCountries, residencyRefusal } from './residency.mjs';
 import { US_RETURN_YEARS } from '../../platform/src/us-return.mjs';
 import { createBooksRunner, JOURNAL_KEEP_MS } from './books-runner.mjs';
+import { createModelLedger, allowanceTokens, nextResetAt } from './model-ledger.mjs';
+import { requireModelScope } from '../../platform/src/model-budget.mjs';
 import { createMembers } from './members.mjs';
 import { IMPORT_CONTENT_ARG, isImport } from '../../platform/src/import-documents.mjs';
 import { assertSecret } from './tokens.mjs';
@@ -358,7 +360,17 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
   const devices = createDevices({ db, now });
   const businesses = createBusinesses({ db, now, booksKey });
   const vault = documentVault || createDocumentVault({ now, log });
-  const runner = createBooksRunner({ db, now, vault, booksKey });
+  // The assistant's model calls are counted per business against an allowance paid for by that business's plan.
+  // `billing` is created further down; the allowance is only read when a request arrives.
+  const modelLedger = createModelLedger({ db, now });
+  const modelBudget = { ledger: modelLedger, allowanceFor: async (businessId) => allowanceTokens(await billing.entitlement(businessId)) };
+  requireModelScope(true);
+  const runner = createBooksRunner({ db, now, vault, booksKey, modelBudget, log });
+  async function assistantAllowance(businessId) {
+    const allowance = allowanceTokens(await billing.entitlement(businessId));
+    const used = await modelLedger.used(businessId);
+    return { ok: true, allowance, used, left: Math.max(0, allowance - used), resetsAt: nextResetAt(now()) };
+  }
   const connectors = createConnectorStore({ db, key: connectorKey });
   const withBooks = runner.withBooks;
   async function unsupportedForms(businessId, context, actor, taxYear) {
@@ -971,6 +983,7 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
         return quicko.status(businessId);
       }
       if (method === 'GET' && action === 'subscription') return billing.entitlement(businessId);
+      if (method === 'GET' && action === 'assistant-allowance') return assistantAllowance(businessId);
       if (method === 'GET' && action === 'us-return-purchase') return billing.usReturn(businessId, url.searchParams.get('taxYear'));
       if (method === 'GET' && action === 'us-plus') return billing.usPlus(businessId);
       if (method !== 'POST') throw httpError(404, 'NOT_FOUND');

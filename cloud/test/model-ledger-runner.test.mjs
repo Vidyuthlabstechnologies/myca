@@ -1,0 +1,84 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createBooksRunner } from '../src/books-runner.mjs';
+import { createModelLedger, modelDay } from '../src/model-ledger.mjs';
+import { reserveModelBudget } from '../../platform/src/model-budget.mjs';
+import { startApi, BOOKS_KEY } from './helpers.mjs';
+
+let api;
+let ledger;
+let allowance;
+let runner;
+const clock = { at: Date.parse('2026-12-03T10:00:00Z') };
+
+before(async () => {
+  api = await startApi();
+  ledger = createModelLedger({ db: api.db, now: () => clock.at });
+  const vault = { read: async () => [], write: async () => {} };
+  runner = createBooksRunner({ db: api.db, now: () => clock.at, vault, booksKey: BOOKS_KEY, modelBudget: { ledger, allowanceFor: async () => allowance } });
+});
+after(() => api.close());
+
+let counter = 0;
+async function business() {
+  counter += 1;
+  const who = await api.ownerWithBusiness(`+9198000009${String(counter).padStart(2, '0')}`);
+  const device = (await api.db.query('select id, user_id from devices order by created_at desc limit 1')).rows[0];
+  return { businessId: who.businessId, context: { userId: device.user_id, deviceId: device.id, requestId: `req-${counter}` } };
+}
+
+const rowOf = async (businessId) => (await api.db.query('select tokens, calls from model_usage where business_id = $1 and day = $2', [businessId, modelDay(clock.at)])).rows[0];
+
+test('tokens spent inside a request land on that business and accumulate across requests', async () => {
+  allowance = 10000;
+  const { businessId, context } = await business();
+  await runner.withBooks(businessId, context, async () => { reserveModelBudget(1500).settle(1200); });
+  await runner.withBooks(businessId, context, async () => { reserveModelBudget(900).settle(800); });
+  const row = await rowOf(businessId);
+  assert.equal(Number(row.tokens), 2000);
+  assert.equal(Number(row.calls), 2);
+});
+
+test('a business that used its allowance is refused on the next request, another business is not', async () => {
+  allowance = 3000;
+  const a = await business();
+  const b = await business();
+  await runner.withBooks(a.businessId, a.context, async () => { reserveModelBudget(2900).settle(2900); });
+  let refused = null;
+  await runner.withBooks(a.businessId, a.context, async () => { refused = reserveModelBudget(500); });
+  assert.equal(refused.ok, false);
+  assert.equal(refused.limit, 'business');
+  let other = null;
+  await runner.withBooks(b.businessId, b.context, async () => { other = reserveModelBudget(500); other.settle(0); });
+  assert.equal(other.ok, true);
+});
+
+test('tokens spent are kept even when the request fails and its books change rolls back', async () => {
+  allowance = 10000;
+  const { businessId, context } = await business();
+  await assert.rejects(() => runner.withBooks(businessId, context, async () => { reserveModelBudget(1000).settle(600); throw new Error('later step failed'); }), /later step failed/);
+  assert.equal(Number((await rowOf(businessId)).tokens), 600);
+});
+
+test('the next day starts again from zero', async () => {
+  allowance = 1000;
+  const { businessId, context } = await business();
+  await runner.withBooks(businessId, context, async () => { reserveModelBudget(900).settle(900); });
+  let blocked = null;
+  await runner.withBooks(businessId, context, async () => { blocked = reserveModelBudget(500); });
+  assert.equal(blocked.ok, false);
+  clock.at += 24 * 60 * 60 * 1000;
+  let fresh = null;
+  await runner.withBooks(businessId, context, async () => { fresh = reserveModelBudget(500); fresh.settle(0); });
+  assert.equal(fresh.ok, true);
+  clock.at -= 24 * 60 * 60 * 1000;
+});
+
+test('when the allowance cannot be read the assistant stops and the books still work', async () => {
+  const broken = createBooksRunner({ db: api.db, now: () => clock.at, vault: { read: async () => [], write: async () => {} }, booksKey: BOOKS_KEY, modelBudget: { ledger, allowanceFor: async () => { throw new Error('billing down'); } } });
+  const { businessId, context } = await business();
+  let slot = null;
+  const out = await broken.withBooks(businessId, context, async () => { slot = reserveModelBudget(10); return 'books ok'; });
+  assert.equal(out, 'books ok');
+  assert.equal(slot.ok, false);
+});

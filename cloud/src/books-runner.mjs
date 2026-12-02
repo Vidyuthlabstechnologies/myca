@@ -5,6 +5,7 @@ import { redactTinsDeepFor } from '../../platform/src/us-identity.mjs';
 import { countryOf } from '../../platform/src/country.mjs';
 import { storeWatch, settleStore } from './store-front.mjs';
 import { withProviderJournal } from '../../platform/src/provider-journal.mjs';
+import { runWithModelBudget } from '../../platform/src/model-budget.mjs';
 
 const SHA256 = /^[a-f0-9]{64}$/;
 const CLAIM_SEQ = 0;
@@ -58,8 +59,31 @@ function signedOut() {
 
 import { createHmac, randomUUID } from 'node:crypto';
 import { openState, storedState } from './books-seal.mjs';
-export function createBooksRunner({ db, now = () => Date.now(), vault, booksKey = '' }) {
+export function createBooksRunner({ db, now = () => Date.now(), vault, booksKey = '', modelBudget = null, log = () => {} }) {
   const inside = (given, work) => (given ? work(given) : db.tx(work));
+
+  // Every model call made while a business's books are open is counted against that business's own daily allowance.
+  // The allowance and the count are read and written outside the books transaction, so a rolled-back request still pays
+  // for tokens it spent. If either read fails the allowance is 0: the assistant stops, the books keep working.
+  async function metered(businessId, work) {
+    if (!modelBudget) return work();
+    let allowance = 0;
+    let used = 0;
+    try {
+      allowance = await modelBudget.allowanceFor(businessId);
+      used = await modelBudget.ledger.used(businessId);
+    } catch (err) {
+      log({ modelLedger: 'could not read the allowance, the assistant is paused for this request', error: String(err && err.message ? err.message : err) });
+    }
+    return runWithModelBudget({ id: businessId, allowance, used }, work, async (spent) => {
+      if (!spent) return;
+      try {
+        await modelBudget.ledger.add(businessId, spent);
+      } catch (err) {
+        log({ modelLedger: 'could not record tokens spent', tokens: spent, error: String(err && err.message ? err.message : err) });
+      }
+    });
+  }
 
   async function open(q, businessId, sealedState, version, wanted = []) {
     const state = openState(booksKey, businessId, sealedState);
@@ -116,7 +140,7 @@ export function createBooksRunner({ db, now = () => Date.now(), vault, booksKey 
       const demo = (await q('select demo from businesses where id = $1', [businessId])).rows[0]?.demo === true;
       const identity = demo ? identityOf(session.state) : '';
       const watched = storeWatch(session.state);
-      const out = await run(session, q);
+      const out = await metered(businessId, () => run(session, q));
       if (demo && identityOf(session.state) !== identity) throw demoIdentityFixed();
       await settleStore(q, businessId, session, watched);
       await q('update books set state = $2::jsonb, version = version + 1, updated_at = now() where business_id = $1', [
@@ -162,7 +186,7 @@ export function createBooksRunner({ db, now = () => Date.now(), vault, booksKey 
       await stillSignedIn(q, context);
       const { session } = await open(q, businessId, row.state, row.version);
       const auditedBefore = session.state.auditEvents.length;
-      const out = await run(session, q);
+      const out = await metered(businessId, () => run(session, q));
       await audit(q, businessId, context, session.state.auditEvents.slice(auditedBefore), session.state);
       return out;
     });
@@ -176,7 +200,7 @@ export function createBooksRunner({ db, now = () => Date.now(), vault, booksKey 
       if (!shared) throw fail(409, 'NOT_SHARED_YET');
       const { session } = await open(q, businessId, shared.state, shared.version);
       const auditedBefore = session.state.auditEvents.length;
-      const out = await run(session, { asOf: shared.as_of }, q);
+      const out = await metered(businessId, () => run(session, { asOf: shared.as_of }, q));
       await audit(q, businessId, context, session.state.auditEvents.slice(auditedBefore), session.state);
       return out;
     });

@@ -29,8 +29,37 @@ export function budgetCaps() {
 const today = () => new Date(clock()).toISOString().slice(0, 10);
 
 // Run one owner's request with their budget attached; the key is the session state object.
+// Inside a hosted-API ledger scope (runWithModelBudget) the business already has its own account, so this keeps it.
 export function withModelBudget(key, fn) {
+  if (scope.getStore()?.allowance !== undefined) return fn();
   return key && typeof key === 'object' ? scope.run(key, fn) : fn();
+}
+
+// The hosted API runs each request for one business with that business's allowance for the day and what it already
+// used (from the database). `allowance` is a hard number: 0 means no model calls. onSpent(tokens) is called once when the
+// work ends, even if it threw, so the caller can write the spend back.
+export async function runWithModelBudget({ id = '', allowance, used = 0 }, work, onSpent = null) {
+  const account = { id, allowance: Math.max(0, Math.floor(Number(allowance) || 0)), base: Math.max(0, Math.floor(Number(used) || 0)), spent: 0 };
+  try {
+    return await scope.run(account, work);
+  } finally {
+    if (onSpent) await onSpent(account.spent);
+  }
+}
+
+let scopeRequired = false;
+// In a multi-tenant service a model call with no business attached is refused, not given an unlimited free ride.
+export function requireModelScope(on = true) {
+  scopeRequired = Boolean(on);
+}
+
+function accountFor(key) {
+  if (!key) return null;
+  if (key.allowance !== undefined) {
+    return { cap: key.allowance, tokens: () => key.base + key.spent, add: (n) => { key.spent = Math.max(0, key.spent + n); }, valid: () => true };
+  }
+  const entry = entryFor(key);
+  return { cap: budgetCaps().perBusiness, tokens: () => entry.tokens, add: (n) => { entry.tokens = Math.max(0, entry.tokens + n); }, valid: () => perScope.get(key) === entry };
 }
 
 function entryFor(key) {
@@ -54,7 +83,10 @@ export function checkModelBudget() {
   rollTotal();
   if (caps.total && total.tokens >= caps.total) return { ok: false, error: 'MODEL_BUDGET_EXCEEDED', limit: 'total' };
   const key = scope.getStore();
-  if (key && caps.perBusiness && entryFor(key).tokens >= caps.perBusiness) return { ok: false, error: 'MODEL_BUDGET_EXCEEDED', limit: 'business' };
+  if (!key && scopeRequired) return { ok: false, error: 'MODEL_BUDGET_EXCEEDED', limit: 'unscoped' };
+  const account = accountFor(key);
+  if (account && account.cap !== 0 && account.tokens() >= account.cap) return { ok: false, error: 'MODEL_BUDGET_EXCEEDED', limit: 'business' };
+  if (account && account.cap === 0 && key.allowance !== undefined) return { ok: false, error: 'MODEL_BUDGET_EXCEEDED', limit: 'business' };
   return { ok: true };
 }
 
@@ -103,10 +135,13 @@ export function reserveModelBudget(estimate) {
   const key = scope.getStore();
   const held = Math.max(0, Math.floor(Number(estimate) || 0));
   if (caps.total && total.tokens + held > caps.total) return { ok: false, error: 'MODEL_BUDGET_EXCEEDED', limit: 'total' };
-  const entry = key ? entryFor(key) : null;
-  if (entry && caps.perBusiness && entry.tokens + held > caps.perBusiness) return { ok: false, error: 'MODEL_BUDGET_EXCEEDED', limit: 'business' };
+  if (!key && scopeRequired) return { ok: false, error: 'MODEL_BUDGET_EXCEEDED', limit: 'unscoped' };
+  const account = accountFor(key);
+  // A ledger account (hosted API) treats 0 as "no calls"; the in-process cap treats 0 as "off".
+  const hard = key && key.allowance !== undefined;
+  if (account && (hard || account.cap) && account.tokens() + held > account.cap) return { ok: false, error: 'MODEL_BUDGET_EXCEEDED', limit: 'business' };
   total.tokens += held;
-  if (entry) entry.tokens += held;
+  if (account) account.add(held);
   const day = total.day;
   let settled = false;
   return {
@@ -116,7 +151,7 @@ export function reserveModelBudget(estimate) {
       settled = true;
       const delta = Math.max(0, Math.floor(Number(actual) || 0)) - held;
       if (total.day === day) total.tokens = Math.max(0, total.tokens + delta);
-      if (entry && entry.day === day) entry.tokens = Math.max(0, entry.tokens + delta);
+      if (account && account.valid()) account.add(delta);
     },
   };
 }
@@ -126,17 +161,18 @@ export function recordModelUsage(usage, fallbackTokens = 0) {
   if (!tokens) return;
   rollTotal();
   total.tokens += tokens;
-  const key = scope.getStore();
-  if (key) entryFor(key).tokens += tokens;
+  const account = accountFor(scope.getStore());
+  if (account) account.add(tokens);
 }
 
 export function modelUsageToday() {
   rollTotal();
-  const key = scope.getStore();
-  return { total: total.tokens, business: key ? entryFor(key).tokens : 0, caps: budgetCaps() };
+  const account = accountFor(scope.getStore());
+  return { total: total.tokens, business: account ? account.tokens() : 0, caps: budgetCaps() };
 }
 
 export function resetModelBudgetForTests() {
   total.day = '';
   total.tokens = 0;
+  scopeRequired = false;
 }
