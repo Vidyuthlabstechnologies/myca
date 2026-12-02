@@ -65,6 +65,35 @@ export function tokensOf(usage) {
   return n(usage.input_tokens) + n(usage.cache_creation_input_tokens) + n(usage.cache_read_input_tokens) + n(usage.output_tokens) + n(usage.prompt_tokens) + n(usage.completion_tokens);
 }
 
+const IMAGE_TOKENS = 1600;
+const PDF_PAGE_TOKENS = 2000;
+const PDF_PAGE_BYTES = 40000;
+const PDF_MAX_PAGES = 100;
+
+// A deliberately high guess of what one request will cost to read. Text counts the larger of chars/4 and UTF-8 bytes/3, so
+// Indian scripts (about a token a character) are not undercounted; base64 images and PDFs are priced by size, not by their characters.
+export function estimateRequestTokens(request) {
+  let text = 0;
+  let extra = 0;
+  const walk = (value) => {
+    if (typeof value === 'string') {
+      text += Math.max(Math.ceil(value.length / 4), Math.ceil(Buffer.byteLength(value, 'utf8') / 3));
+    } else if (Array.isArray(value)) {
+      for (const item of value) walk(item);
+    } else if (value && typeof value === 'object') {
+      if (value.type === 'image' && value.source) { extra += IMAGE_TOKENS; return; }
+      if (value.type === 'document' && value.source) {
+        const bytes = Math.ceil(String(value.source.data || '').length * 0.75);
+        extra += Math.min(PDF_MAX_PAGES, Math.max(1, Math.ceil(bytes / PDF_PAGE_BYTES))) * PDF_PAGE_TOKENS;
+        return;
+      }
+      for (const [key, item] of Object.entries(value)) { text += Math.ceil(key.length / 4); walk(item); }
+    }
+  };
+  walk(request);
+  return text + extra;
+}
+
 // Hold an estimate before the call so concurrent requests cannot all pass the check and then overspend.
 // Everything here is synchronous, so check and hold are one step. Call settle(tokens) with what the call really cost
 // (0 for a failure that is known to be unbilled); until then the estimate stays charged.

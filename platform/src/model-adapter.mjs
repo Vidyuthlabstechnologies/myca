@@ -3,7 +3,7 @@ import { redactModelRequest } from './us-identity.mjs';
 import { currentCountryCode } from './country.mjs';
 import { pseudonymiseAadhaar, restoreAadhaar } from './india-identity.mjs';
 import { shortlistTools } from './tool-shortlist.mjs';
-import { reserveModelBudget, tokensOf } from './model-budget.mjs';
+import { reserveModelBudget, tokensOf, estimateRequestTokens } from './model-budget.mjs';
 
 const DEFAULT_MODEL = 'claude-sonnet-5-5';
 const DEFAULT_BASE_URL = 'https://api.anthropic.com';
@@ -44,13 +44,14 @@ async function callModel(unredacted, country = currentCountryCode()) {
   const india = String(country || 'IN').toUpperCase() === 'IN';
   const { body: swapped, vault } = india ? pseudonymiseAadhaar(unredacted) : { body: unredacted, vault: [] };
   const request = redactModelRequest(swapped, country);
-  const requestTokens = Math.ceil(JSON.stringify(request).length / 4);
+  const requestTokens = estimateRequestTokens(request);
   // Hold the request plus the largest answer before calling, then settle to what the provider says it billed.
   const slot = reserveModelBudget(requestTokens + MAX_TOKENS);
   if (!slot.ok) return slot;
   const called = await sendToModel(request);
   const unbilled = !called?.ok && (called?.error === 'MODEL_NOT_CONFIGURED' || called?.error === 'MODEL_UNSUPPORTED_INPUT' || (called?.error === 'MODEL_HTTP_ERROR' && called.status >= 400 && called.status < 500));
-  slot.settle(unbilled ? 0 : called?.ok ? (tokensOf(called.response?.usage) || requestTokens) : requestTokens);
+  // A call that failed in a way that may still have been billed (timeout, 5xx, unreachable) keeps the whole hold.
+  slot.settle(unbilled ? 0 : called?.ok ? (tokensOf(called.response?.usage) || requestTokens) : requestTokens + MAX_TOKENS);
   if (!vault.length || !called?.ok) return called;
   return { ...called, response: restoreAadhaar(called.response, vault) };
 }

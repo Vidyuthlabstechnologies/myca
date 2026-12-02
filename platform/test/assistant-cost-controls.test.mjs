@@ -4,7 +4,7 @@ import { TOOLS } from '../src/router.mjs';
 import { modelTools } from '../src/assistant-contract.mjs';
 import { shortlistTools } from '../src/tool-shortlist.mjs';
 import { chooseTool, setModelTransport } from '../src/model-adapter.mjs';
-import { withModelBudget, checkModelBudget, recordModelUsage, reserveModelBudget, tokensOf, modelUsageToday, setBudgetClock, resetModelBudgetForTests } from '../src/model-budget.mjs';
+import { withModelBudget, checkModelBudget, recordModelUsage, reserveModelBudget, tokensOf, modelUsageToday, estimateRequestTokens, setBudgetClock, resetModelBudgetForTests } from '../src/model-budget.mjs';
 
 const offered = modelTools(TOOLS, (name) => TOOLS.find((t) => t.name === name)?.risk === 'writes_books' || false);
 
@@ -140,4 +140,15 @@ test('a call that failed after it was sent is still charged; one known to be unb
     delete process.env.MYCA_MODEL_DAILY_TOKENS_TOTAL;
     resetModelBudgetForTests();
   }
+});
+
+test('the estimate does not undercount Indian scripts and prices documents and images by size, not by their base64 characters', () => {
+  const english = estimateRequestTokens({ messages: [{ role: 'user', content: 'a'.repeat(3000) }] });
+  const hindi = estimateRequestTokens({ messages: [{ role: 'user', content: 'अ'.repeat(3000) }] });
+  assert.ok(hindi >= 3000, `hindi ${hindi}`);
+  assert.ok(hindi > english, 'the same number of Devanagari characters costs more');
+  const image = estimateRequestTokens({ messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'A'.repeat(4000000) } }] }] });
+  assert.ok(image >= 1600 && image < 5000, `image ${image}`);
+  const pdf = estimateRequestTokens({ messages: [{ role: 'user', content: [{ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: 'A'.repeat(400000) } }] }] });
+  assert.ok(pdf >= 2000 && pdf <= 200000, `pdf ${pdf}`);
 });
