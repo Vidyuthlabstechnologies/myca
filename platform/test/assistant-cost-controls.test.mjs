@@ -1,0 +1,154 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { TOOLS } from '../src/router.mjs';
+import { modelTools } from '../src/assistant-contract.mjs';
+import { shortlistTools } from '../src/tool-shortlist.mjs';
+import { chooseTool, setModelTransport } from '../src/model-adapter.mjs';
+import { withModelBudget, checkModelBudget, recordModelUsage, reserveModelBudget, tokensOf, modelUsageToday, estimateRequestTokens, setBudgetClock, resetModelBudgetForTests } from '../src/model-budget.mjs';
+
+const offered = modelTools(TOOLS, (name) => TOOLS.find((t) => t.name === name)?.risk === 'writes_books' || false);
+
+test('a message shortlists about 40 tools, far fewer than the full list', () => {
+  const list = shortlistTools('who has not paid me this month', offered);
+  assert.ok(offered.length > 100, `full list has ${offered.length}`);
+  assert.ok(list.length <= 40 && list.length > 0, `shortlist has ${list.length}`);
+});
+
+test('plain-language asks keep the tool the owner means inside the shortlist', () => {
+  const asks = [
+    ['show my gst summary for this month', /gst/],
+    ['list unpaid invoices overdue', /invoice|receivable|outstanding|collection/],
+    ['what is my cash forecast', /cash|forecast/],
+    ['add an employee called Ravi salary 30000', /employee|payroll/],
+    ['bank statement reconciliation', /bank|statement|reconcil/],
+  ];
+  for (const [message, want] of asks) {
+    const names = shortlistTools(message, offered).map((t) => t.name);
+    assert.ok(names.some((n) => want.test(n)), `${message} -> ${names.slice(0, 8).join(', ')}`);
+  }
+});
+
+test('words that match nothing still reach the model, with a small core of general tools', async () => {
+  let seen = null;
+  setModelTransport(async (body) => { seen = body; return { ok: true, response: { content: [{ type: 'tool_use', name: 'business_summary', input: {} }] } }; });
+  try {
+    const out = await chooseTool({ message: 'how is the money situation looking these days', tools: offered });
+    assert.equal(out.ok, true);
+    assert.ok(seen.tools.length > 1 && seen.tools.length <= 41, `${seen.tools.length} tools sent`);
+    assert.ok(seen.tools.some((tool) => tool.name === 'business_summary'));
+  } finally { setModelTransport(null); }
+});
+
+test('the model is offered only the shortlist plus the no-match tool', async () => {
+  let seen = null;
+  setModelTransport(async (body) => { seen = body; return { ok: true, response: { content: [{ type: 'tool_use', name: 'no_matching_action', input: {} }] } }; });
+  try {
+    await chooseTool({ message: 'show gst summary', tools: offered });
+    assert.ok(seen.tools.length <= 41, `${seen.tools.length} tools sent`);
+  } finally { setModelTransport(null); }
+});
+
+test('a business that spends its daily tokens is stopped until the next day, others are not', () => {
+  process.env.MYCA_MODEL_DAILY_TOKENS_PER_BUSINESS = '1000';
+  process.env.MYCA_MODEL_DAILY_TOKENS_TOTAL = '0';
+  resetModelBudgetForTests();
+  let now = Date.parse('2026-12-03T10:00:00Z');
+  setBudgetClock(() => now);
+  const a = {}; const b = {};
+  try {
+    withModelBudget(a, () => {
+      assert.equal(checkModelBudget().ok, true);
+      recordModelUsage({ input_tokens: 900, output_tokens: 100 });
+      const stopped = checkModelBudget();
+      assert.equal(stopped.ok, false);
+      assert.equal(stopped.error, 'MODEL_BUDGET_EXCEEDED');
+    });
+    withModelBudget(b, () => assert.equal(checkModelBudget().ok, true));
+    now = Date.parse('2026-12-04T00:05:00Z');
+    withModelBudget(a, () => assert.equal(checkModelBudget().ok, true));
+  } finally {
+    setBudgetClock(null);
+    delete process.env.MYCA_MODEL_DAILY_TOKENS_PER_BUSINESS;
+    delete process.env.MYCA_MODEL_DAILY_TOKENS_TOTAL;
+    resetModelBudgetForTests();
+  }
+});
+
+test('the whole-service cap stops everyone, and 0 switches a cap off', () => {
+  process.env.MYCA_MODEL_DAILY_TOKENS_PER_BUSINESS = '0';
+  process.env.MYCA_MODEL_DAILY_TOKENS_TOTAL = '500';
+  resetModelBudgetForTests();
+  try {
+    withModelBudget({}, () => recordModelUsage({ input_tokens: 500 }));
+    withModelBudget({}, () => assert.equal(checkModelBudget().limit, 'total'));
+    process.env.MYCA_MODEL_DAILY_TOKENS_TOTAL = '0';
+    withModelBudget({}, () => assert.equal(checkModelBudget().ok, true));
+  } finally {
+    delete process.env.MYCA_MODEL_DAILY_TOKENS_PER_BUSINESS;
+    delete process.env.MYCA_MODEL_DAILY_TOKENS_TOTAL;
+    resetModelBudgetForTests();
+  }
+});
+
+test('token counts add up the provider fields and ignore junk', () => {
+  assert.equal(tokensOf({ input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 100 }), 115);
+  assert.equal(tokensOf({ prompt_tokens: 7, completion_tokens: 3 }), 10);
+  assert.equal(tokensOf({ input_tokens: -4, output_tokens: 'x' }), 0);
+  assert.equal(tokensOf(null), 0);
+});
+
+test('two calls started together cannot both pass a cap that only fits one', () => {
+  process.env.MYCA_MODEL_DAILY_TOKENS_PER_BUSINESS = '0';
+  process.env.MYCA_MODEL_DAILY_TOKENS_TOTAL = '1500';
+  resetModelBudgetForTests();
+  try {
+    withModelBudget({}, () => {
+      const first = reserveModelBudget(1000);
+      const second = reserveModelBudget(1000);
+      assert.equal(first.ok, true);
+      assert.equal(second.ok, false);
+      first.settle(200);
+      assert.equal(reserveModelBudget(1000).ok, true, 'the unused part of the first hold is given back');
+    });
+  } finally {
+    delete process.env.MYCA_MODEL_DAILY_TOKENS_PER_BUSINESS;
+    delete process.env.MYCA_MODEL_DAILY_TOKENS_TOTAL;
+    resetModelBudgetForTests();
+  }
+});
+
+test('a call that failed after it was sent is still charged; one known to be unbilled is refunded', async () => {
+  process.env.MYCA_MODEL_DAILY_TOKENS_PER_BUSINESS = '0';
+  process.env.MYCA_MODEL_DAILY_TOKENS_TOTAL = '100000';
+  resetModelBudgetForTests();
+  const realFetch = globalThis.fetch;
+  const saved = process.env.MYCA_MODEL_API_KEY;
+  process.env.MYCA_MODEL_API_KEY = 'sk-ant-test';
+  const used = () => modelUsageToday().total;
+  try {
+    globalThis.fetch = async () => new Response('overloaded', { status: 529 });
+    await chooseTool({ message: 'show gst summary', tools: offered });
+    const afterServerError = used();
+    assert.ok(afterServerError > 0 && afterServerError < 100000, `charged ${afterServerError}`);
+    globalThis.fetch = async () => new Response('bad request', { status: 400 });
+    await chooseTool({ message: 'show gst summary', tools: offered });
+    assert.equal(used(), afterServerError, 'a 4xx rejection is not billed, so it is refunded');
+  } finally {
+    globalThis.fetch = realFetch;
+    if (saved === undefined) delete process.env.MYCA_MODEL_API_KEY; else process.env.MYCA_MODEL_API_KEY = saved;
+    delete process.env.MYCA_MODEL_DAILY_TOKENS_PER_BUSINESS;
+    delete process.env.MYCA_MODEL_DAILY_TOKENS_TOTAL;
+    resetModelBudgetForTests();
+  }
+});
+
+test('the estimate does not undercount Indian scripts and prices documents and images by size, not by their base64 characters', () => {
+  const english = estimateRequestTokens({ messages: [{ role: 'user', content: 'a'.repeat(3000) }] });
+  const hindi = estimateRequestTokens({ messages: [{ role: 'user', content: 'अ'.repeat(3000) }] });
+  assert.ok(hindi >= 3000, `hindi ${hindi}`);
+  assert.ok(hindi > english, 'the same number of Devanagari characters costs more');
+  const image = estimateRequestTokens({ messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'A'.repeat(4000000) } }] }] });
+  assert.ok(image >= 1600 && image < 5000, `image ${image}`);
+  const pdf = estimateRequestTokens({ messages: [{ role: 'user', content: [{ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: 'A'.repeat(400000) } }] }] });
+  assert.ok(pdf >= 2000 && pdf <= 200000, `pdf ${pdf}`);
+});

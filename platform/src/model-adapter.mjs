@@ -2,6 +2,8 @@ import { loadEnvFile } from './runtime-config.mjs';
 import { redactModelRequest } from './us-identity.mjs';
 import { currentCountryCode } from './country.mjs';
 import { pseudonymiseAadhaar, restoreAadhaar } from './india-identity.mjs';
+import { shortlistTools } from './tool-shortlist.mjs';
+import { reserveModelBudget, tokensOf, estimateRequestTokens } from './model-budget.mjs';
 
 const DEFAULT_MODEL = 'claude-sonnet-5-5';
 const DEFAULT_BASE_URL = 'https://api.anthropic.com';
@@ -41,7 +43,15 @@ const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 async function callModel(unredacted, country = currentCountryCode()) {
   const india = String(country || 'IN').toUpperCase() === 'IN';
   const { body: swapped, vault } = india ? pseudonymiseAadhaar(unredacted) : { body: unredacted, vault: [] };
-  const called = await sendToModel(redactModelRequest(swapped, country));
+  const request = redactModelRequest(swapped, country);
+  const requestTokens = estimateRequestTokens(request);
+  // Hold the request plus the largest answer before calling, then settle to what the provider says it billed.
+  const slot = reserveModelBudget(requestTokens + MAX_TOKENS);
+  if (!slot.ok) return slot;
+  const called = await sendToModel(request);
+  const unbilled = !called?.ok && (called?.error === 'MODEL_NOT_CONFIGURED' || called?.error === 'MODEL_UNSUPPORTED_INPUT' || (called?.error === 'MODEL_HTTP_ERROR' && called.status >= 400 && called.status < 500));
+  // A call that failed in a way that may still have been billed (timeout, 5xx, unreachable) keeps the whole hold.
+  slot.settle(unbilled ? 0 : called?.ok ? (tokensOf(called.response?.usage) || requestTokens) : requestTokens + MAX_TOKENS);
   if (!vault.length || !called?.ok) return called;
   return { ...called, response: restoreAadhaar(called.response, vault) };
 }
@@ -88,9 +98,11 @@ const SYSTEM_CHOOSE = [
 export async function chooseTool({ message, tools, country = 'IN', history = [] }) {
   const text = String(message || '').trim();
   if (!text) return { ok: false, error: 'EMPTY_MESSAGE' };
-  const offered = (tools || []).map((tool) => ({ name: tool.name, description: tool.description, input_schema: tool.parameters }));
+  // Offer only the tools that fit the words of this message (and the last turns), not all ~370.
+  const shortlist = shortlistTools(text, tools || [], { history });
+  const offered = shortlist.map((tool) => ({ name: tool.name, description: tool.description, input_schema: tool.parameters }));
   offered.push({ name: NO_ACTION, description: 'Nothing offered fits this message, or it is too ambiguous to act on.', input_schema: { type: 'object', additionalProperties: false, properties: { reason: { type: 'string' } } } });
-  // The tool list is ~60k tokens and identical on every call: mark its end cacheable so repeat calls within the cache window bill the prefix at the cached rate.
+  // The shortlist for the same wording repeats within the cache window: mark its end cacheable.
   offered[offered.length - 1].cache_control = { type: 'ephemeral' };
   const called = await callModel({
     system: `${SYSTEM_CHOOSE} The business is in ${country === 'US' ? 'the United States' : 'India'}.`,
