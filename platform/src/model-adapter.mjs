@@ -3,7 +3,7 @@ import { redactModelRequest } from './us-identity.mjs';
 import { currentCountryCode } from './country.mjs';
 import { pseudonymiseAadhaar, restoreAadhaar } from './india-identity.mjs';
 import { shortlistTools } from './tool-shortlist.mjs';
-import { checkModelBudget, recordModelUsage } from './model-budget.mjs';
+import { reserveModelBudget, tokensOf } from './model-budget.mjs';
 
 const DEFAULT_MODEL = 'claude-sonnet-5-5';
 const DEFAULT_BASE_URL = 'https://api.anthropic.com';
@@ -43,12 +43,14 @@ const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 async function callModel(unredacted, country = currentCountryCode()) {
   const india = String(country || 'IN').toUpperCase() === 'IN';
   const { body: swapped, vault } = india ? pseudonymiseAadhaar(unredacted) : { body: unredacted, vault: [] };
-  const budget = checkModelBudget();
-  if (!budget.ok) return budget;
   const request = redactModelRequest(swapped, country);
+  const requestTokens = Math.ceil(JSON.stringify(request).length / 4);
+  // Hold the request plus the largest answer before calling, then settle to what the provider says it billed.
+  const slot = reserveModelBudget(requestTokens + MAX_TOKENS);
+  if (!slot.ok) return slot;
   const called = await sendToModel(request);
-  // Count what the provider says it billed; when it says nothing (a test transport), estimate from the request size.
-  if (called?.ok) recordModelUsage(called.response?.usage, Math.ceil(JSON.stringify(request).length / 4));
+  const unbilled = !called?.ok && (called?.error === 'MODEL_NOT_CONFIGURED' || called?.error === 'MODEL_UNSUPPORTED_INPUT' || (called?.error === 'MODEL_HTTP_ERROR' && called.status >= 400 && called.status < 500));
+  slot.settle(unbilled ? 0 : called?.ok ? (tokensOf(called.response?.usage) || requestTokens) : requestTokens);
   if (!vault.length || !called?.ok) return called;
   return { ...called, response: restoreAadhaar(called.response, vault) };
 }

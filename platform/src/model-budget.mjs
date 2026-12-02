@@ -65,6 +65,33 @@ export function tokensOf(usage) {
   return n(usage.input_tokens) + n(usage.cache_creation_input_tokens) + n(usage.cache_read_input_tokens) + n(usage.output_tokens) + n(usage.prompt_tokens) + n(usage.completion_tokens);
 }
 
+// Hold an estimate before the call so concurrent requests cannot all pass the check and then overspend.
+// Everything here is synchronous, so check and hold are one step. Call settle(tokens) with what the call really cost
+// (0 for a failure that is known to be unbilled); until then the estimate stays charged.
+export function reserveModelBudget(estimate) {
+  const caps = budgetCaps();
+  rollTotal();
+  const key = scope.getStore();
+  const held = Math.max(0, Math.floor(Number(estimate) || 0));
+  if (caps.total && total.tokens + held > caps.total) return { ok: false, error: 'MODEL_BUDGET_EXCEEDED', limit: 'total' };
+  const entry = key ? entryFor(key) : null;
+  if (entry && caps.perBusiness && entry.tokens + held > caps.perBusiness) return { ok: false, error: 'MODEL_BUDGET_EXCEEDED', limit: 'business' };
+  total.tokens += held;
+  if (entry) entry.tokens += held;
+  const day = total.day;
+  let settled = false;
+  return {
+    ok: true,
+    settle(actual) {
+      if (settled) return;
+      settled = true;
+      const delta = Math.max(0, Math.floor(Number(actual) || 0)) - held;
+      if (total.day === day) total.tokens = Math.max(0, total.tokens + delta);
+      if (entry && entry.day === day) entry.tokens = Math.max(0, entry.tokens + delta);
+    },
+  };
+}
+
 export function recordModelUsage(usage, fallbackTokens = 0) {
   const tokens = tokensOf(usage) || fallbackTokens;
   if (!tokens) return;

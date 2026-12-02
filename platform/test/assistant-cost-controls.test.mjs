@@ -4,7 +4,7 @@ import { TOOLS } from '../src/router.mjs';
 import { modelTools } from '../src/assistant-contract.mjs';
 import { shortlistTools } from '../src/tool-shortlist.mjs';
 import { chooseTool, setModelTransport } from '../src/model-adapter.mjs';
-import { withModelBudget, checkModelBudget, recordModelUsage, tokensOf, setBudgetClock, resetModelBudgetForTests } from '../src/model-budget.mjs';
+import { withModelBudget, checkModelBudget, recordModelUsage, reserveModelBudget, tokensOf, modelUsageToday, setBudgetClock, resetModelBudgetForTests } from '../src/model-budget.mjs';
 
 const offered = modelTools(TOOLS, (name) => TOOLS.find((t) => t.name === name)?.risk === 'writes_books' || false);
 
@@ -95,4 +95,49 @@ test('token counts add up the provider fields and ignore junk', () => {
   assert.equal(tokensOf({ prompt_tokens: 7, completion_tokens: 3 }), 10);
   assert.equal(tokensOf({ input_tokens: -4, output_tokens: 'x' }), 0);
   assert.equal(tokensOf(null), 0);
+});
+
+test('two calls started together cannot both pass a cap that only fits one', () => {
+  process.env.MYCA_MODEL_DAILY_TOKENS_PER_BUSINESS = '0';
+  process.env.MYCA_MODEL_DAILY_TOKENS_TOTAL = '1500';
+  resetModelBudgetForTests();
+  try {
+    withModelBudget({}, () => {
+      const first = reserveModelBudget(1000);
+      const second = reserveModelBudget(1000);
+      assert.equal(first.ok, true);
+      assert.equal(second.ok, false);
+      first.settle(200);
+      assert.equal(reserveModelBudget(1000).ok, true, 'the unused part of the first hold is given back');
+    });
+  } finally {
+    delete process.env.MYCA_MODEL_DAILY_TOKENS_PER_BUSINESS;
+    delete process.env.MYCA_MODEL_DAILY_TOKENS_TOTAL;
+    resetModelBudgetForTests();
+  }
+});
+
+test('a call that failed after it was sent is still charged; one known to be unbilled is refunded', async () => {
+  process.env.MYCA_MODEL_DAILY_TOKENS_PER_BUSINESS = '0';
+  process.env.MYCA_MODEL_DAILY_TOKENS_TOTAL = '100000';
+  resetModelBudgetForTests();
+  const realFetch = globalThis.fetch;
+  const saved = process.env.MYCA_MODEL_API_KEY;
+  process.env.MYCA_MODEL_API_KEY = 'sk-ant-test';
+  const used = () => modelUsageToday().total;
+  try {
+    globalThis.fetch = async () => new Response('overloaded', { status: 529 });
+    await chooseTool({ message: 'show gst summary', tools: offered });
+    const afterServerError = used();
+    assert.ok(afterServerError > 0 && afterServerError < 100000, `charged ${afterServerError}`);
+    globalThis.fetch = async () => new Response('bad request', { status: 400 });
+    await chooseTool({ message: 'show gst summary', tools: offered });
+    assert.equal(used(), afterServerError, 'a 4xx rejection is not billed, so it is refunded');
+  } finally {
+    globalThis.fetch = realFetch;
+    if (saved === undefined) delete process.env.MYCA_MODEL_API_KEY; else process.env.MYCA_MODEL_API_KEY = saved;
+    delete process.env.MYCA_MODEL_DAILY_TOKENS_PER_BUSINESS;
+    delete process.env.MYCA_MODEL_DAILY_TOKENS_TOTAL;
+    resetModelBudgetForTests();
+  }
 });
