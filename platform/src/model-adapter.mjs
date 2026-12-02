@@ -90,6 +90,8 @@ export async function chooseTool({ message, tools, country = 'IN', history = [] 
   if (!text) return { ok: false, error: 'EMPTY_MESSAGE' };
   const offered = (tools || []).map((tool) => ({ name: tool.name, description: tool.description, input_schema: tool.parameters }));
   offered.push({ name: NO_ACTION, description: 'Nothing offered fits this message, or it is too ambiguous to act on.', input_schema: { type: 'object', additionalProperties: false, properties: { reason: { type: 'string' } } } });
+  // The tool list is ~60k tokens and identical on every call: mark its end cacheable so repeat calls within the cache window bill the prefix at the cached rate.
+  offered[offered.length - 1].cache_control = { type: 'ephemeral' };
   const called = await callModel({
     system: `${SYSTEM_CHOOSE} The business is in ${country === 'US' ? 'the United States' : 'India'}.`,
     tools: offered,
