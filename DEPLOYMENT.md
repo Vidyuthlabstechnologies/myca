@@ -126,6 +126,7 @@ source of truth: a value set only on someone's laptop is reverted by the next CI
 | `GCP_CREATE_ARTIFACT_REGISTRY` | `true` or `false` | `create_artifact_registry` (required) |
 | `GCP_ALERT_EMAIL` | an address, or empty to skip alerting | `alert_email` |
 | `GCP_API_REGION` | the region `infra/cloud` was applied in, or empty until it is | hosted API deploys (`deploy-cloud`) |
+| `CLOUD_RUN_MIN_INSTANCES`, `CLOUD_RUN_MAX_INSTANCES`, `CLOUD_RUN_CPU`, `CLOUD_RUN_MEMORY`, `CLOUD_RUN_CONCURRENCY` | optional; the rollout passes these to `gcloud run deploy` every time. Defaults match production: 1, 4, `1`, `512Mi`, 40 (staging: 0 and 2). Set one only to change the live service on purpose | hosted API deploys (`deploy-cloud`) |
 | `MYCA_MANAGE_SITE` | `true` to run the root module (site, LB, DNS), empty to leave it off | `terraform`, `deploy-site`, Windows publish |
 | `MYCA_CLOUD_URL` | the `api_url` output of `infra/cloud`, or empty for a local-mode app; a `v*` tag build refuses anything but an https address | Android release builds (`build-android`) |
 | `MYCA_GOOGLE_SERVER_CLIENT_ID` | the web OAuth client id the hosted API accepts for Google sign-in, or empty | Android and iOS release builds (`build-android`, `build-ios`) |
