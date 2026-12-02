@@ -5,6 +5,8 @@ import { pseudonymiseAadhaar, restoreAadhaar } from './india-identity.mjs';
 
 const DEFAULT_MODEL = 'claude-sonnet-5-5';
 const DEFAULT_BASE_URL = 'https://api.anthropic.com';
+const NIM_BASE_URL = 'https://integrate.api.nvidia.com/v1';
+const NIM_MODEL = 'meta/llama-3.3-70b-instruct';
 const API_VERSION = '2023-06-01';
 const TIMEOUT_MS = 30000;
 const MAX_TOKENS = 1024;
@@ -23,17 +25,69 @@ function setting(name) {
 }
 
 export function modelConfig() {
-  const apiKey = setting('MYCA_MODEL_API_KEY');
+  const own = setting('MYCA_MODEL_API_KEY');
+  const nim = own ? '' : (setting('NVIDIA_NIM_API_KEY') || setting('NIM_API_KEY'));
+  const apiKey = own || nim;
   return {
     configured: Boolean(apiKey) || Boolean(transportOverride),
-    model: setting('MYCA_MODEL') || DEFAULT_MODEL,
-    baseUrl: (setting('MYCA_MODEL_BASE_URL') || DEFAULT_BASE_URL).replace(/\/+$/, ''),
+    model: setting('MYCA_MODEL') || (nim ? NIM_MODEL : DEFAULT_MODEL),
+    baseUrl: (setting('MYCA_MODEL_BASE_URL') || (nim ? NIM_BASE_URL : DEFAULT_BASE_URL)).replace(/\/+$/, ''),
     apiKey,
   };
 }
 
 export function modelConfigured() {
   return modelConfig().configured;
+}
+
+// Anthropic speaks /v1/messages; NVIDIA NIM and other OpenAI-compatible hosts speak /chat/completions.
+// MYCA_MODEL_PROTOCOL picks one; unset, only api.anthropic.com is treated as Anthropic.
+export function modelProtocol(config = modelConfig()) {
+  const named = setting('MYCA_MODEL_PROTOCOL').toLowerCase();
+  if (named === 'anthropic' || named === 'openai') return named;
+  try {
+    return new URL(config.baseUrl).hostname.endsWith('anthropic.com') ? 'anthropic' : 'openai';
+  } catch {
+    return 'anthropic';
+  }
+}
+
+function textOf(content) {
+  if (typeof content === 'string') return content;
+  const blocks = Array.isArray(content) ? content : [];
+  if (blocks.some((block) => block && (block.type === 'image' || block.type === 'document'))) return null;
+  return blocks.filter((block) => block && block.type === 'text').map((block) => block.text).join('\n');
+}
+
+export function toOpenAiRequest(body, model) {
+  const messages = [];
+  if (body.system) messages.push({ role: 'system', content: String(body.system) });
+  for (const message of body.messages || []) {
+    const text = textOf(message.content);
+    if (text === null) return { error: 'MODEL_UNSUPPORTED_INPUT' };
+    messages.push({ role: message.role, content: text });
+  }
+  const request = { model, max_tokens: body.max_tokens ?? MAX_TOKENS, temperature: 0, messages };
+  if (Array.isArray(body.tools) && body.tools.length) {
+    request.tools = body.tools.map((tool) => ({ type: 'function', function: { name: tool.name, description: tool.description || '', parameters: tool.input_schema || { type: 'object' } } }));
+    const choice = body.tool_choice;
+    request.tool_choice = choice?.type === 'tool' ? { type: 'function', function: { name: choice.name } } : 'required';
+  }
+  return { request };
+}
+
+export function fromOpenAiResponse(response) {
+  const calls = response?.choices?.[0]?.message?.tool_calls;
+  const call = Array.isArray(calls) ? calls[0] : null;
+  if (!call?.function?.name) return { content: [] };
+  let input = {};
+  try {
+    const parsed = JSON.parse(call.function.arguments || '{}');
+    if (parsed && typeof parsed === 'object') input = parsed;
+  } catch {
+    return { content: [] };
+  }
+  return { content: [{ type: 'tool_use', name: String(call.function.name), input }] };
 }
 
 const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
@@ -53,10 +107,21 @@ async function sendToModel(body) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const res = await fetch(`${config.baseUrl}/v1/messages`, {
+    const openai = modelProtocol(config) === 'openai';
+    let url = `${config.baseUrl}/v1/messages`;
+    let headers = { 'content-type': 'application/json', 'x-api-key': config.apiKey, 'anthropic-version': API_VERSION };
+    let payload = { model: config.model, max_tokens: MAX_TOKENS, ...body };
+    if (openai) {
+      const converted = toOpenAiRequest({ max_tokens: MAX_TOKENS, ...body }, config.model);
+      if (converted.error) return { ok: false, error: converted.error };
+      url = `${config.baseUrl}/chat/completions`;
+      headers = { 'content-type': 'application/json', authorization: `Bearer ${config.apiKey}` };
+      payload = converted.request;
+    }
+    const res = await fetch(url, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-api-key': config.apiKey, 'anthropic-version': API_VERSION },
-      body: JSON.stringify({ model: config.model, max_tokens: MAX_TOKENS, ...body }),
+      headers,
+      body: JSON.stringify(payload),
       redirect: 'error',
       signal: controller.signal,
     });
@@ -65,7 +130,8 @@ async function sendToModel(body) {
     const text = await res.text();
     if (text.length > MAX_RESPONSE_BYTES) return { ok: false, error: 'MODEL_RESPONSE_TOO_LARGE', bytes: text.length };
     if (!res.ok) return { ok: false, error: 'MODEL_HTTP_ERROR', status: res.status, detail: text.slice(0, 300) };
-    return { ok: true, response: JSON.parse(text) };
+    const parsed = JSON.parse(text);
+    return { ok: true, response: openai ? fromOpenAiResponse(parsed) : parsed };
   } catch (err) {
     return { ok: false, error: err.name === 'AbortError' ? 'MODEL_TIMEOUT' : 'MODEL_UNREACHABLE', detail: String(err && err.message ? err.message : err) };
   } finally {

@@ -1,0 +1,76 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { chooseTool, modelConfig, modelProtocol, toOpenAiRequest, fromOpenAiResponse } from '../src/model-adapter.mjs';
+
+const tool = { name: 'list_invoices', description: 'List invoices', input_schema: { type: 'object', properties: { status: { type: 'string' } } }, cache_control: { type: 'ephemeral' } };
+
+test('an Anthropic request becomes an OpenAI-compatible one with tools, forced choice and no cache marker', () => {
+  const { request } = toOpenAiRequest({ system: 'route', tools: [tool], tool_choice: { type: 'any' }, messages: [{ role: 'user', content: 'show unpaid invoices' }] }, 'meta/llama-3.3-70b-instruct');
+  assert.equal(request.model, 'meta/llama-3.3-70b-instruct');
+  assert.deepEqual(request.messages.map((m) => m.role), ['system', 'user']);
+  assert.equal(request.tool_choice, 'required');
+  assert.equal(request.tools[0].type, 'function');
+  assert.equal(request.tools[0].function.name, 'list_invoices');
+  assert.equal(JSON.stringify(request).includes('cache_control'), false);
+});
+
+test('a named tool choice is passed through', () => {
+  const { request } = toOpenAiRequest({ tools: [tool], tool_choice: { type: 'tool', name: 'list_invoices' }, messages: [{ role: 'user', content: 'x' }] }, 'm');
+  assert.deepEqual(request.tool_choice, { type: 'function', function: { name: 'list_invoices' } });
+});
+
+test('documents and images are refused rather than silently dropped', () => {
+  const out = toOpenAiRequest({ messages: [{ role: 'user', content: [{ type: 'document', source: {} }, { type: 'text', text: 'read' }] }] }, 'm');
+  assert.equal(out.error, 'MODEL_UNSUPPORTED_INPUT');
+});
+
+test('a tool call comes back in the shape the adapter already reads', () => {
+  const out = fromOpenAiResponse({ choices: [{ message: { tool_calls: [{ function: { name: 'list_invoices', arguments: '{"status":"unpaid"}' } }] } }] });
+  assert.deepEqual(out.content, [{ type: 'tool_use', name: 'list_invoices', input: { status: 'unpaid' } }]);
+});
+
+test('no tool call or broken arguments give no tool', () => {
+  assert.deepEqual(fromOpenAiResponse({ choices: [{ message: { content: 'hi' } }] }).content, []);
+  assert.deepEqual(fromOpenAiResponse({ choices: [{ message: { tool_calls: [{ function: { name: 'a', arguments: '{oops' } }] } }] }).content, []);
+});
+
+test('end to end over a fake NIM host: right URL, bearer key, tool chosen', async () => {
+  const saved = { ...process.env };
+  const realFetch = globalThis.fetch;
+  process.env.NVIDIA_NIM_API_KEY = 'nvapi-test';
+  delete process.env.MYCA_MODEL_API_KEY;
+  delete process.env.MYCA_MODEL_BASE_URL;
+  delete process.env.MYCA_MODEL;
+  delete process.env.MYCA_MODEL_PROTOCOL;
+  let seen = null;
+  globalThis.fetch = async (url, init) => {
+    seen = { url, init };
+    return new Response(JSON.stringify({ choices: [{ message: { tool_calls: [{ function: { name: 'list_invoices', arguments: '{}' } }] } }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  try {
+    assert.equal(modelProtocol(), 'openai');
+    assert.equal(modelConfig().model, 'meta/llama-3.3-70b-instruct');
+    const out = await chooseTool({ message: 'show invoices', tools: [{ name: 'list_invoices', description: 'd', parameters: { type: 'object' } }] });
+    assert.equal(out.ok, true);
+    assert.equal(out.name, 'list_invoices');
+    assert.equal(seen.url, 'https://integrate.api.nvidia.com/v1/chat/completions');
+    assert.equal(seen.init.headers.authorization, 'Bearer nvapi-test');
+  } finally {
+    globalThis.fetch = realFetch;
+    for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key];
+    Object.assign(process.env, saved);
+  }
+});
+
+test('Anthropic stays the default protocol', () => {
+  const saved = { ...process.env };
+  process.env.MYCA_MODEL_API_KEY = 'sk-ant-test';
+  delete process.env.MYCA_MODEL_BASE_URL;
+  delete process.env.MYCA_MODEL_PROTOCOL;
+  try {
+    assert.equal(modelProtocol(), 'anthropic');
+  } finally {
+    for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key];
+    Object.assign(process.env, saved);
+  }
+});
