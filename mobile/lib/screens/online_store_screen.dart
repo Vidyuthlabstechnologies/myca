@@ -43,6 +43,7 @@ class _OnlineStoreScreenState extends State<OnlineStoreScreen> {
   bool _busy = false;
   String _message = '';
   ChatPreview? _preview;
+  String _proposed = '';
 
   MycaApi get api => AppScope.of(context).api;
 
@@ -60,28 +61,33 @@ class _OnlineStoreScreenState extends State<OnlineStoreScreen> {
     super.dispose();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({String? posted}) async {
     try {
       final view = loadedData(await api.query('catalogue_view'));
       final orders = loadedData(await api.query('store_orders'));
       if (!mounted) return;
       final settings = view['settings'] is Map ? Map<String, dynamic>.from(view['settings'] as Map) : <String, dynamic>{};
+      final settingsToo = posted == null || posted == 'catalogue_settings';
+      final itemsToo = posted == null || posted == 'catalogue_items';
       setState(() {
         _view = view;
         _orders = [for (final o in (orders['orders'] is List ? orders['orders'] as List : const [])) if (o is Map) Map<String, dynamic>.from(o)];
-        _enabled = settings['enabled'] == true;
-        _showPrices = settings['showPrices'] != false;
-        _showStock = settings['showStock'] == true;
-        _showGstin = settings['showGstin'] == true;
-        _name.text = '${settings['storeName'] ?? ''}';
-        _whatsapp.text = '${settings['whatsapp'] ?? ''}';
-        _description.text = '${settings['description'] ?? ''}';
-        _city.text = '${settings['city'] ?? ''}';
-        final link = view['link'] is Map ? view['link'] as Map : const {};
-        _slug.text = '${settings['slug'] ?? ''}'.isNotEmpty ? '${settings['slug']}' : '${link['slug'] ?? ''}';
+        if (settingsToo) {
+          _enabled = settings['enabled'] == true;
+          _showPrices = settings['showPrices'] != false;
+          _showStock = settings['showStock'] == true;
+          _showGstin = settings['showGstin'] == true;
+          _name.text = '${settings['storeName'] ?? ''}';
+          _whatsapp.text = '${settings['whatsapp'] ?? ''}';
+          _description.text = '${settings['description'] ?? ''}';
+          _city.text = '${settings['city'] ?? ''}';
+          final link = view['link'] is Map ? view['link'] as Map : const {};
+          _slug.text = '${settings['slug'] ?? ''}'.isNotEmpty ? '${settings['slug']}' : '${link['slug'] ?? ''}';
+        }
+        final ticked = Map.of(_published);
         _published
           ..clear()
-          ..addEntries([for (final item in _items) MapEntry('${item['sku']}', item['published'] == true)]);
+          ..addEntries([for (final item in _items) MapEntry('${item['sku']}', (itemsToo ? null : ticked['${item['sku']}']) ?? item['published'] == true)]);
         _loading = false;
       });
     } on MycaApiException catch (err) {
@@ -97,6 +103,7 @@ class _OnlineStoreScreenState extends State<OnlineStoreScreen> {
   List<Map<String, dynamic>> get _items => [for (final i in (_view['items'] is List ? _view['items'] as List : const [])) if (i is Map) Map<String, dynamic>.from(i)];
 
   Future<void> _propose(String tool, Map<String, Object?> args) async {
+    _proposed = tool;
     setState(() {
       _busy = true;
       _message = '';
@@ -127,7 +134,7 @@ class _OnlineStoreScreenState extends State<OnlineStoreScreen> {
         _preview = null;
         _message = reply.reply;
       });
-      if (reply.posted) await _load();
+      if (reply.posted) await _load(posted: _proposed);
     } on MycaApiException catch (err) {
       if (mounted) {
         setState(() {

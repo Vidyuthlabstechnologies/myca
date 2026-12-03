@@ -214,11 +214,15 @@ class _ReviewBody extends StatelessWidget {
           child: OutlinedButton(
             onPressed: busy
                 ? null
-                : () => askMyCa(
-                    context,
-                    subject: {'kind': 'period', 'period': review.period},
-                    about: inFormat(context, 'the {month} return', {'month': review.month}),
-                  ),
+                : () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    final reply = await askMyCa(
+                      context,
+                      subject: {'kind': 'period', 'period': review.period},
+                      about: inFormat(context, 'the {month} return', {'month': review.month}),
+                    );
+                    if (reply.isNotEmpty) messenger.showSnackBar(SnackBar(content: Text(reply)));
+                  },
             child: Text(inFormat(context, 'Ask my CA about {month}', {'month': review.month})),
           ),
         ),

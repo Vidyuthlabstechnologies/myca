@@ -24,27 +24,39 @@ Future<String> askMyCa(
   final api = state.api;
   final ae = uaeEdition(context);
   final s = UaeStrings.of(context);
-  final asked = await showMycaSheet<_Ask>(
-    context: context,
-    isScrollControlled: true,
-    builder: (sheet) => _AskSheet(about: about, pickFile: state.pickAnyFile, upload: api.upload),
-  );
-  if (asked == null || !context.mounted) return '';
-  try {
-    final held = await api.propose('ask_ca', {
-      'subject': subject,
-      'note': asked.note,
-      if (asked.documents.isNotEmpty) 'documents': [for (final doc in asked.documents) {'sha256': doc.sha256, 'name': doc.name}],
-    });
-    final preview = held.preview;
-    if (preview == null) return held.reply;
+  _Ask? draft;
+  var problem = '';
+  ChatPreview? preview;
+  while (preview == null) {
+    final asked = await showMycaSheet<_Ask>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheet) => _AskSheet(about: about, pickFile: state.pickAnyFile, upload: api.upload, draft: draft, problem: problem),
+    );
+    if (asked == null || !context.mounted) return problem;
+    try {
+      final held = await api.propose('ask_ca', {
+        'subject': subject,
+        'note': asked.note,
+        if (asked.documents.isNotEmpty) 'documents': [for (final doc in asked.documents) {'sha256': doc.sha256, 'name': doc.name}],
+      });
+      preview = held.preview;
+      if (preview == null && !held.blocked) return held.reply;
+      problem = preview == null ? held.reply : '';
+    } on MycaApiException catch (err) {
+      problem = err.message;
+    }
     if (!context.mounted) return '';
+    draft = asked;
+  }
+  final held = preview;
+  try {
     final yes = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
         title: Text(ae ? s.sendToAccountant : inText(context, 'Send to your CA?')),
         content: SingleChildScrollView(
-          child: Text([preview.summary, ...preview.effects].join('\n\n')),
+          child: Text([held.summary, ...held.effects].join('\n\n')),
         ),
         actions: [
           TextButton(
@@ -62,7 +74,7 @@ Future<String> askMyCa(
       await api.discard();
       return s.notSent;
     }
-    return (await api.confirm(preview.token)).reply;
+    return (await api.confirm(held.token)).reply;
   } on MycaApiException catch (err) {
     return err.message;
   }
@@ -83,7 +95,10 @@ class _Ask {
 }
 
 class _AskSheet extends StatefulWidget {
-  const _AskSheet({required this.about, required this.pickFile, required this.upload});
+  const _AskSheet({required this.about, required this.pickFile, required this.upload, this.draft, this.problem = ''});
+
+  final _Ask? draft;
+  final String problem;
 
   final String about;
   final PickAnyFile pickFile;
@@ -98,6 +113,14 @@ class _AskSheetState extends State<_AskSheet> {
   final _documents = <_Attached>[];
   String _error = '';
   bool _attaching = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _note.text = widget.draft?.note ?? '';
+    _documents.addAll(widget.draft?.documents ?? const []);
+    _error = widget.problem;
+  }
 
   Future<void> _attach() async {
     if (_documents.length >= 5) return setState(() => _error = UaeStrings.of(context).atMostFive);
