@@ -553,7 +553,7 @@ void main() {
       expect(find.text('Pay Gupta on Wheels ₹2,500.50 on BILL-0007'), findsOneWidget);
       expect(find.text('Pay Micro Dyes ₹11,800.00 on BILL-0002 (MSME)'), findsOneWidget);
       expect(find.text('Gujarat Weaves owes ₹2,77,600.00 on INV-0002'), findsOneWidget);
-      expect(find.text('GSTR-1 (monthly) for 2026-09'), findsOneWidget);
+      expect(find.text('GSTR-1 (monthly) for September 2026'), findsOneWidget);
       expect(find.textContaining('105000'), findsNothing);
       expect(find.textContaining('2500.5 '), findsNothing);
     });

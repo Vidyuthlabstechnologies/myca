@@ -93,7 +93,7 @@ void main() {
     await tester.pumpWidget(MycaApp(state: stateFor(api, notifications: notifications)));
     await tester.pumpAndSettle();
     expect(notifications.planned, isNotEmpty);
-    expect(notifications.planned.first.map((item) => item.title), contains('GSTR-1 (monthly) for 2026-09'));
+    expect(notifications.planned.first.map((item) => item.title), contains('GSTR-1 (monthly) for September 2026'));
     expect(notifications.planned.first.where((item) => item.overdue).length, 1);
   });
 

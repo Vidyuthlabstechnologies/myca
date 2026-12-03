@@ -166,6 +166,7 @@ class RowCard extends StatelessWidget {
     this.trailing,
     this.badge,
     this.onTap,
+    this.whole = false,
   });
 
   final Widget leading;
@@ -174,6 +175,7 @@ class RowCard extends StatelessWidget {
   final Widget? trailing;
   final Widget? badge;
   final VoidCallback? onTap;
+  final bool whole;
 
   @override
   Widget build(BuildContext context) {
@@ -196,16 +198,16 @@ class RowCard extends StatelessWidget {
                       Text(
                         title,
                         style: text.titleMedium,
-                        maxLines: big ? null : 2,
-                        overflow: big ? null : TextOverflow.ellipsis,
+                        maxLines: big || whole ? null : 2,
+                        overflow: big || whole ? null : TextOverflow.ellipsis,
                       ),
                       if (subtitle.isNotEmpty) ...[
                         const SizedBox(height: 1),
                         Text(
                           subtitle,
                           style: text.bodyMedium,
-                          maxLines: big ? null : 3,
-                          overflow: big ? null : TextOverflow.ellipsis,
+                          maxLines: big || whole ? null : 3,
+                          overflow: big || whole ? null : TextOverflow.ellipsis,
                         ),
                       ],
                       if (badge != null) ...[const SizedBox(height: 6), badge!],

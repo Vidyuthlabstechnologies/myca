@@ -119,6 +119,7 @@ class _BooksCheckScreenState extends State<BooksCheckScreen> {
                         ),
                         title: finding.title,
                         subtitle: finding.detail,
+                        whole: true,
                         trailing:
                             finding.action.isEmpty ||
                                 finding.action == 'migrate'
