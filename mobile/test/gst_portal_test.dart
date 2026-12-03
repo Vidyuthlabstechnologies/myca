@@ -199,4 +199,20 @@ void main() {
     await openPortal(tester, form: 'gstr3b');
     expect(find.byKey(const Key('gstPortal.secondApprover')), findsNothing);
   });
+
+  testWidgets('on a Hindi phone an ended portal session asks for a new OTP', (tester) async {
+    tester.platformDispatcher.localesTestValue = const [Locale('hi', 'IN')];
+    addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+    final cloud = FakeCloud()..gstPortalSessionEnds = true;
+    cloud.gstPortalSessions['29ABCDE1234F1Z5'] = {'gstin': '29ABCDE1234F1Z5', 'username': 'asha_traders', 'connected': true, 'waitingForOtp': false, 'needsReconnect': false, 'lastError': ''};
+    await tester.pumpWidget(MycaApp(state: await hostedOwner(cloud)));
+    await tester.pumpAndSettle();
+    await openPortal(tester);
+    expect(find.byKey(const ValueKey('gstPortal.username')), findsNothing);
+    final save = find.byType(OutlinedButton).first;
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('gstPortal.username')), findsOneWidget);
+  });
 }
