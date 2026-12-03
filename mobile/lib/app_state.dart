@@ -199,18 +199,21 @@ class AppState extends ChangeNotifier {
     lockAvailable = cloud != null && await lock.available();
     lockEnabled = lockAvailable && await store.lockEnabled();
     locked = _guards;
-    if (!locked) await cloud?.checkConsent();
+    final consent = locked ? null : cloud?.checkConsent();
     crashReportsOn = await crashes?.enabled() ?? false;
-    await refresh();
+    await refresh(alongside: consent);
   }
 
-  Future<void> refresh() async {
+  Future<void> refresh({Future<void>? alongside}) async {
     final hosted = cloud;
+    Future<void>? asked;
     if (hosted != null && !locked && !_serverAsked) {
       _serverAsked = true;
-      server = await hosted.serverInfo();
+      asked = hosted.serverInfo().then((info) => server = info);
     }
+    final waiting = Future.wait([?alongside, ?asked]);
     if (hosted != null && !hosted.ready) {
+      await waiting;
       snapshot = null;
       if (!hosted.signedIn) recoveryNote = '';
       loading = false;
@@ -219,6 +222,7 @@ class AppState extends ChangeNotifier {
       return;
     }
     if (locked) {
+      await waiting;
       loading = false;
       notifyListeners();
       return;
@@ -228,6 +232,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     try {
       snapshot = await api.snapshot();
+      await waiting;
       moneyCountry = snapshot?.company.country ?? (edition == 'MY' ? 'MY' : 'IN');
       await _skipMigrationForKeptBooks();
       _sendCrashReports();
@@ -239,6 +244,7 @@ class AppState extends ChangeNotifier {
     } on MycaApiException catch (err) {
       error = err.message;
     }
+    await waiting;
     loading = false;
     notifyListeners();
   }
@@ -292,8 +298,7 @@ class AppState extends ChangeNotifier {
     if (!await lock.unlock('Unlock MyCA')) return false;
     locked = false;
     _leftAt = null;
-    await cloud?.checkConsent();
-    await refresh();
+    await refresh(alongside: cloud?.checkConsent());
     return true;
   }
 

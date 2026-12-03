@@ -8,7 +8,7 @@ const THRESHOLD = 'gst.ewaybill.threshold';
 const VEHICLE = /^[A-Z]{2}[0-9]{1,2}[A-Z]{0,3}[0-9]{4}$|^[0-9]{2}BH[0-9]{4}[A-Z]{1,2}$|^TM[A-Z0-9]{6}$/;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TRANSPORTER_ID = /^[0-9]{2}[A-Z0-9]{13}$/;
-const MODES = { road: '1', rail: '2', air: '3', ship: '4' };
+const MODES = { road: '1', rail: '2', air: '3', ship: '4', metro: '6' };
 const round2 = (value) => Math.round(Number(value || 0) * 100) / 100;
 
 function fail(error, extra = {}) {
@@ -265,7 +265,7 @@ export const EWB_REASONS = Object.freeze({
 export const EWB_TRANSPORT_MODES = MODES;
 
 export function transportWords(transport) {
-  const by = { road: 'by road', rail: 'by rail', air: 'by air', ship: 'by ship' }[transport.mode];
+  const by = { road: 'by road', rail: 'by rail', air: 'by air', ship: 'by ship', metro: 'by metro rail' }[transport.mode];
   return [
     `${transport.distanceKm} km ${by}`,
     transport.vehicleNo ? `vehicle ${transport.vehicleNo}` : '',
