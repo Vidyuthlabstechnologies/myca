@@ -260,7 +260,8 @@ class _ConnectorCardState extends State<ConnectorCard> {
         final fields = <String, Object?>{};
         for (final entry in _controllers.entries) {
           final value = entry.value.text.trim();
-          if (value.isNotEmpty) fields[entry.key] = value;
+          final emptied = view.optional.contains(entry.key) && !view.isSecret(entry.key) && (view.values[entry.key] ?? '').isNotEmpty;
+          if (value.isNotEmpty || emptied) fields[entry.key] = value;
         }
         if (_environment.isNotEmpty) fields['environment'] = _environment;
         final saved = await cloud.saveConnector(view.channel, fields);

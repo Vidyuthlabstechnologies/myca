@@ -588,7 +588,7 @@ class FakeCloud {
       if (!connectorSpecs.containsKey(channel)) return _json(200, {'ok': false, 'error': 'UNKNOWN_CHANNEL', 'hint': 'Choose a listed channel.'});
       final values = connectorValues.putIfAbsent(channel, () => {});
       for (final field in (connectorSpecs[channel]!['fields'] as List).cast<String>()) {
-        if (body[field] is String && '${body[field]}'.isNotEmpty) values[field] = '${body[field]}';
+        if (body[field] is String) values[field] = '${body[field]}';
       }
       if (body['enabled'] is bool) connectorEnabled[channel] = body['enabled'] as bool;
       return _json(200, {'ok': true, ..._connectorView(channel)});

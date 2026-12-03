@@ -81,6 +81,8 @@ extension UaeCloudStrings on UaeStrings {
   String get thisPerson => _t('this person', 'هذا الشخص');
   String get thisPersonTitle => _t('This person', 'هذا الشخص');
   String removeWho(String name) => _f('Remove {name}?', {'name': name}, 'أتزيل $name؟');
+  String makeOwnerAsk(String name) => _f('Make {name} an owner?', {'name': name}, 'أتجعل $name مالكًا؟');
+  String get makeOwner => _t('Make owner', 'اجعله مالكًا');
   String get removeBody => _t('They lose access to these books at once. What they recorded stays.', 'يفقد الوصول إلى هذه الدفاتر فورًا، ويبقى ما سجّله.');
   String isRole(String name, String role) => _f('{name} is {role}', {'name': name, 'role': roleWord(role)}, '$name بصفة ${roleWord(role)}');
   String get leaveBusiness => _t('Leave this business?', 'أتغادر هذه المنشأة؟');

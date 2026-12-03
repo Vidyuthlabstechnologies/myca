@@ -104,6 +104,7 @@ class _CounterSaleScreenState extends State<CounterSaleScreen> {
   Timer? _debounce;
   int _searchSeq = 0;
   bool _searched = false;
+  bool _searchFailed = false;
   DraftShelf _shelf = const DraftShelf();
 
   @override
@@ -213,18 +214,18 @@ class _CounterSaleScreenState extends State<CounterSaleScreen> {
     return '$who · ${inCount(context, draft.lines.length, '1 item', '{n} items')}';
   }
 
-  Future<List<ItemHit>> _lookup(String query) async {
+  Future<List<ItemHit>?> _lookup(String query) async {
     try {
       return parseItemHits(await api.query('search_items', {'query': query, 'limit': query.isEmpty ? 8 : 6}));
     } on MycaApiException {
-      return const [];
+      return null;
     }
   }
 
   Future<void> _loadFavourites() async {
     if (!mounted) return;
     final found = await _lookup('');
-    if (mounted) setState(() => _favourites = found);
+    if (mounted) setState(() => _favourites = found ?? const []);
   }
 
   void _typed(String text) {
@@ -242,8 +243,9 @@ class _CounterSaleScreenState extends State<CounterSaleScreen> {
       final found = await _lookup(query);
       if (!mounted || seq != _searchSeq) return;
       setState(() {
-        _hits = found;
+        _hits = found ?? const [];
         _searched = true;
+        _searchFailed = found == null;
       });
     });
   }
@@ -271,14 +273,16 @@ class _CounterSaleScreenState extends State<CounterSaleScreen> {
     if (looksLikeItemCode(clean)) return _add(clean);
     _debounce?.cancel();
     final seq = ++_searchSeq;
-    final found = await _lookup(clean);
+    final answer = await _lookup(clean);
     if (!mounted || seq != _searchSeq) return;
+    final found = answer ?? const <ItemHit>[];
     final exact = found.where((hit) => hit.billable && hit.sku.toLowerCase() == clean.toLowerCase()).firstOrNull;
     if (exact != null) return _pick(exact);
     if (found.length == 1 && found.first.billable) return _pick(found.first);
     setState(() {
       _hits = found;
       _searched = true;
+      _searchFailed = answer == null;
     });
   }
 
@@ -620,6 +624,11 @@ class _CounterSaleScreenState extends State<CounterSaleScreen> {
                     ),
                 ],
               ),
+            ),
+          if (_searched && _searchFailed && _code.text.trim().isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(inText(context, 'Could not load.'), key: const Key('counter-search-failed'), style: text.bodySmall),
             ),
           if (_searched && _hits.isEmpty && _code.text.trim().isNotEmpty)
             ListTile(

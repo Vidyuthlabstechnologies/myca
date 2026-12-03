@@ -345,8 +345,31 @@ class _EmployeeFormScreenState extends State<EmployeeFormScreen>
   bool get _uk => AppScope.of(context).edition == 'GB';
   String _error = '';
   bool _posted = false;
+  final _extra = <(String, TextEditingController)>[];
+  bool _filled = false;
 
   bool get _adding => widget.employee == null;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final salary = widget.employee?.salary ?? const <SalaryRow>[];
+    if (_filled || widget.leaving || salary.isEmpty) return;
+    _filled = true;
+    for (final part in salary.last.parts) {
+      final field = switch (part.name.toLowerCase()) {
+        'basic' => _basic,
+        'hra' when !_us && !_uk => _hra,
+        'other allowances' => _other,
+        _ => null,
+      };
+      if (field == null) {
+        _extra.add((part.name, TextEditingController(text: plainNumber(part.amount))));
+      } else {
+        field.text = plainNumber(part.amount);
+      }
+    }
+  }
 
   @override
   MycaApi get api => AppScope.of(context).api;
@@ -359,7 +382,7 @@ class _EmployeeFormScreenState extends State<EmployeeFormScreen>
 
   @override
   void dispose() {
-    for (final c in [_name, _role, _pan, _basic, _hra, _other, _workState, _federalWithholding, _uan, _esiNumber]) {
+    for (final c in [_name, _role, _pan, _basic, _hra, _other, _workState, _federalWithholding, _uan, _esiNumber, for (final (_, c) in _extra) c]) {
       c.dispose();
     }
     super.dispose();
@@ -382,9 +405,10 @@ class _EmployeeFormScreenState extends State<EmployeeFormScreen>
       ('Basic', _basic),
       ('HRA', _hra),
       ('Other allowances', _other),
+      ..._extra,
     ]) {
       final value = controller.text.trim();
-      if (value.isEmpty) continue;
+      if (value.isEmpty || num.tryParse(value) == 0) continue;
       final amount = parseAmount(value);
       if (amount == null) return null;
       parts.add({'name': label, 'amount': amount});
@@ -521,6 +545,12 @@ class _EmployeeFormScreenState extends State<EmployeeFormScreen>
                         prefixText: moneyPrefix,
                       ),
                     ),
+                    for (final (name, controller) in _extra)
+                      TextField(
+                        controller: controller,
+                        keyboardType: money,
+                        decoration: InputDecoration(labelText: name, prefixText: moneyPrefix),
+                      ),
                   ],
                   if (_adding && _us) ...[
                     const SizedBox(height: 10),

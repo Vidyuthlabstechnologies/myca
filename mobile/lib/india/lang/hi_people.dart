@@ -113,6 +113,8 @@ const hiPeople = <String, String>{
   'They lose access to these books at once. What they recorded stays.': 'वे तुरंत इन खातों को नहीं देख पाएँगे। उन्होंने जो दर्ज किया, वह रहेगा।',
   'This person': 'ये व्यक्ति',
   'Leave this business?': 'यह कारोबार छोड़ें?',
+  'Make {name} an owner?': '{name} को मालिक बनाएँ?',
+  'Make owner': 'मालिक बनाएँ',
   'You lose access to these books at once.': 'आप तुरंत इन खातों को नहीं देख पाएँगे।',
   'Leave': 'छोड़ें',
   'Invite someone': 'किसी को बुलाएँ',

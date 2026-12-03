@@ -267,6 +267,13 @@ class _PeopleScreenState extends State<PeopleScreen> {
       ),
     );
     if (chosen == null || chosen == member.role || !mounted) return;
+    if (chosen == 'owner') {
+      final name = member.name.isEmpty ? (s.ar ? s.thisPerson : inText(context, 'this person')) : member.name;
+      final sure = s.ar
+          ? _sure(s.makeOwnerAsk(name), _roleWords(context, chosen), s.makeOwner)
+          : _sure(inFormat(context, 'Make {name} an owner?', {'name': name}), _roleWords(context, chosen), inText(context, 'Make owner'));
+      if (!await sure || !mounted) return;
+    }
     await _do(() => cloud.changeRole(member.id, chosen));
   }
 

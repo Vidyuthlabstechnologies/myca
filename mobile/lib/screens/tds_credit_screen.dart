@@ -77,7 +77,7 @@ class _TdsCreditScreenState extends State<TdsCreditScreen> with ProposalFlow {
     try {
       sha = await api.upload(picked.name, picked.content);
     } on MycaApiException catch (err) {
-      setState(() => entries.add(ThreadEntry(text: err.message, tone: BubbleTone.problem)));
+      if (mounted) setState(() => entries.add(ThreadEntry(text: err.message, tone: BubbleTone.problem)));
       return;
     }
     if (!mounted) return;
