@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myca/app_state.dart';
 import 'package:myca/main.dart';
+import 'package:myca/tour/sample_books_api.dart';
 import 'package:myca_design/myca_design.dart' show Bahi;
 
 import 'fake_api.dart';
@@ -13,6 +14,33 @@ Future<void> settle(WidgetTester tester) async {
 }
 
 void main() {
+  sampleBooksFigures();
+  testWidgets('the coach moves above a sheet that opens under it and comes back when it closes', (tester) async {
+    final api = FakeMycaApi(signedIn: true);
+    final state = testState(api, onboarded: false);
+    await tester.pumpWidget(MycaApp(state: state));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Take a 2-minute tour first'));
+    await settle(tester);
+    await tester.tap(find.text('Show me around'));
+    await settle(tester);
+    expect(find.textContaining('day at a glance'), findsOneWidget);
+    final resting = tester.getTopLeft(find.text('Bahi · 2 of 11')).dy;
+    expect(resting, greaterThan(tester.view.physicalSize.height / tester.view.devicePixelRatio / 2));
+
+    final context = tester.element(find.text('Nalanda Textiles LLP'));
+    final sheet = showModalBottomSheet<void>(context: context, builder: (_) => const SizedBox(height: 300, child: Center(child: Text('Detail sheet'))));
+    await settle(tester);
+    expect(find.text('Detail sheet'), findsOneWidget);
+    final above = tester.getTopLeft(find.text('Bahi · 2 of 11')).dy;
+    expect(above, lessThan(resting));
+    expect(tester.getBottomLeft(find.text('Bahi · 2 of 11')).dy, lessThan(tester.getTopLeft(find.text('Detail sheet')).dy));
+
+    Navigator.of(context).pop();
+    await sheet;
+    await settle(tester);
+    expect(tester.getTopLeft(find.text('Bahi · 2 of 11')).dy, resting);
+  });
   testWidgets('the tour runs a sale end to end on sample books and then starts setup', (tester) async {
     final api = FakeMycaApi(signedIn: true);
     final state = testState(api, onboarded: false);
@@ -126,5 +154,33 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Get started'), findsOneWidget);
     expect(find.text('Take a 2-minute tour first'), findsNothing);
+  });
+}
+
+void sampleBooksFigures() {
+  test('a sale posted on sample books takes the next invoice number and moves the GST figures', () async {
+    final api = SampleBooksApi();
+    final args = {
+      'partyName': 'Gujarat Weaves',
+      'partyGstin': '24AAACG1234F1Z5',
+      'lines': [
+        {'description': 'Cloth', 'qty': 1, 'rate': 8000, 'gstRate': 18},
+      ],
+    };
+    final preview = await api.propose('create_invoice', args);
+    expect(preview.reply, contains('9,440.00'));
+    final posted = await api.confirm(SampleBooksApi.token);
+    expect(posted.reply, 'Posted INV-0003 to Gujarat Weaves for ₹9,440.00.');
+    expect(api.invoices.map((i) => i['id']).toSet().length, api.invoices.length);
+    final summary = await api.query('gst_period_summary', {'period': '2026-10'}) as Map;
+    final data = summary['data'] as Map;
+    expect(data['salesCount'], 2);
+    expect(data['taxableSales'], 28000);
+    expect((data['outputTax'] as Map)['total'], 5040);
+    expect((data['outputTax'] as Map)['igst'], 1440);
+    final second = await api.propose('create_invoice', {...args, 'lines': [{'qty': 1, 'rate': 1000, 'gstRate': 5}]});
+    expect(second.reply, contains('1,050.00'));
+    final next = await api.confirm(SampleBooksApi.token);
+    expect(next.reply, startsWith('Posted INV-0004 '));
   });
 }
