@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs';
+import { writeFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkRuleOverlay, isIsoDate, loadPendingChanges, ruleOverlay } from '../sprints/statutory-rules/src/index.mjs';
@@ -23,8 +23,12 @@ export function approveChange({ id, by, on, firmId = '', pendingDir = PENDING_DI
   const together = checkRuleOverlay([...ruleOverlay(), ...records]);
   if (!together.ok) return { ok: false, error: `The records do not fit the rules in force: ${JSON.stringify(together.problems)}` };
   const target = join(dataDir, `${id}.json`);
-  if (existsSync(target)) return { ok: false, error: `${target} already exists.` };
-  writeFileSync(target, `${JSON.stringify(records, null, 2)}\n`);
+  try {
+    writeFileSync(target, `${JSON.stringify(records, null, 2)}\n`, { flag: 'wx' });
+  } catch (err) {
+    if (err.code === 'EEXIST') return { ok: false, error: `${target} already exists.` };
+    throw err;
+  }
   rmSync(join(pendingDir, `${id}.json`));
   return { ok: true, file: target, records: records.length };
 }

@@ -137,6 +137,9 @@ test('approval needs a named CA and a date, and writes attested records the rule
       const records = JSON.parse(readFileSync(done.file, 'utf8'));
       assert.equal(validateRules(records).ok, true);
       assert.deepEqual(records[0].attestations, [{ by: 'CA R. Sharma', role: 'advisor', firmId: null, on: '2026-12-04', verdict: 'verified' }]);
+      cpSync(join(PENDING, file), join(pendingDir, file));
+      assert.match(approveChange({ id, by: 'CA R. Sharma', on: '2026-12-04', pendingDir, dataDir }).error, /already exists|do not fit/);
+      rmSync(join(pendingDir, file));
     }
     assert.deepEqual(readdirSync(pendingDir).filter((name) => name.endsWith('.json')), []);
   } finally {

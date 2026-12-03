@@ -82,13 +82,13 @@ test('an RSS feed, a list of notice links and a news page are each read item by 
   const pages = {
     [rss.url]: '<rss><channel><item><title>File by 21 November</title><link>http://x.test/node/1</link><description>&lt;time datetime="2026-11-25T10:00:00"&gt;</description></item></channel></rss>',
     [links.url]: '<a href="/notices/wage-ceiling/">Wage Ceiling &#038; Circular</a><a href="https://cdn.test/a/FAQ.pdf">Read More</a><a href="/about/">About</a>',
-    [news.url]: '<div><p>As per Circular No.07/2026 dated 28th September, 2026, the due dates are extended.</p><p>Short Circular.</p><p>' + 'Nothing about law in this long paragraph at all, only a greeting to everyone. '.repeat(2) + '</p></div>',
+    [news.url]: '<script>var Circular = "a long line of page code that mentions a Circular and is not news at all";</script ><style media="x">.a{}</style\n><div><p>As per Circular No.07/2026 dated 28th September, 2026, the due dates are extended.</p><p>Short Circular.</p><p>' + 'Nothing about law in this long paragraph at all, only a greeting to everyone. '.repeat(2) + '</p></div>',
   };
   const out = await run([rss, links, news], {}, pages);
   assert.match(out.report, /2026-11-25: File by 21 November/);
   assert.match(out.report, /- Wage Ceiling & Circular\n/);
   assert.match(out.report, /- FAQ\.pdf\n/);
-  assert.doesNotMatch(out.report, /About|Short Circular|greeting/);
+  assert.doesNotMatch(out.report, /About|Short Circular|greeting|page code/);
   assert.match(out.report, /Circular No\.07\/2026/);
   const accepted = await run([rss, links, news], {}, pages, { accept: true });
   assert.equal((await run([rss, links, news], accepted.seen, pages)).changed.length, 0);

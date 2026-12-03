@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -11,10 +11,14 @@ const LEAST_CHARS = 500;
 const KEPT_IDS = 500;
 const UNFILLED = /\{\{\s*[a-z_][\w.]*\s*\}\}/i;
 
-function textOf(html) {
+function withoutCode(html) {
   return String(html)
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<script\b[\s\S]*?<\/script\b[^>]*>/gi, ' ')
+    .replace(/<style\b[\s\S]*?<\/style\b[^>]*>/gi, ' ');
+}
+
+function textOf(html) {
+  return withoutCode(html)
     .replace(/<!--[\s\S]*?-->/g, ' ')
     .replace(/<[^>]+>/g, ' ')
     .replace(/&nbsp;|&#160;/g, ' ')
@@ -115,9 +119,7 @@ function linkItems(body, source) {
 
 function paragraphItems(body, source) {
   const wanted = new RegExp(source.match);
-  const blocks = String(body)
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+  const blocks = withoutCode(body)
     .split(/<\/(?:p|div|li|tr|h[1-6])>|<br\s*\/?>/i)
     .map((block) => textOf(decode(block)))
     .filter((text) => text.length >= 60 && wanted.test(text));
@@ -185,10 +187,19 @@ export async function checkSources({ sources, seen = {}, fetcher = fetch, today 
   return { report: `${lines.join('\n')}\n`, changed, unreadable, seen: next };
 }
 
+function readSeen() {
+  try {
+    return JSON.parse(readFileSync(SEEN, 'utf8'));
+  } catch (err) {
+    if (err.code === 'ENOENT') return {};
+    throw err;
+  }
+}
+
 async function main() {
   const accept = process.argv.includes('--accept');
   const { sources } = JSON.parse(readFileSync(SOURCES, 'utf8'));
-  const seen = existsSync(SEEN) ? JSON.parse(readFileSync(SEEN, 'utf8')) : {};
+  const seen = readSeen();
   const out = await checkSources({ sources, seen, accept });
   writeFileSync(SEEN, `${JSON.stringify(out.seen, null, 2)}\n`);
   process.stdout.write(out.report);
