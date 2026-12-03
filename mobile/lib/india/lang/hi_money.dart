@@ -11,8 +11,8 @@ const hiMoney = <String, String>{
   'Send to your CA?': 'अपने CA को भेजें?',
   'Ask your CA': 'अपने CA से पूछें',
   'Waiting for your CA': 'CA के जवाब का इंतज़ार',
-  'No open questions. Use "Ask my CA" on an invoice, a flagged item or a month\'s review; MyCA attaches the details.': 'कोई सवाल खुला नहीं है। किसी बिल, चिह्नित एंट्री या महीने की समीक्षा पर "Ask my CA" दबाएँ; MyCA पूरी जानकारी साथ जोड़ देगा।',
-  'Your CA sees these in MyCA once you have invited them from People.': 'People से बुलाने के बाद आपके CA इन्हें MyCA में देख पाएँगे।',
+  'No open questions. Use "Ask my CA" on an invoice, a flagged item or a month\'s review; MyCA attaches the details.': 'कोई सवाल खुला नहीं है। किसी बिल, चिह्नित एंट्री या महीने की समीक्षा पर "अपने CA से पूछें" दबाएँ; MyCA पूरी जानकारी साथ जोड़ देगा।',
+  'Your CA sees these in MyCA once you have invited them from People.': '"लोग" से बुलाने के बाद आपके CA इन्हें MyCA में देख पाएँगे।',
   'Copied. Paste it into WhatsApp or email if your CA is not on MyCA yet.': 'कॉपी हो गया। अगर आपके CA अभी MyCA पर नहीं हैं, तो इसे WhatsApp या ईमेल में चिपका दें।',
 
   'Ask about your GST, deadlines or invoices. Nothing is posted to your books until you confirm it. MyCA works from the rules it shows you; it is not a chartered accountant and does not give tax or legal advice.':

@@ -2,7 +2,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
-import 'format.dart' show formatLanguage;
+import 'format.dart' show formatLanguage, humanDates;
 import 'india/india_strings.dart' show inLine;
 
 class DueItem {
@@ -18,7 +18,7 @@ class DueItem {
     if (json is! Map) return null;
     final when = '${json['when'] ?? ''}';
     if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(when)) return null;
-    return DueItem(key: '${json['kind'] ?? ''}:${json['title'] ?? ''}:$when', when: when, title: '${json['title'] ?? ''}', detail: '${json['detail'] ?? ''}', overdue: json['overdue'] == true);
+    return DueItem(key: '${json['kind'] ?? ''}:${json['title'] ?? ''}:$when', when: when, title: humanDates('${json['title'] ?? ''}'), detail: humanDates('${json['detail'] ?? ''}'), overdue: json['overdue'] == true);
   }
 }
 

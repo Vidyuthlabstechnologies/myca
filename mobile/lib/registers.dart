@@ -4,6 +4,8 @@ import 'india/india_strings.dart' show inFill, inLine;
 
 enum RegisterKind { sales, purchases }
 
+T _newestOf<T>(List<T> posted, String Function(T) date) => posted.reduce((newest, next) => date(next).compareTo(date(newest)) >= 0 ? next : newest);
+
 class Party {
   const Party({
     required this.name,
@@ -15,9 +17,16 @@ class Party {
   final String gstin;
   final List<Invoice> documents;
 
-  Invoice? get latest => documents.isEmpty ? null : documents.last;
+  Invoice? get latest => documents.isEmpty ? null : _newestOf<Invoice>(documents, (doc) => doc.date);
 
-  List<Invoice> get unpaid => documents.where((doc) => doc.open).toList();
+  List<Invoice> get unpaid {
+    final open = [for (final (at, doc) in documents.indexed) if (doc.open) (at, doc)]
+      ..sort((a, b) {
+        final byDate = a.$2.date.compareTo(b.$2.date);
+        return byDate != 0 ? byDate : a.$1 - b.$1;
+      });
+    return [for (final entry in open) entry.$2];
+  }
 
   String get initial =>
       name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase();
@@ -200,7 +209,7 @@ class HeadThread {
   final String name;
   final List<Expense> expenses;
 
-  Expense get latest => expenses.last;
+  Expense get latest => _newestOf(expenses, (expense) => expense.date);
 
   num get total =>
       expenses.fold<num>(0, (sum, expense) => sum + expense.amount);

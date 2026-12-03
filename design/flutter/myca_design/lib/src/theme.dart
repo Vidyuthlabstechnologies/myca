@@ -248,6 +248,8 @@ ThemeData mycaTheme(
       prefixStyle: text.bodyLarge?.copyWith(color: p.ink),
       suffixStyle: text.bodyLarge?.copyWith(color: p.ink),
       helperStyle: _step(text.bodySmall, MycaType.caption, color: p.muted),
+      helperMaxLines: 4,
+      errorMaxLines: 4,
     ),
     chipTheme: base.chipTheme.copyWith(
       backgroundColor: p.surface,

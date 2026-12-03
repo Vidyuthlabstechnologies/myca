@@ -47,7 +47,7 @@ void main() {
 
   testWidgets('on a Hindi phone Your CA is in Hindi', (tester) async {
     await _openOnHindiPhone(tester, 'आपके CA');
-    expect(find.textContaining('People से बुलाने के बाद'), findsOneWidget);
+    expect(find.textContaining('"लोग" से बुलाने के बाद'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

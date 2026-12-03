@@ -305,6 +305,8 @@ ThemeData mycaTheme([Brightness brightness = Brightness.light]) {
       prefixStyle: text.bodyLarge?.copyWith(color: p.ink),
       suffixStyle: text.bodyLarge?.copyWith(color: p.ink),
       helperStyle: text.bodySmall,
+      helperMaxLines: 4,
+      errorMaxLines: 4,
     ),
     chipTheme: base.chipTheme.copyWith(
       backgroundColor: p.surface,
