@@ -483,9 +483,10 @@ class SampleBooksApi implements MycaApi {
             : [
                 {'label': 'Tax on sales', 'amount': _octoberOutput()['total']},
                 {'label': 'Input credit', 'amount': 0},
+                {'label': 'To pay in cash', 'amount': _octoberOutput()['total'], 'strong': true},
               ],
         'note': id == 'approve'
-            ? 'MyCA does not work out the amount to pay yet.'
+            ? 'Approving records that you checked these figures and the amount to pay; it does not file anything and moves no money.'
             : 'From the documents of this month.',
         'question': id == 'approve'
             ? 'Approve these figures for the return?'
@@ -2092,6 +2093,7 @@ class SampleBooksApi implements MycaApi {
             'day': '2026-10-05',
             'status': 'needs you',
             'needsYou': ['Bank statement current', 'Settlements matched to the bank'],
+            'problems': {'Bank statement current': 'No recent bank balance', 'Settlements matched to the bank': 'Settlements do not match the bank'},
             'checklist': [
               {'item': 'Sales posted', 'ok': true, 'detail': '2 today, 14 this month'},
               {'item': 'Purchases and expenses posted', 'ok': true, 'detail': '1 today, 9 this month'},
@@ -2462,8 +2464,7 @@ class SampleBooksApi implements MycaApi {
             },
             'monthlyOutgoings': 60000,
             'notes': [
-              'Overdue invoices are listed but not counted.',
-              'Supplier payments are not recorded against bills yet.',
+              'Overdue invoices are listed but not counted: MyCA cannot tell when they will be paid.',
             ],
           },
         };

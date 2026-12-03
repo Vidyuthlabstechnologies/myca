@@ -187,7 +187,7 @@ void main() {
     expect(api.proposals.single.args, {'period': '2026-10', 'keys': [_boxMart], 'decision': 'reject', 'note': 'Goods came back'});
     expect(find.byType(BottomSheet), findsNothing);
     expect(find.text('BOX MART BM-12: reject'), findsOneWidget);
-    expect(find.text('Mark BOX MART BM-12 as rejected in IMS for 2026-10.'), findsOneWidget);
+    expect(find.text('Mark BOX MART BM-12 as rejected in IMS for October 2026.'), findsOneWidget);
     expect(find.text('Post it'), findsOneWidget);
     expect(tagOf(tester, _boxMart), 'Suggest pending');
     expect(api.confirmed, isEmpty);
@@ -200,7 +200,7 @@ void main() {
     expect(tagOf(tester, _gujarat), 'Suggest accept');
     expect(find.text('3 invoices · 0 accepted · 1 rejected · 0 pending · 2 not decided'), findsOneWidget);
     expect(find.text('Credit not decided ₹3,780.00 · accepted ₹0.00'), findsOneWidget);
-    expect(find.text('Marked 1 row rejected in IMS for 2026-10.'), findsOneWidget);
+    expect(find.text('Marked 1 row rejected in IMS for October 2026.'), findsOneWidget);
     expect(find.text('Post it'), findsNothing);
   });
 
@@ -212,7 +212,7 @@ void main() {
     expect(api.proposals.single.tool, 'ims_decide');
     expect(api.proposals.single.args, {'period': '2026-10', 'select': 'matched', 'decision': 'accept'});
     expect(find.text('Accept all matched invoices'), findsOneWidget);
-    expect(find.text('Mark GUJARAT MILLS GM/77 as accepted in IMS for 2026-10.'), findsOneWidget);
+    expect(find.text('Mark GUJARAT MILLS GM/77 as accepted in IMS for October 2026.'), findsOneWidget);
     expect(tagOf(tester, _gujarat), 'Suggest accept');
 
     await tester.tap(find.text('Post it'));
@@ -323,7 +323,7 @@ void main() {
     await tester.tap(inSheet(find.text('Save')));
     await tester.pumpAndSettle();
     expect(api.proposals.last.args, {'period': '2026-10', 'keys': [_gujarat], 'decision': 'clear'});
-    expect(find.text('Mark GUJARAT MILLS GM/77 as not decided in IMS for 2026-10.'), findsOneWidget);
+    expect(find.text('Mark GUJARAT MILLS GM/77 as not decided in IMS for October 2026.'), findsOneWidget);
     await tester.tap(find.text('Post it'));
     await tester.pumpAndSettle();
     expect(tagOf(tester, _gujarat), 'Suggest accept');

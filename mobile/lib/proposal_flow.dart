@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import 'api/models.dart';
 import 'api/myca_api.dart';
+import 'format.dart' show humanDates;
 import 'india/india_strings.dart';
 import 'widgets.dart';
 
@@ -20,10 +21,10 @@ class ThreadEntry {
 
   Bubble toBubble() => Bubble(
     key: ObjectKey(this),
-    text: text,
+    text: tone == BubbleTone.mine ? text : humanDates(text),
     tone: tone,
     label: label,
-    footnotes: footnotes,
+    footnotes: [for (final note in footnotes) humanDates(note)],
     animate: true,
   );
 }

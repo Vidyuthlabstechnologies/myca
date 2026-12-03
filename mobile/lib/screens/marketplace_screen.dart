@@ -550,7 +550,7 @@ class _StockSheetState extends State<_StockSheet> {
 
   void _done() {
     final sku = _sku.text.trim().toUpperCase();
-    final qty = num.tryParse(_qty.text.trim());
+    final qty = num.tryParse(_qty.text.replaceAll(',', '').trim());
     if (sku.isEmpty) return setState(() => _error = inText(context, 'Say which SKU.'));
     if (qty == null || qty <= 0) return setState(() => _error = inText(context, 'A quantity is a number above zero.'));
     if (_transfer && (_from.isEmpty || _to.isEmpty || _from == _to)) return setState(() => _error = inText(context, 'Choose two different registrations.'));

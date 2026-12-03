@@ -920,7 +920,7 @@ class _TransportSheetState extends State<_TransportSheet> {
   }
 
   void _done() {
-    final distance = int.tryParse(_distance.text.trim());
+    final distance = int.tryParse(_distance.text.replaceAll(',', '').trim());
     if (distance == null || distance < 1 || distance > 4000) {
       return setState(() => _error = inText(context, 'Enter the distance in whole kilometres, 1 to 4000.'));
     }
@@ -1041,10 +1041,10 @@ class _AmendSheetState extends State<_AmendSheet> {
     if (reason.isEmpty) return setState(() => _error = inText(context, 'Say why the invoice is being amended.'));
     final lines = <Map<String, Object?>>[];
     for (var i = 0; i < _lines.length; i += 1) {
-      final qty = num.tryParse(_lines[i][0].text.trim());
+      final qty = parseAmount(_lines[i][0].text);
       final rate = parseAmount(_lines[i][1].text);
       final gstRate = parseRate(_lines[i][2].text);
-      if (qty == null || qty <= 0 || rate == null || gstRate == null) return setState(() => _error = inFormat(context, 'Line {n} needs a quantity, a rate and a GST rate.', {'n': i + 1}));
+      if (qty == null || rate == null || gstRate == null) return setState(() => _error = inFormat(context, 'Line {n} needs a quantity, a rate and a GST rate.', {'n': i + 1}));
       final line = widget.doc.lines[i];
       lines.add({'description': line.description, 'hsn': line.hsn, 'qty': qty, 'rate': rate, 'gstRate': gstRate});
     }

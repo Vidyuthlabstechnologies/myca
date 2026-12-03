@@ -631,7 +631,7 @@ class _PartyScreenState extends State<PartyScreen> with ProposalFlow {
               text: '${_kindLabel(context, quote.kind)} ${quote.id}',
               amount: rupees(quote.total),
               tone: BubbleTone.plain,
-              label: quote.date,
+              label: s.longDate(quote.date),
               stamp: s.stamp(switch (quote.stateOn(today)) {
                 'accepted' => 'Accepted',
                 'declined' => 'Declined',
@@ -677,7 +677,7 @@ class _PartyScreenState extends State<PartyScreen> with ProposalFlow {
           text: _sales ? s.invoiceTitle(doc.id) : s.billTitle(doc.id),
           amount: rupees(doc.total),
           tone: BubbleTone.plain,
-          label: doc.date,
+          label: s.longDate(doc.date),
           stamp: s.stamp(
             doc.cancelled
                 ? 'Cancelled'
@@ -724,7 +724,7 @@ class _PartyScreenState extends State<PartyScreen> with ProposalFlow {
                 : s.creditNoteAgainst(note.id, doc.id, note.reason),
             amount: '−${rupees(note.total)}',
             tone: BubbleTone.plain,
-            label: note.date,
+            label: s.longDate(note.date),
             footnotes: [if (_ae) s.tapToOpen],
             onTap: _ae
                 ? () => Navigator.of(context).push(
@@ -743,7 +743,7 @@ class _PartyScreenState extends State<PartyScreen> with ProposalFlow {
                 : s.receivedAgainst(receipt.mode, doc.id),
             amount: rupees(receipt.amount),
             tone: BubbleTone.plain,
-            label: receipt.date,
+            label: s.longDate(receipt.date),
             footnotes: [
               if (receipt.tds && receipt.tan.isNotEmpty) 'TAN ${receipt.tan}',
             ],
@@ -753,7 +753,7 @@ class _PartyScreenState extends State<PartyScreen> with ProposalFlow {
             text: s.paidAgainst(payment.mode, doc.id),
             amount: rupees(payment.amount),
             tone: BubbleTone.plain,
-            label: payment.date,
+            label: s.longDate(payment.date),
           ),
 
       ],
@@ -945,7 +945,7 @@ class _PartyScreenState extends State<PartyScreen> with ProposalFlow {
       initialValue: _repeat,
       decoration: InputDecoration(
         labelText: inText(context, 'Repeat'),
-        helperText: inText(context, 'From today, posted on each date'),
+        helperText: _repeat.isEmpty ? null : inText(context, 'From today, posted on each date'),
         helperMaxLines: 2,
       ),
       items: [

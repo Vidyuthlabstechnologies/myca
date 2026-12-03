@@ -326,7 +326,7 @@ class _BillTile extends StatelessWidget {
         onTap: onTap,
         leading: Icon(problem ? Icons.error_outline : bill.status == EntryStatus.synced ? Icons.cloud_done_outlined : Icons.cloud_upload_outlined, color: problem ? Theme.of(context).colorScheme.error : null),
         title: Text('${bill.id} · ${rupees(bill.total)}'),
-        subtitle: Text([bill.partyName, bill.date, if (bill.voided != null) 'cancelled', if (bill.payment != null) 'paid by ${bill.payment!['mode']}', if (bill.reprintNeeded) 'reprint needed', if (problem) offlineProblemWords(bill.error, '')].join(' · ')),
+        subtitle: Text([bill.partyName, humanDates(bill.date), if (bill.voided != null) 'cancelled', if (bill.payment != null) 'paid by ${bill.payment!['mode']}', if (bill.reprintNeeded) 'reprint needed', if (problem) offlineProblemWords(bill.error, '')].join(' · ')),
       ),
     );
   }
@@ -344,7 +344,7 @@ class _ReceiptTile extends StatelessWidget {
       onTap: onTap,
       leading: const Icon(Icons.payments_outlined),
       title: Text('${rupees(receipt.amount)} received against ${receipt.invoiceId}'),
-      subtitle: Text([receipt.partyName, receipt.date, receipt.mode, if (receipt.status != EntryStatus.waiting) offlineProblemWords(receipt.error, '')].join(' · ')),
+      subtitle: Text([receipt.partyName, humanDates(receipt.date), receipt.mode, if (receipt.status != EntryStatus.waiting) offlineProblemWords(receipt.error, '')].join(' · ')),
     ),
   );
 }

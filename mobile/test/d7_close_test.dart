@@ -11,7 +11,7 @@ void main() {
     expect(api.queries, contains('daily_close'));
     expect(find.text('BOOKS TODAY · 2 NEED YOU'), findsOneWidget);
     expect(find.text('Bank statement current'), findsOneWidget);
-    expect(find.text('last balance 2026-09-28, 7 days ago'), findsOneWidget);
+    expect(find.text('last balance 28 Sep 2026, 7 days ago'), findsOneWidget);
     expect(find.text('Settlements matched to the bank'), findsOneWidget);
     expect(find.text('Sales posted'), findsNothing);
     expect(find.text('Bank ₹1,84,000.00 · customers owe ₹2,77,600.00'), findsOneWidget);

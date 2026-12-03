@@ -78,15 +78,26 @@ abstract class CounterDraftStore {
 class PreferencesDraftStore implements CounterDraftStore {
   const PreferencesDraftStore();
 
-  static const _key = 'counter.drafts.v1';
+  static const _shared = 'counter.drafts.v1';
+
+  String _key(String business) => '$_shared:$business';
+
+  Map<dynamic, dynamic>? _read(String? raw, String business) {
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final map = jsonDecode(raw);
+      return map is Map && map['business'] == business ? map : null;
+    } on FormatException {
+      return null;
+    }
+  }
 
   @override
   Future<DraftShelf> load(String business) async {
     try {
-      final raw = (await SharedPreferences.getInstance()).getString(_key);
-      if (raw == null || raw.isEmpty) return const DraftShelf();
-      final map = jsonDecode(raw);
-      if (map is! Map || map['business'] != business) return const DraftShelf();
+      final prefs = await SharedPreferences.getInstance();
+      final map = _read(prefs.getString(_key(business)), business) ?? _read(prefs.getString(_shared), business);
+      if (map == null) return const DraftShelf();
       final current = map['current'] is Map ? CounterDraft.fromJson(map['current'] as Map) : null;
       final parked = [
         if (map['parked'] is List)
@@ -104,10 +115,11 @@ class PreferencesDraftStore implements CounterDraftStore {
     try {
       final prefs = await SharedPreferences.getInstance();
       if (shelf.isEmpty) {
-        await prefs.remove(_key);
-        return;
+        await prefs.remove(_key(business));
+      } else {
+        await prefs.setString(_key(business), jsonEncode({'business': business, 'current': shelf.current?.toJson(), 'parked': [for (final draft in shelf.parked) draft.toJson()]}));
       }
-      await prefs.setString(_key, jsonEncode({'business': business, 'current': shelf.current?.toJson(), 'parked': [for (final draft in shelf.parked) draft.toJson()]}));
+      if (_read(prefs.getString(_shared), business) != null) await prefs.remove(_shared);
     } catch (_) {
       return;
     }

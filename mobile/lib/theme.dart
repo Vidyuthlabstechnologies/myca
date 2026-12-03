@@ -270,7 +270,7 @@ ThemeData mycaTheme([Brightness brightness = Brightness.light]) {
         foregroundColor: p.ink,
         minimumSize: const Size(0, 50),
         shape: control,
-        side: BorderSide(color: p.line),
+        side: BorderSide(color: p.faint.withValues(alpha: 0.7)),
         textStyle: text.labelLarge?.copyWith(
           fontSize: 15,
           fontWeight: FontWeight.w600,

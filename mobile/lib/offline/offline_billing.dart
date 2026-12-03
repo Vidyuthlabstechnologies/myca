@@ -123,7 +123,10 @@ class OfflineBilling extends ChangeNotifier {
     }
     if (business == _business && _state.isNotEmpty) return;
     _business = business;
-    _state = offlineMap(_decode(await files.read(_fileName(business))));
+    final kept = await files.read(_fileName(business));
+    final decoded = _decode(kept);
+    if (kept != null && kept.trim().isNotEmpty && decoded is! Map) await files.write('damaged-${now().millisecondsSinceEpoch}-${_fileName(business)}', kept);
+    _state = offlineMap(decoded);
     _state.putIfAbsent('bills', () => <Object?>[]);
     _state.putIfAbsent('receipts', () => <Object?>[]);
     _state.putIfAbsent('items', () => <Object?>[]);

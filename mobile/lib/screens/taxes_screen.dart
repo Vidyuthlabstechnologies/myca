@@ -194,6 +194,14 @@ class _TaxesScreenState extends State<TaxesScreen> {
     return '$start-${((start + 1) % 100).toString().padLeft(2, '0')}';
   }
 
+  Widget _fileRow(Mark mark, String title, VoidCallback onTap, {bool opens = false}) => RowCard(
+    leading: TintTile(tint: Tint.taxes, mark: mark),
+    title: title,
+    subtitle: '',
+    trailing: opens ? const Chevron() : null,
+    onTap: onTap,
+  );
+
   Future<void> _closeYear() async {
     final state = AppScope.of(context);
     final done = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const YearCloseScreen()));
@@ -441,9 +449,9 @@ class _TaxesScreenState extends State<TaxesScreen> {
                   size: 28,
                 ),
                 const SizedBox(height: 14),
-                Text(item.title, style: text.headlineSmall),
+                Text(humanDates(item.title), style: text.headlineSmall),
                 const SizedBox(height: 10),
-                Text(item.why, style: text.bodyLarge),
+                Text(humanDates(item.why), style: text.bodyLarge),
                 if (item.moneyAtRisk > 0) ...[
                   const SizedBox(height: 16),
                   Text(inText(context, 'AT RISK'), style: text.labelSmall),
@@ -540,10 +548,10 @@ class _TaxesScreenState extends State<TaxesScreen> {
                             tint: isUrgent(item) ? Tint.urgent : Tint.taxes,
                             mark: isUrgent(item) ? Mark.urgent : Mark.dueSoon,
                           ),
-                          title: item.title,
+                          title: humanDates(item.title),
                           subtitle: item.moneyAtRisk > 0
                               ? inFormat(context, 'At risk: {amount}', {'amount': rupees(item.moneyAtRisk)})
-                              : item.why,
+                              : humanDates(item.why),
                           trailing: const Chevron(),
                           onTap: () => _explain(item),
                         ),
@@ -635,87 +643,22 @@ class _TaxesScreenState extends State<TaxesScreen> {
                       child: Text(inText(context, 'Record the GST payment')),
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton(
-                      onPressed: () => _saveEntries(gst.period),
-                      child: Text(inText(context, 'Save entries for your CA')),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton(
-                      onPressed: () => _saveExcel('entries', {'period': gst.period}),
-                      child: Text(inText(context, 'Save entries as Excel')),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton(
-                      onPressed: _saveGstr9,
-                      child: Text(inText(context, 'Save the GSTR-9 draft')),
-                    ),
-                  ),
-                  if (AppScope.of(context).snapshot?.company.quarterlyGst ?? false) ...[
-                    const SizedBox(height: 8),
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton(
-                        onPressed: () => _saveQuarterly(iff: false, shown: gst.period),
-                        child: Text(inText(context, 'Save the quarterly GSTR-1')),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton(
-                        onPressed: () => _saveQuarterly(iff: true, shown: gst.period),
-                        child: Text(inText(context, 'Save the IFF for this month')),
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton(
-                      onPressed: _closeYear,
-                      child: Text(inText(context, 'Close the year')),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton(
-                      onPressed: () => _saveEntries(gst.period, tally: true),
-                      child: Text(inText(context, 'Save a Tally file')),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton(
-                      onPressed: () => _saveFilingPack(gst.period),
-                      child: Text(inText(context, 'Save the filing pack for your CA')),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton(
-                      onPressed: () => _saveEntries(gst.period, trialBalance: true),
-                      child: Text(inText(context, 'Save the trial balance')),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton(
-                      onPressed: () => _saveExcel('trial_balance'),
-                      child: Text(inText(context, 'Save as Excel')),
-                    ),
+                  const SizedBox(height: 14),
+                  Panel(
+                    children: [
+                      _fileRow(Mark.people, inText(context, 'Save entries for your CA'), () => _saveEntries(gst.period)),
+                      _fileRow(Mark.spreadsheet, inText(context, 'Save entries as Excel'), () => _saveExcel('entries', {'period': gst.period})),
+                      _fileRow(Mark.taxes, inText(context, 'Save the GSTR-9 draft'), _saveGstr9),
+                      if (AppScope.of(context).snapshot?.company.quarterlyGst ?? false) ...[
+                        _fileRow(Mark.taxes, inText(context, 'Save the quarterly GSTR-1'), () => _saveQuarterly(iff: false, shown: gst.period)),
+                        _fileRow(Mark.taxes, inText(context, 'Save the IFF for this month'), () => _saveQuarterly(iff: true, shown: gst.period)),
+                      ],
+                      _fileRow(Mark.tally, inText(context, 'Save a Tally file'), () => _saveEntries(gst.period, tally: true)),
+                      _fileRow(Mark.paper, inText(context, 'Save the filing pack for your CA'), () => _saveFilingPack(gst.period)),
+                      _fileRow(Mark.paper, inText(context, 'Save the trial balance'), () => _saveEntries(gst.period, trialBalance: true)),
+                      _fileRow(Mark.spreadsheet, inText(context, 'Save as Excel'), () => _saveExcel('trial_balance')),
+                      _fileRow(Mark.confirm, inText(context, 'Close the year'), _closeYear, opens: true),
+                    ],
                   ),
                   if (_entriesNote.isNotEmpty)
                     Padding(

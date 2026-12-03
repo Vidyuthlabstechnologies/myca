@@ -23,6 +23,17 @@ function postedOn(rows, day, month) {
   return { today: today.length, todayTotal: total(today), month: mtd.length, monthTotal: total(mtd) };
 }
 
+const PROBLEMS = {
+  'Bank statement current': 'No recent bank balance',
+  'Settlements matched to the bank': 'Settlements do not match the bank',
+  'Bank lines matched': 'Bank lines waiting to be matched',
+  'MSME bills inside their limit': 'MSME bills past their limit',
+  'TCS and TDS 194-O confirmed': 'TCS and TDS 194-O do not tie',
+  'Margins positive': 'Some SKUs are losing money',
+  'Inventory valued': 'Inventory not valued this month',
+  'Nothing high-severity open': 'High-severity items are open',
+};
+
 export function dailyClose(state, { asOf, clientId = 'SELF', chain = null } = {}) {
   const day = /^\d{4}-\d{2}-\d{2}$/.test(String(asOf || '')) ? asOf : localToday();
   const month = day.slice(0, 7);
@@ -69,6 +80,7 @@ export function dailyClose(state, { asOf, clientId = 'SELF', chain = null } = {}
       status: needsYou.length ? 'needs you' : 'closed',
       checklist,
       needsYou: needsYou.map((row) => row.item),
+      problems: Object.fromEntries(needsYou.map((row) => [row.item, PROBLEMS[row.item]])),
       sales,
       purchases,
       expenses,
