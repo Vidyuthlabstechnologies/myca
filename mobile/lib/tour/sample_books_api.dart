@@ -48,6 +48,49 @@ class SampleBooksApi implements MycaApi {
   String companyName = 'Nalanda Textiles LLP';
   SampleProposal? _held;
 
+  num _extraTaxable = 0;
+  num _extraIgst = 0;
+  num _extraCgst = 0;
+  int _extraSales = 0;
+
+  String _nextInvoiceId() {
+    var highest = 0;
+    for (final invoice in invoices) {
+      final number = int.tryParse('${invoice['id']}'.replaceFirst('INV-', ''));
+      if (number != null && number > highest) highest = number;
+    }
+    return 'INV-${(highest + 1).toString().padLeft(4, '0')}';
+  }
+
+  ({num taxable, num tax}) _figures(Map<String, Object?> args) {
+    num taxable = 0;
+    num tax = 0;
+    for (final line in (args['lines'] as List<Object?>? ?? const <Object?>[]).whereType<Map<Object?, Object?>>()) {
+      final amount = (line['qty'] as num? ?? 1) * (line['rate'] as num? ?? 0);
+      taxable += amount;
+      tax += amount * (line['gstRate'] as num? ?? 0) / 100;
+    }
+    return (taxable: taxable, tax: tax);
+  }
+
+  void _countSale(Map<String, Object?> args) {
+    final figures = _figures(args);
+    _extraSales += 1;
+    _extraTaxable += figures.taxable;
+    if ('${args['partyGstin'] ?? ''}'.startsWith('27')) {
+      _extraCgst += figures.tax / 2;
+    } else {
+      _extraIgst += figures.tax;
+    }
+  }
+
+  Map<String, num> _octoberOutput() => {
+    'igst': _extraIgst,
+    'cgst': 1800 + _extraCgst,
+    'sgst': 1800 + _extraCgst,
+    'total': 3600 + _extraIgst + 2 * _extraCgst,
+  };
+
   final invoices = <Map<String, Object?>>[
     {
       'id': 'INV-0001',
@@ -429,8 +472,8 @@ class SampleBooksApi implements MycaApi {
         }[id],
         'lines': id == 'sales'
             ? [
-                {'label': '1 sale, value before tax', 'amount': 20000},
-                {'label': 'Tax on sales', 'amount': 3600, 'strong': true},
+                {'label': '${1 + _extraSales} ${_extraSales == 0 ? 'sale' : 'sales'}, value before tax', 'amount': 20000 + _extraTaxable},
+                {'label': 'Tax on sales', 'amount': _octoberOutput()['total'], 'strong': true},
               ]
             : id == 'credit'
             ? [
@@ -438,7 +481,7 @@ class SampleBooksApi implements MycaApi {
                 {'label': 'Input credit', 'amount': 0, 'strong': true},
               ]
             : [
-                {'label': 'Tax on sales', 'amount': 3600},
+                {'label': 'Tax on sales', 'amount': _octoberOutput()['total']},
                 {'label': 'Input credit', 'amount': 0},
               ],
         'note': id == 'approve'
@@ -873,7 +916,7 @@ class SampleBooksApi implements MycaApi {
     }
     if (name == 'import_bank' && args['post'] == 'hold') return _preview('Bank statement: the lines are read and wait for you to match them.');
     return _preview(switch (name) {
-      'create_invoice' => 'Invoice to ${args['partyName']}: total ₹9,440.00.',
+      'create_invoice' => 'Invoice to ${args['partyName']}: total ${rupees(_figures(args).taxable + _figures(args).tax)}.',
       'record_receipt' => 'Receipt of ₹1,000.00 against ${args['invoiceId']}.',
       'record_payment' =>
         'Pay Fabric Co ₹${args['amount']} against ${args['billId']} from the ${args['mode']}.',
@@ -1005,9 +1048,11 @@ class SampleBooksApi implements MycaApi {
       if (held.tool == 'convert_quote') {
         final quote = quotes.firstWhere((q) => q['id'] == held.args['id']);
         quote['status'] = 'invoiced';
-        quote['invoiceId'] = 'INV-0003';
+        final invoiceId = _nextInvoiceId();
+        quote['invoiceId'] = invoiceId;
+        invoices.add({'id': invoiceId, 'date': '2026-10-05', 'partyName': quote['partyName'], 'total': quote['total'] ?? 0, 'status': 'posted', 'receipts': <Object?>[]});
         return ChatReply.fromJson({
-          'reply': 'Posted INV-0003 from quote ${held.args['id']}.',
+          'reply': 'Posted $invoiceId from quote ${held.args['id']}.',
           'posted': true,
           'confirmed': true,
         });
@@ -1356,18 +1401,22 @@ class SampleBooksApi implements MycaApi {
         return ChatReply.fromJson({'reply': 'Recorded 1 entry of TDS from Form 26AS totalling ₹2,000.00 (194J 1).', 'posted': true, 'confirmed': true});
       }
       if (held.tool == 'create_invoice') {
+        final figures = _figures(held.args);
+        final total = figures.taxable + figures.tax;
+        final id = _nextInvoiceId();
         invoices.add({
-          'id': 'INV-0003',
+          'id': id,
           'date': '2026-10-05',
           'partyName': held.args['partyName'],
           'partyGstin': held.args['partyGstin'],
-          'total': 9440,
+          'total': total,
           'status': 'posted',
           'receipts': <Object?>[],
         });
+        _countSale(held.args);
         return ChatReply.fromJson({
           'reply':
-              'Posted INV-0003 to ${held.args['partyName']} for ₹9,440.00.',
+              'Posted $id to ${held.args['partyName']} for ${rupees(total)}.',
           'posted': true,
           'confirmed': true,
         });
@@ -1686,12 +1735,12 @@ class SampleBooksApi implements MycaApi {
           'data': {
             'period': august ? '2026-08' : '2026-10',
             'periods': ['2026-08', '2026-10'],
-            'salesCount': august ? 2 : 1,
+            'salesCount': august ? 2 : 1 + _extraSales,
             'purchaseCount': august ? 1 : 0,
-            'taxableSales': august ? 150000 : 20000,
+            'taxableSales': august ? 150000 : 20000 + _extraTaxable,
             'outputTax': august
                 ? {'igst': 9000, 'cgst': 2500, 'sgst': 2500, 'total': 14000}
-                : {'igst': 0, 'cgst': 1800, 'sgst': 1800, 'total': 3600},
+                : _octoberOutput(),
             'inputCredit': august
                 ? {'igst': 0, 'cgst': 1000, 'sgst': 1000, 'total': 2000}
                 : {'igst': 0, 'cgst': 0, 'sgst': 0, 'total': 0},
@@ -1714,13 +1763,13 @@ class SampleBooksApi implements MycaApi {
                   }
                 : {
                     'period': '2026-10',
-                    'output': {'igst': 0, 'cgst': 1800, 'sgst': 1800, 'total': 3600},
+                    'output': _octoberOutput(),
                     'credit': {'igst': 0, 'cgst': 0, 'sgst': 0, 'total': 0},
                     'broughtForward': {'igst': 0, 'cgst': 0, 'sgst': 0, 'total': 0},
                     'broughtForwardKnown': false,
                     'creditUsed': 0,
-                    'cash': {'igst': 0, 'cgst': 1800, 'sgst': 1800, 'total': 3600},
-                    'toPay': 3600,
+                    'cash': _octoberOutput(),
+                    'toPay': _octoberOutput()['total'],
                     'carried': {'igst': 0, 'cgst': 0, 'sgst': 0, 'total': 0},
                     'dueDate': '2026-11-20',
                     'filed': null,
@@ -2573,7 +2622,7 @@ class SampleBooksApi implements MycaApi {
           },
         };
       case 'gst_payable':
-        return {'ok': true, 'data': {'period': args['period'], 'toPay': {'igst': 0, 'cgst': 1800, 'sgst': 1800, 'total': 3600}, 'paid': gstPaid ? {'date': '2026-10-05', 'cpin': '26100012345678', 'cashTotal': 3600} : null, 'notes': const <Object?>[]}};
+        return {'ok': true, 'data': {'period': args['period'], 'toPay': _octoberOutput(), 'paid': gstPaid ? {'date': '2026-10-05', 'cpin': '26100012345678', 'cashTotal': _octoberOutput()['total']} : null, 'notes': const <Object?>[]}};
       case 'gstr9_draft':
         return {
           'ok': true,
@@ -2650,8 +2699,8 @@ class SampleBooksApi implements MycaApi {
             'gstin': '27AABCU9603R1ZN',
             'period': args['period'],
             'gstr1': {'b2b': const <Object?>[]},
-            'gstr3b': {'outward': {'taxable': 20000}},
-            'payable': 3600,
+            'gstr3b': {'outward': {'taxable': 20000 + _extraTaxable}},
+            'payable': _octoberOutput()['total'],
             'trialBalance': {'balanced': true},
             'caveat': 'Prepared locally. A practising CA must review and file on GSTN.',
           },
@@ -3042,7 +3091,7 @@ class SampleBooksApi implements MycaApi {
               },
               {
                 'id': 'EXC-000001',
-                'title': 'INV-0003 cannot be reported in GSTR-1',
+                'title': 'INV-0008 cannot be reported in GSTR-1',
                 'why': 'The buyer GSTIN fails validation.',
                 'severity': 'high',
                 'moneyAtRisk': 590,

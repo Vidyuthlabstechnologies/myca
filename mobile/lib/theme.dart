@@ -181,7 +181,7 @@ ThemeData mycaTheme([Brightness brightness = Brightness.light]) {
   return base.copyWith(
     extensions: [mycaPaletteOf(p), const MycaGlassLook()],
     scaffoldBackgroundColor: Colors.transparent,
-    splashFactory: InkSparkle.splashFactory,
+    splashFactory: NoSplash.splashFactory,
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: {
         TargetPlatform.android: _WallpaperTransitions(),
@@ -351,7 +351,9 @@ class _WallpaperTransitions extends PageTransitionsBuilder {
 
   @override
   Widget buildTransitions<T>(PageRoute<T> route, BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) {
-    return const CupertinoPageTransitionsBuilder().buildTransitions<T>(route, context, animation, secondaryAnimation, MycaWallpaper(child: child));
+    final wallpapered = MycaWallpaper(child: child);
+    if (MediaQuery.disableAnimationsOf(context)) return FadeTransition(opacity: animation, child: wallpapered);
+    return const CupertinoPageTransitionsBuilder().buildTransitions<T>(route, context, animation, secondaryAnimation, wallpapered);
   }
 }
 
