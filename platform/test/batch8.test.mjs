@@ -39,7 +39,7 @@ test('the payout file lists net pay with each recorded account, names who has no
   assert.equal(out.data.total, net);
   assert.equal(remoteQuery('payroll_payout_file'), true);
 
-  const bank = await runTool(state, 'set_employee_bank', { id: meena.employee.id, bankAccount: '98765432109876', ifsc: '021000021' });
+  const bank = await runTool(state, 'set_employee_bank', { id: meena.employee.id, bankAccount: '98765432109876', ifsc: 'ICIC0000021' });
   assert.equal(bank.ok, true, JSON.stringify(bank));
   assert.equal(bank.employee.bankAccount, 'xxxx9876');
   const complete = await runTool(state, 'payroll_payout_file', { period: '2026-09' });
