@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../open_link.dart';
 import '../api/myca_api.dart';
 import '../app_state.dart';
 import '../billing/store_billing.dart';
@@ -271,7 +272,7 @@ class _PlanScreenState extends State<PlanScreen> {
                 ],
                 if (owner && e.paying && e.manageUrl.isNotEmpty && buyInApp) ...[
                   const SizedBox(height: 16),
-                  OutlinedButton(onPressed: () => state.openLink(Uri.parse(e.manageUrl)), child: Text(inText(context, 'Manage or cancel in Google Play'))),
+                  OutlinedButton(onPressed: () => openOrSay(context, Uri.parse(e.manageUrl)), child: Text(inText(context, 'Manage or cancel in Google Play'))),
                   const SizedBox(height: 6),
                   Text(inText(context, 'To switch plans, cancel in Google Play and subscribe to the other plan when this one ends.'), style: text.bodySmall),
                 ],

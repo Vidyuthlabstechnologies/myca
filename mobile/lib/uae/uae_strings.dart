@@ -95,6 +95,7 @@ class UaeStrings {
   String get checkBeforeFiling => _('Check before you file', 'راجع قبل التقديم');
   String get couldNotWorkOut => _('Could not work this out.', 'تعذّر الاحتساب.');
   String get tryAgain => _('Try again', 'حاول مرة أخرى');
+  String couldNotOpen(String address) => _('This phone could not open $address.', 'تعذّر على هذا الهاتف فتح $address.');
   String get homeMissed => _('Dues and deadlines could not all be loaded.', 'تعذّر تحميل بعض المستحقات والمواعيد.');
   String get couldNotLoad => _('Could not load.', 'تعذّر التحميل.');
   String get noLines => _('No sales or bills in this period yet.', 'لا توجد مبيعات أو فواتير مشتريات في هذه الفترة بعد.');

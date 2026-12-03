@@ -1245,6 +1245,7 @@ const kannada = <String, String>{
   'Leave this business?': 'ಈ ವ್ಯಾಪಾರ ಬಿಡಬೇಕೇ?',
   'Make {name} an owner?': '{name} ಅವರನ್ನು ಮಾಲೀಕರನ್ನಾಗಿ ಮಾಡಬೇಕೇ?',
   'Make owner': 'ಮಾಲೀಕರನ್ನಾಗಿ ಮಾಡಿ',
+  'This phone could not open {address}.': 'ಈ ಫೋನ್‌ಗೆ {address} ತೆರೆಯಲು ಆಗಲಿಲ್ಲ.',
   'Dues and deadlines could not all be loaded.': 'ಕೆಲವು ಬಾಕಿಗಳು ಮತ್ತು ದಿನಾಂಕಗಳು ಲೋಡ್ ಆಗಲಿಲ್ಲ.',
   'Pay-by dates and credit warnings could not all be checked.': 'ಪಾವತಿಯ ಕೊನೆಯ ದಿನಾಂಕಗಳು ಮತ್ತು ಕ್ರೆಡಿಟ್ ಎಚ್ಚರಿಕೆಗಳನ್ನು ಪೂರ್ತಿಯಾಗಿ ಪರಿಶೀಲಿಸಲು ಆಗಲಿಲ್ಲ.',
   'You lose access to these books at once.': 'ನಿಮಗೆ ಈ ಲೆಕ್ಕ ತಕ್ಷಣ ಕಾಣುವುದಿಲ್ಲ.',

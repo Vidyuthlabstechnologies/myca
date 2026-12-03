@@ -1245,6 +1245,7 @@ const telugu = <String, String>{
   'Leave this business?': 'ఈ వ్యాపారం నుండి వెళ్లిపోవాలా?',
   'Make {name} an owner?': '{name}ని ఓనర్‌గా చేయాలా?',
   'Make owner': 'ఓనర్‌గా చేయి',
+  'This phone could not open {address}.': 'ఈ ఫోన్ {address} తెరవలేకపోయింది.',
   'Dues and deadlines could not all be loaded.': 'కొన్ని బాకీలు, తేదీలు లోడ్ కాలేదు.',
   'Pay-by dates and credit warnings could not all be checked.': 'చెల్లించాల్సిన చివరి తేదీలు, క్రెడిట్ హెచ్చరికలు పూర్తిగా సరిచూడలేకపోయాం.',
   'You lose access to these books at once.': 'మీరు వెంటనే ఈ లెక్కలు చూడలేరు.',
