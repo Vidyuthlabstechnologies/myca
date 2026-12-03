@@ -896,7 +896,8 @@ function fmtToolResultCore(name, result, args) {
   }
   if (name === 'deadlines') {
     const next = (d.deadlines || []).slice().sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate))).slice(0, 8);
-    return next.map((x) => `${x.returnType} ${x.period} due ${x.dueDate} (${x.level || x.escalation || ''})`).join('\n') || 'No deadlines.';
+    const law = [...new Set((d.deadlines || []).map((x) => x.lawNote).filter(Boolean))].map((text) => `Check: ${text}`);
+    return [...next.map((x) => `${x.returnType} ${x.period} due ${x.dueDate} (${x.level || x.escalation || ''})`), ...law].join('\n') || 'No deadlines.';
   }
   if (name === 'audit_books') {
     if (!d.summary) return result.error || JSON.stringify(d);

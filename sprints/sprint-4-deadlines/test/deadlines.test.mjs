@@ -5,6 +5,9 @@ import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { listDeadlines, deadlineStatus, profileOf, auditRequired, monthsAround } from '../src/deadlines.mjs';
 import { parseClients } from '../src/clients.mjs';
+import { rule } from '../../statutory-rules/src/index.mjs';
+
+const AUDIT_RETURN_2026 = rule('due-date.extension.income-tax.return.audit.2026-03-31', '2026-03-31').ok ? '2026-11-21' : '2026-10-31';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const fixture = (f) => readFileSync(resolve(__dirname, 'fixtures', f), 'utf8');
@@ -67,7 +70,7 @@ test('GATE 5: ITR dues for FY 2025-26 follow the Finance Act 2026 categories', (
   const res = listDeadlines({ clients: clientRows, months: ALL });
   assert.equal(find(res, 'CL-001', 'ITR', 'FY 2025-26').dueDate, '2026-08-31', 'non-audit business: 31 August');
   assert.equal(find(res, 'CL-002', 'ITR', 'FY 2025-26').dueDate, '2026-08-31', 'non-audit profession: 31 August');
-  assert.equal(find(res, 'CL-004', 'ITR', 'FY 2025-26').dueDate, '2026-10-31', 'audit case: 31 October, a Saturday, not moved');
+  assert.equal(find(res, 'CL-004', 'ITR', 'FY 2025-26').dueDate, AUDIT_RETURN_2026, 'audit case: the statutory day, or the notified extension once approved');
   assert.equal(find(res, 'CL-004', 'ITR', 'FY 2025-26').returnLabel, 'ITR (audit)');
   assert.equal(find(res, 'CL-003', 'ITR', 'FY 2025-26').dueDate, '2026-11-30');
   assert.equal(find(res, 'CL-003', 'ITR', 'FY 2025-26').returnLabel, 'ITR (TP)');

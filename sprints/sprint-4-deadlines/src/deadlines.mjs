@@ -1,4 +1,4 @@
-import { rule } from '../../statutory-rules/src/index.mjs';
+import { pendingFor, rule } from '../../statutory-rules/src/index.mjs';
 import { daysUntil, escalationLevel, fyOf } from './calendar.mjs';
 import { dueDateFor } from './due-dates.mjs';
 
@@ -133,6 +133,11 @@ function row(profile, spec, period, due, extra = {}) {
   return { clientId: profile.clientId, returnType: spec.returnType, returnLabel: spec.label, period, dueDate: due, ...extra };
 }
 
+function lawNote(ruleId, periodEnd) {
+  const waiting = pendingFor(ruleId, periodEnd);
+  return waiting.length ? { lawNote: waiting.map((change) => change.notice).join(' ') } : {};
+}
+
 function resolve(spec, periodEnd, profile) {
   if (!spec.byState) return { ...dueDateFor({ rule: spec.rule, periodEnd }), stateAssumed: false };
   if (profile.state) return { ...dueDateFor({ rule: spec.rule, periodEnd, stateCode: profile.state }), stateAssumed: false };
@@ -158,13 +163,13 @@ export function listDeadlines({ clients, months }) {
     for (const { ym, month, end } of periodEnds) {
       for (const spec of monthlySpecs(profile)) {
         const due = resolve(spec, end, profile);
-        if (due.dueDate && inWindow(due.dueDate)) out.push(row(profile, spec, ym, due.dueDate));
+        if (due.dueDate && inWindow(due.dueDate)) out.push(row(profile, spec, ym, due.dueDate, lawNote(spec.rule, end)));
       }
       if (QUARTER_OF_END_MONTH[month]) {
         const period = `Q${QUARTER_OF_END_MONTH[month]} ${fyOf(ym)}`;
         for (const spec of quarterlySpecs(profile)) {
           const due = resolve(spec, end, profile);
-          if (due.dueDate && inWindow(due.dueDate)) out.push(row(profile, spec, period, due.dueDate, due.stateAssumed ? { stateAssumed: true } : {}));
+          if (due.dueDate && inWindow(due.dueDate)) out.push(row(profile, spec, period, due.dueDate, { ...(due.stateAssumed ? { stateAssumed: true } : {}), ...lawNote(spec.rule, end) }));
         }
       }
       if (month !== 3) continue;
@@ -172,7 +177,7 @@ export function listDeadlines({ clients, months }) {
       const fy = `FY ${fyOf(ym)}`;
       const itr = itrCategory(profile, fyStart);
       const itrDue = dueDateFor({ rule: itr.rule, periodEnd: end });
-      if (itrDue.dueDate && inWindow(itrDue.dueDate)) out.push(row(profile, { returnType: 'ITR', label: itr.label }, fy, itrDue.dueDate));
+      if (itrDue.dueDate && inWindow(itrDue.dueDate)) out.push(row(profile, { returnType: 'ITR', label: itr.label }, fy, itrDue.dueDate, lawNote(itr.rule, end)));
       if (profile.composition) {
         const gstr4 = dueDateFor({ rule: 'due-date.gst.gstr-4', periodEnd: end });
         if (gstr4.dueDate && inWindow(gstr4.dueDate)) out.push(row(profile, { returnType: 'GSTR-4', label: 'GSTR-4 (composition, yearly)' }, fy, gstr4.dueDate));

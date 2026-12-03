@@ -851,8 +851,11 @@ class _TaxesScreenState extends State<TaxesScreen> {
                             mark: Mark.comingUp,
                           ),
                           title: inFormat(context, '{form} for {month}', {'form': deadline.label, 'month': monthLabel(deadline.period)}),
-                          subtitle:
-                              '${dueLabel(deadline.daysUntil)}, ${longDate(deadline.dueDate)}',
+                          subtitle: [
+                            '${dueLabel(deadline.daysUntil)}, ${longDate(deadline.dueDate)}',
+                            if (deadline.lawNote.isNotEmpty) deadline.lawNote,
+                          ].join('\n'),
+                          whole: deadline.lawNote.isNotEmpty,
                         ),
                     ],
                   ),

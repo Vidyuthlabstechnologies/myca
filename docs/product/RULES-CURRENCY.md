@@ -36,18 +36,36 @@ business). Attestation is the partner firm's job; adding records is engineering'
 
 ## 2a. The pages are watched every night
 
-`scripts/rules-sources.mjs` reads the official pages listed in `scripts/rules-sources.json`,
-strips them to text, and compares a fingerprint with the last accepted reading in
-`scripts/rules-sources.seen.json`. The nightly workflow runs it; a changed page fails the
-job and the nightly issue names the page and the rule family. The watcher changes nothing:
-a person reads the page, adds the dated record if the law changed, and runs the script with
-`--accept` to record the new reading.
+`scripts/rules-sources.mjs` reads the official sources listed in `scripts/rules-sources.json`
+and compares them with the last accepted reading in `scripts/rules-sources.seen.json`. News
+feeds, RSS, notice links and news paragraphs (the GST portal, the income tax e-filing portal,
+the EPFO home page) are read item by item, and each item not yet accepted is named. Other
+pages are stripped to text and compared by fingerprint. The nightly workflow runs it; anything
+changed, and any source nobody has accepted yet, fails the job until a person reads it, drafts
+the change if the law changed, and runs the script with `--accept`. The watcher changes no
+figure.
 
-Known limit, checked on 17 October 2026: the CBDT, EPFO, ESIC and DoPT sites refuse
-automated reads (HTTP 403 or no answer) and the CBIC notification page is rendered by
-script, so for those families the monthly check in section 3 remains the real control;
-the watcher reports them as unreadable without failing the job. The GST portal news page
-and the IRS instructions are read in full.
+A blank page, an unfilled template, a refusal or an empty feed is reported as unreadable,
+never as unchanged, and the report names the rule families no readable source covers. Known
+limit, checked on 3 December 2026: the CBIC notifications site, the CBDT site and the DoPT
+holidays page cannot be read by the script (failed, refused or blank). The other sources still
+cover GST and income tax news; `holiday.*` has only the monthly check in section 3.
+
+## 2b. From detection to a deployed figure
+
+1. **Detected.** The nightly job names the new item.
+2. **Drafted.** A person reads the official text and writes a file under
+   `sprints/statutory-rules/pending/` holding the new records, the documents, the note people
+   see, and the questions for the CA. Figures are copied from the official text, never
+   generated. The pull request is merged: no figure changes, and every screen that uses the
+   old rule from the change date says an update is waiting.
+3. **Approved.** The CA reads `node scripts/rules-approve.mjs show <id>`. On their approval,
+   `node scripts/rules-approve.mjs approve <id> --by "name" --on date` moves the records into
+   `sprints/statutory-rules/data/` with their attestation.
+4. **Deployed.** Merging that to main deploys the API. Nothing else is needed.
+
+Engineering support a change needs (such as working out a month in two parts) ships with the
+draft, so approval is a data change only.
 
 ## 3. The monthly check
 
@@ -89,6 +107,6 @@ decides whether a figure is reviewed for a given firm.
 
 ## 6. What is not automated
 
-MyCA does not fetch law from the internet, and it does not change a figure on a
-schedule. The check in section 3 is a person reading an official source and adding a
-record. The `rules_status` tool only makes it visible when that has not happened.
+MyCA watches official sources for change, and it does not turn what it finds into a figure
+on its own. A person reads the official text and drafts the record (section 2b), and the CA
+approves it. The `rules_status` tool makes it visible when either has not happened.
