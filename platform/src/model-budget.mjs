@@ -2,6 +2,8 @@
 // process. Counts live in memory, so on a service with several instances each keeps its own count and the
 // real ceiling is the cap times the instance count. 0 turns a cap off.
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { countPdfPages } from './pdf-read.mjs';
+import { LruCache, sha256Hex } from './model-cache.mjs';
 
 const scope = new AsyncLocalStorage();
 const perScope = new WeakMap();
@@ -29,8 +31,21 @@ export function budgetCaps() {
 const today = () => new Date(clock()).toISOString().slice(0, 10);
 
 // Run one owner's request with their budget attached; the key is the session state object.
+// The key is the business's own books, not the per-request view wrapped around them, so a business keeps one count and one
+// set of cached answers across requests.
+export function modelScopeKey(state) {
+  if (!state || typeof state !== 'object') return null;
+  return state.__book ?? state.__root ?? state;
+}
+
 export function withModelBudget(key, fn) {
-  return key && typeof key === 'object' ? scope.run(key, fn) : fn();
+  const own = modelScopeKey(key);
+  return own ? scope.run(own, fn) : fn();
+}
+
+// The business whose request is running, or null outside one.
+export function currentModelScope() {
+  return scope.getStore() ?? null;
 }
 
 function entryFor(key) {
@@ -66,12 +81,56 @@ export function tokensOf(usage) {
 }
 
 const IMAGE_TOKENS = 1600;
-const PDF_PAGE_TOKENS = 2000;
-const PDF_PAGE_BYTES = 40000;
-const PDF_MAX_PAGES = 100;
+export const PDF_PAGE_TOKENS = 2000;
+export const PDF_MAX_PAGES = 100;
+// A PDF longer than this is refused before any model call: one bill or form is a few pages, and each page costs ~2,000 tokens.
+export const PDF_REFUSE_PAGES = 20;
+
+const pageMemo = new LruCache({ max: 16, ttlMs: 10 * 60 * 1000 });
+
+// The real page count of a base64 PDF, read from its page tree; null when it cannot be counted.
+const MAX_PDF_BASE64 = Math.ceil((20 * 1024 * 1024 * 4) / 3) + 8;
+
+export function pdfPagesOf(base64) {
+  const raw = String(base64 || '');
+  // Past the largest file the reader accepts there is nothing to count: refused without decoding it.
+  if (raw.length > 2 * MAX_PDF_BASE64) return null;
+  const data = raw.replace(/\s+/g, '');
+  if (!data || data.length > MAX_PDF_BASE64) return null;
+  const key = sha256Hex(data);
+  const known = pageMemo.get(key);
+  if (known !== undefined) return known;
+  const counted = countPdfPages(Buffer.from(data, 'base64'));
+  return pageMemo.set(key, counted.ok ? counted.pageCount : null);
+}
+
+// What a PDF block will cost: its real pages, or the worst case when the pages cannot be counted.
+export function pdfTokensOf(base64) {
+  const pages = pdfPagesOf(base64);
+  return (pages == null ? PDF_MAX_PAGES : Math.min(PDF_MAX_PAGES, pages)) * PDF_PAGE_TOKENS;
+}
+
+// The first PDF in a request that cannot be sent, as a refusal: over the page limit, or pages that cannot be counted
+// (a file MyCA cannot read is not guessed at and not sent). null when every PDF is counted and within the limit.
+export function pdfPageLimitError(request) {
+  let found = null;
+  const walk = (value) => {
+    if (found || !value || typeof value !== 'object') return;
+    if (Array.isArray(value)) { value.forEach(walk); return; }
+    if (value.type === 'document' && value.source && value.source.media_type === 'application/pdf') {
+      const pages = pdfPagesOf(value.source.data);
+      if (pages == null) found = { ok: false, error: 'PDF_UNREADABLE', hint: 'MyCA could not read the pages of this PDF, so it was not sent. Upload it again, save it as a fresh PDF, or enter the figures by hand.' };
+      else if (pages > PDF_REFUSE_PAGES) found = { ok: false, error: 'PDF_TOO_MANY_PAGES', pages, maxPages: PDF_REFUSE_PAGES, hint: `This PDF has ${pages} pages; MyCA reads at most ${PDF_REFUSE_PAGES} pages at a time. Upload just the pages you need, or enter the figures by hand.` };
+      return;
+    }
+    for (const item of Object.values(value)) walk(item);
+  };
+  walk(request);
+  return found;
+}
 
 // A deliberately high guess of what one request will cost to read. Text counts the larger of chars/4 and UTF-8 bytes/3, so
-// Indian scripts (about a token a character) are not undercounted; base64 images and PDFs are priced by size, not by their characters.
+// Indian scripts (about a token a character) are not undercounted; images are a flat price and a PDF is priced by its real page count (the worst case when it cannot be parsed), not by its characters.
 export function estimateRequestTokens(request) {
   let text = 0;
   let extra = 0;
@@ -83,8 +142,7 @@ export function estimateRequestTokens(request) {
     } else if (value && typeof value === 'object') {
       if (value.type === 'image' && value.source) { extra += IMAGE_TOKENS; return; }
       if (value.type === 'document' && value.source) {
-        const bytes = Math.ceil(String(value.source.data || '').length * 0.75);
-        extra += Math.min(PDF_MAX_PAGES, Math.max(1, Math.ceil(bytes / PDF_PAGE_BYTES))) * PDF_PAGE_TOKENS;
+        extra += value.source.media_type === 'application/pdf' ? pdfTokensOf(value.source.data) : IMAGE_TOKENS;
         return;
       }
       for (const [key, item] of Object.entries(value)) { text += Math.ceil(key.length / 4); walk(item); }
