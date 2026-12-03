@@ -41,6 +41,36 @@ void main() {
     await settle(tester);
     expect(tester.getTopLeft(find.text('Bahi · 2 of 11')).dy, resting);
   });
+  for (final scale in [1.0, 1.6]) {
+    testWidgets('the guide card leaves the question box free when it asks for a question, text at $scale', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 3;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final api = FakeMycaApi(signedIn: true);
+      await tester.pumpWidget(MycaApp(state: testState(api, onboarded: false)));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Take a 2-minute tour first'));
+      await tester.tap(find.text('Take a 2-minute tour first'));
+      await settle(tester);
+      for (final label in ['Show me around', 'Next', 'Skip ahead', 'Next', 'Next', 'Next']) {
+        await tester.tap(find.text(label).last);
+        await settle(tester);
+      }
+      for (final step in ['Bahi \u00b7 10 of 11', 'Bahi \u00b7 11 of 11']) {
+        expect(find.text(step), findsOneWidget);
+        final box = find.byType(TextField).hitTestable();
+        expect(box, findsOneWidget, reason: step);
+        expect(tester.getBottomLeft(find.text('End tour')).dy, lessThan(tester.getTopLeft(box).dy), reason: step);
+        if (step.contains('10 of')) {
+          await tester.tap(find.text('Next').last);
+          await settle(tester);
+        }
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
   testWidgets('the tour runs a sale end to end on sample books and then starts setup', (tester) async {
     final api = FakeMycaApi(signedIn: true);
     final state = testState(api, onboarded: false);

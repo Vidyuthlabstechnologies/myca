@@ -19,7 +19,7 @@ import 'tour_voice.dart';
 
 enum TourWait { next, sale, posted }
 
-enum TourPlace { top, bottom }
+enum TourPlace { top, bottom, aboveInput }
 
 class TourStep {
   const TourStep({
@@ -108,10 +108,12 @@ final tourSteps = <TourStep>[
     mood: BahiMood.happy,
     say: (c) => inText(c, 'And you can just ask, in English or Hinglish. Try "Who owes me?"'),
     open: () => const AskScreen(first: 'How is business?'),
+    place: TourPlace.aboveInput,
   ),
   TourStep(
     mood: BahiMood.celebrate,
     say: (c) => inText(c, 'That\'s MyCA! Ready to set up your own books? It takes about two minutes.'),
+    place: TourPlace.aboveInput,
     nextLabel: (c) => inText(c, 'Start my books'),
   ),
 ];

@@ -21,6 +21,7 @@ class TourCoach extends StatelessWidget {
     final top = step.place == TourPlace.top || tour.sheetOpen;
     final wide = media.size.width > 600;
     final typing = media.viewInsets.bottom > 0;
+    final underneath = step.place == TourPlace.aboveInput ? 26 + 56 * media.textScaler.scale(1).clamp(1.0, 2.0) : 12.0;
     final lang = tour.language;
     final card = lang == null
         ? _CoachCard(tour: tour, step: step)
@@ -33,7 +34,7 @@ class TourCoach extends StatelessWidget {
       left: 0,
       right: 0,
       top: top ? media.padding.top + 58 : null,
-      bottom: top ? null : media.padding.bottom + 12,
+      bottom: top ? null : media.padding.bottom + underneath,
       child: IgnorePointer(
         ignoring: typing,
         child: AnimatedOpacity(
