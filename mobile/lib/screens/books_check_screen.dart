@@ -36,7 +36,7 @@ class _BooksCheckScreenState extends State<BooksCheckScreen> {
     setState(() {
       _check = next;
     });
-    await next;
+    await next.then((_) {}, onError: (_) {});
   }
 
   void _open(CheckFinding finding) {

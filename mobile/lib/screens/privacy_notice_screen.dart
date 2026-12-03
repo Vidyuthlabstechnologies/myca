@@ -83,7 +83,7 @@ class _PrivacyNoticeScreenState extends State<PrivacyNoticeScreen> {
         child: FutureBuilder<PrivacyNotice>(
           future: _notice,
           builder: (context, snap) {
-            if (snap.hasError) {
+            if (snap.hasError && snap.connectionState == ConnectionState.done) {
               return Center(
                 child: Padding(
                   padding: const EdgeInsets.all(24),

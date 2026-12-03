@@ -45,12 +45,12 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
 
   Future<void> _add() async {
     final cloud = AppScope.of(context).cloud!;
-    final made = await showMycaSheet<bool>(
+    await showMycaSheet<void>(
       context: context,
       isScrollControlled: true,
       builder: (_) => _NewKeySheet(cloud: cloud),
     );
-    if (made == true && mounted) _reload();
+    if (mounted) _reload();
   }
 
   Future<void> _copyAddress(String email) async {
@@ -264,7 +264,7 @@ class _NewKeySheetState extends State<_NewKeySheet> {
                       },
                       child: Text(_copied ? s.copied : s.copyKey),
                     ),
-                    FilledButton(onPressed: () => Navigator.of(context).pop(true), child: Text(s.done)),
+                    FilledButton(onPressed: () => Navigator.of(context).pop(), child: Text(s.done)),
                   ],
                 ),
               ],

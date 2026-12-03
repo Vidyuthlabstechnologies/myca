@@ -246,15 +246,26 @@ class _BriefSwitch extends StatefulWidget {
 class _BriefSwitchState extends State<_BriefSwitch> {
   bool? _on;
   bool _busy = false;
+  bool _failed = false;
 
   @override
   void initState() {
     super.initState();
-    widget.cloud.weeklyBrief().then((on) {
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final on = await widget.cloud.weeklyBrief();
       if (mounted) setState(() => _on = on);
-    }).catchError((_) {
-      if (mounted) setState(() => _on = false);
-    });
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  void _retry() {
+    setState(() => _failed = false);
+    _load();
   }
 
   Future<void> _set(bool on) async {
@@ -276,10 +287,28 @@ class _BriefSwitchState extends State<_BriefSwitch> {
   @override
   Widget build(BuildContext context) {
     final s = UaeStrings.of(context);
+    if (_failed) {
+      final ae = uaeEdition(context) ? s : null;
+      return GlassSurface(child: Material(
+        color: Colors.transparent,
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+          title: Text(s.mondayBrief, style: Theme.of(context).textTheme.titleMedium),
+          subtitle: Text(ae?.couldNotLoad ?? inText(context, 'Could not load.')),
+          trailing: TextButton(
+            key: const Key('business.brief.retry'),
+            onPressed: _retry,
+            child: Text(ae?.tryAgain ?? inText(context, 'Try again')),
+          ),
+        ),
+      ));
+    }
     return GlassSurface(child: Material(
   color: Colors.transparent,
   clipBehavior: Clip.antiAlias,
       child: SwitchListTile(
+        key: const Key('business.brief'),
         contentPadding: const EdgeInsets.symmetric(horizontal: 14),
         title: Text(
           s.mondayBrief,

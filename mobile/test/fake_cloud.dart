@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -107,6 +108,7 @@ class FakeCloud {
   bool crashServerDown = false;
   int membersFailures = 0;
   final downPaths = <String>{};
+  Completer<void>? hold;
   bool noticeAccepted = true;
   bool phoneOn = true;
   bool googleOn = true;
@@ -181,6 +183,7 @@ class FakeCloud {
 
   Future<http.Response> _handle(http.Request request) async {
     final path = request.url.path;
+    if (hold != null) await hold!.future;
     if (request.method == 'GET' && downPaths.any(path.endsWith)) return _json(503, {'ok': false, 'error': 'UNAVAILABLE'});
     requests.add('${request.method} $path');
     final body = request.body.isEmpty ? <String, dynamic>{} : (jsonDecode(request.body) as Map).cast<String, dynamic>();
