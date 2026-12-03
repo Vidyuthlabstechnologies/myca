@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../offline/offline_billing.dart' show isUnreachable;
 import '../api/models.dart';
 import '../notifications.dart';
 import '../api/myca_api.dart';
@@ -60,6 +61,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<Map<String, dynamic>>? _week;
   Future<Map<String, dynamic>>? _close;
   Future<SupplierDues>? _dues;
+  final _missed = <String>{};
 
   bool get _us => widget.snapshot.company.country == 'US';
 
@@ -73,36 +75,51 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_us) _salesTax ??= loadSalesTax(AppScope.of(context).api);
   }
 
+  Future<T> _section<T>(String name, Future<T> Function() load, T without) async {
+    try {
+      final loaded = await load();
+      _missedSection(name, false);
+      return loaded;
+    } on MycaApiException catch (err) {
+      _missedSection(name, isUnreachable(err));
+      return without;
+    }
+  }
+
+  void _missedSection(String name, bool missed) {
+    if (!mounted || _missed.contains(name) == missed) return;
+    setState(() => missed ? _missed.add(name) : _missed.remove(name));
+  }
+
   Future<SupplierDues> _loadDues() async {
     if (_us) return SupplierDues.fromTool(null);
     if (AppScope.of(context).edition == 'GB' || widget.snapshot.company.country == 'AE') return SupplierDues.fromTool(null);
     final state = AppScope.of(context);
-    try {
-      return SupplierDues.fromTool(await state.api.query('supplier_dues'));
-    } on MycaApiException {
-      return SupplierDues.fromTool(null);
-    }
+    return _section('dues', () async => SupplierDues.fromTool(await state.api.query('supplier_dues')), SupplierDues.fromTool(null));
   }
 
-  Future<Map<String, dynamic>> _loadClose() async {
+  Future<Map<String, dynamic>> _loadClose() {
     final state = AppScope.of(context);
-    try {
-      return toolData(await state.api.query('daily_close'));
-    } on MycaApiException {
-      return const <String, dynamic>{};
-    }
+    return _section('close', () async => toolData(await state.api.query('daily_close')), const <String, dynamic>{});
   }
 
-  Future<Map<String, dynamic>> _loadWeek() async {
+  Future<Map<String, dynamic>> _loadWeek() {
     final state = AppScope.of(context);
-    try {
+    return _section('week', () async {
       final data = toolData(await state.api.query('week_ahead'));
       final items = [for (final row in (data['items'] as List? ?? const [])) DueItem.fromJson(row)].whereType<DueItem>().toList();
       unawaited(state.notifications.plan(items));
       return data;
-    } on MycaApiException {
-      return const <String, dynamic>{};
-    }
+    }, const <String, dynamic>{});
+  }
+
+  void _loadMissed() {
+    setState(() {
+      _today = _loadToday();
+      _week = _loadWeek();
+      _close = _loadClose();
+      _dues = _loadDues();
+    });
   }
 
   @override
@@ -290,6 +307,17 @@ class _HomeScreenState extends State<HomeScreen> {
                 );
               },
             ),
+            if (_missed.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: RowCard(
+                  key: const Key('home.retry'),
+                  leading: const TintTile(tint: Tint.urgent, mark: Mark.urgent),
+                  title: s.ar ? s.homeMissed : inText(context, 'Dues and deadlines could not all be loaded.'),
+                  subtitle: s.ar ? s.tryAgain : inText(context, 'Try again'),
+                  onTap: _loadMissed,
+                ),
+              ),
             FutureBuilder<Today>(
               future: _today,
               builder: (context, today) {

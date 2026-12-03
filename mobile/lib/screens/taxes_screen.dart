@@ -67,7 +67,7 @@ class _TaxesScreenState extends State<TaxesScreen> {
     _registrations ??= _loadRegistrations()..ignore();
     _filed ??= _loadFiled()..ignore();
     _tds ??= _loadTds()..ignore();
-    _rules ??= _loadRules();
+    _rules ??= _loadRules()..ignore();
   }
 
   Future<List<Map<String, dynamic>>> _loadRegistrations() async {
@@ -85,13 +85,9 @@ class _TaxesScreenState extends State<TaxesScreen> {
 
   Map<String, Object?> get _regArgs => _gstin.isEmpty ? const {} : {'gstin': _gstin};
 
-  Future<RulesStatus?> _loadRules() async {
-    try {
-      return RulesStatus.fromTool(await AppScope.of(context).api.query('rules_status'));
-    } on MycaApiException {
-      return null;
-    }
-  }
+  Future<RulesStatus?> _loadRules() async => RulesStatus.fromTool(
+    await AppScope.of(context).api.query('rules_status'),
+  );
 
   Future<TdsSummary?> _loadTds() async => TdsSummary.fromTool(
     await AppScope.of(context).api.query('tds_summary'),
@@ -305,6 +301,7 @@ class _TaxesScreenState extends State<TaxesScreen> {
       _registrations = _loadRegistrations()..ignore();
       _filed = _loadFiled()..ignore();
       _tds = _loadTds()..ignore();
+      _rules = _loadRules()..ignore();
     });
     return _reload();
   }
@@ -860,7 +857,20 @@ class _TaxesScreenState extends State<TaxesScreen> {
                     ],
                   ),
                 ],
-                if (_rules != null) RulesStatusNote(status: _rules!),
+                if (_rules != null)
+                  FutureBuilder<RulesStatus?>(
+                    future: _rules,
+                    builder: (context, rules) => rules.connectionState == ConnectionState.done && rules.hasError
+                        ? Padding(
+                            padding: const EdgeInsets.only(top: 26),
+                            child: _missed('taxes.rules.retry', '${inText(context, 'Statutory rules')}: ${inText(context, 'Could not load.')}', () {
+                              setState(() {
+                                _rules = _loadRules()..ignore();
+                              });
+                            }),
+                          )
+                        : RulesStatusNote(status: _rules!),
+                  ),
               ],
             ),
           );

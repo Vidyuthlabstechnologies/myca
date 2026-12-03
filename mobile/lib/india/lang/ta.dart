@@ -1245,6 +1245,8 @@ const tamil = <String, String>{
   'Leave this business?': 'இந்த பிசினஸிலிருந்து விலகவா?',
   'Make {name} an owner?': '{name}-ஐ உரிமையாளர் ஆக்கவா?',
   'Make owner': 'உரிமையாளர் ஆக்கு',
+  'Dues and deadlines could not all be loaded.': 'சில நிலுவைகளும் தேதிகளும் ஏற்றப்படவில்லை.',
+  'Pay-by dates and credit warnings could not all be checked.': 'பணம் செலுத்தும் கடைசித் தேதிகளையும் கிரெடிட் எச்சரிக்கைகளையும் முழுமையாகச் சரிபார்க்க முடியவில்லை.',
   'You lose access to these books at once.': 'நீங்கள் உடனே இந்தக் கணக்கை அணுக முடியாது.',
   'Leave': 'விலகு',
   'Invite someone': 'ஒருவரை அழை',

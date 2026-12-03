@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'tds_fields.dart';
+import '../marks.dart';
+import '../offline/offline_billing.dart' show isUnreachable;
 import '../api/models.dart';
 import '../api/myca_api.dart';
 import '../app_state.dart';
@@ -73,6 +75,8 @@ class _PartyScreenState extends State<PartyScreen> with ProposalFlow {
   int? _redeem;
   Map<String, String> _riskByBill = const {};
   bool _risksLoaded = false;
+  bool _risksMissed = false;
+  bool _duesMissed = false;
   Map<String, SupplierDueBill>? _dues;
   bool _duesAnswered = false;
   bool _duesAsked = false;
@@ -106,16 +110,19 @@ class _PartyScreenState extends State<PartyScreen> with ProposalFlow {
     _duesAsked = true;
     _duesFor = snapshot;
     Map<String, SupplierDueBill>? found;
+    var missed = false;
     try {
       final answer = await api.query('supplier_dues');
       if (toolData(answer)['bills'] is List) {
         found = {for (final bill in SupplierDues.fromTool(answer).bills) bill.billId: bill};
       }
-    } on MycaApiException {
+    } on MycaApiException catch (err) {
       found = null;
+      missed = isUnreachable(err);
     }
     if (!mounted || !identical(snapshot, _duesFor)) return;
     setState(() {
+      _duesMissed = missed;
       _dues = found;
       _duesAnswered = true;
     });
@@ -146,11 +153,26 @@ class _PartyScreenState extends State<PartyScreen> with ProposalFlow {
         for (final risk in check?.risks ?? const <CreditRisk>[]) {
           found[risk.billId] = risk.why;
         }
-      } on MycaApiException {
+      } on MycaApiException catch (err) {
+        if (mounted) setState(() => _risksMissed = isUnreachable(err));
         return;
       }
     }
-    if (mounted) setState(() => _riskByBill = found);
+    if (mounted) {
+      setState(() {
+        _risksMissed = false;
+        _riskByBill = found;
+      });
+    }
+  }
+
+  void _checkAgain() {
+    setState(() {
+      _risksMissed = false;
+      _duesMissed = false;
+    });
+    _loadRisks();
+    _loadDues(AppScope.of(context).snapshot);
   }
 
   Future<void> _loadSalesTaxRates() async {
@@ -833,6 +855,17 @@ class _PartyScreenState extends State<PartyScreen> with ProposalFlow {
       body: LayoutBuilder(
         builder: (context, body) => Column(
         children: [
+          if (_risksMissed || _duesMissed)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: RowCard(
+                key: const Key('party.checks.retry'),
+                leading: const TintTile(tint: Tint.urgent, mark: Mark.urgent),
+                title: inText(context, 'Pay-by dates and credit warnings could not all be checked.'),
+                subtitle: inText(context, 'Try again'),
+                onTap: _checkAgain,
+              ),
+            ),
           Expanded(
             child: ListView(
               controller: _scroll,
