@@ -540,13 +540,6 @@ class ProposalBar extends StatelessWidget {
   }
 }
 
-Bubble previewBubble(ChatPreview preview) => Bubble(
-  text: preview.summary,
-  tone: BubbleTone.pending,
-  label: 'Not posted yet',
-  footnotes: preview.effects,
-);
-
 /// Shown when a screen's data could not be fetched: says so plainly and offers
 /// a retry, instead of leaving a spinner turning forever.
 class LoadFailed extends StatelessWidget {
