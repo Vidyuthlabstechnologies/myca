@@ -113,6 +113,8 @@ function money(n) {
 }
 
 const FAILURES = {
+  PDF_UNREADABLE: (r) => r.hint || 'MyCA could not read the pages of that PDF; upload it again or enter the figures by hand.',
+  PDF_TOO_MANY_PAGES: (r) => r.hint || 'That PDF has too many pages to read; upload just the pages you need, or enter the figures by hand.',
   LIVE_CALLS_DISABLED: (r) => r.hint || 'Nothing was sent: government and provider calls are switched off here.',
   TEST_MODE_HELD: (r) => r.hint || 'Test mode: this action has no sandbox, so nothing was sent.',
   INVOICES_HELD: (r) => `${(r.held || []).length === 1 ? '1 invoice is' : `${(r.held || []).length} invoices are`} held back (${(r.held || []).slice(0, 5).join(', ')}); fix them before saving to the portal.`,

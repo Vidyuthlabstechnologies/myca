@@ -142,7 +142,7 @@ test('a call that failed after it was sent is still charged; one known to be unb
   }
 });
 
-test('the estimate does not undercount Indian scripts and prices documents and images by size, not by their base64 characters', () => {
+test('the estimate does not undercount Indian scripts and prices images flat and an unreadable PDF at the worst case, not by their base64 characters', () => {
   const english = estimateRequestTokens({ messages: [{ role: 'user', content: 'a'.repeat(3000) }] });
   const hindi = estimateRequestTokens({ messages: [{ role: 'user', content: 'अ'.repeat(3000) }] });
   assert.ok(hindi >= 3000, `hindi ${hindi}`);
@@ -150,7 +150,7 @@ test('the estimate does not undercount Indian scripts and prices documents and i
   const image = estimateRequestTokens({ messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'A'.repeat(4000000) } }] }] });
   assert.ok(image >= 1600 && image < 5000, `image ${image}`);
   const pdf = estimateRequestTokens({ messages: [{ role: 'user', content: [{ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: 'A'.repeat(400000) } }] }] });
-  assert.ok(pdf >= 2000 && pdf <= 200000, `pdf ${pdf}`);
+  assert.ok(pdf >= 200000 && pdf < 201000, `an unreadable pdf is priced at the 100-page worst case, got ${pdf}`);
 });
 
 test('a business account starts from what the database says it already used and reports what it spent, even when the work throws', async () => {
