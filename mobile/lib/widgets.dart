@@ -5,6 +5,7 @@ import 'india/india_strings.dart';
 import 'marks.dart';
 import 'theme.dart';
 import 'widgets/glass.dart';
+import 'widgets/motion.dart';
 import 'uae/uae_edition.dart';
 import 'uae/uae_strings.dart';
 
@@ -469,7 +470,7 @@ class Bubble extends StatelessWidget {
           )))),
       ),
     );
-    if (!animate) return body;
+    if (!animate || MediaQuery.disableAnimationsOf(context)) return body;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
       duration: const Duration(milliseconds: 220),
@@ -513,17 +514,21 @@ class ProposalBar extends StatelessWidget {
         child: Row(
           children: [
             Expanded(
-              child: OutlinedButton(
-                onPressed: busy ? null : onDiscard,
-                child: Text(UaeStrings.of(context).discard),
+              child: PressScale(
+                child: OutlinedButton(
+                  onPressed: busy ? null : onDiscard,
+                  child: Text(UaeStrings.of(context).discard),
+                ),
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
               flex: 2,
-              child: FilledButton(
-                onPressed: busy ? null : onPost,
-                child: Text(postLabel == 'Post it' ? UaeStrings.of(context).postIt : postLabel),
+              child: PressScale(
+                child: FilledButton(
+                  onPressed: busy ? null : onPost,
+                  child: Text(postLabel == 'Post it' ? UaeStrings.of(context).postIt : postLabel),
+                ),
               ),
             ),
           ],

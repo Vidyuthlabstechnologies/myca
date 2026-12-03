@@ -3,6 +3,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import 'motion.dart';
 
 const double glassSheetRadius = 28;
 const double glassBlur = 28;
@@ -123,6 +124,7 @@ Future<T?> showMycaSheet<T>({
     elevation: 0,
     showDragHandle: false,
     clipBehavior: Clip.none,
+    sheetAnimationStyle: sheetMotion(context),
   );
 }
 

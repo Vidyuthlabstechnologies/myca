@@ -43,6 +43,7 @@ import { saveReport, runReport, listReports, deleteReport } from './reports.mjs'
 import { pushTally } from './tally-push.mjs';
 import { listDscCertificates, signWithDsc } from './dsc.mjs';
 import { suggestExpenseHead } from './expense-head-model.mjs';
+import { withModelBudget } from './model-budget.mjs';
 const ingestTally = tally.ingest;
 const ingestBank = bank.ingest;
 const { validateGstin } = gstin;
@@ -3301,7 +3302,7 @@ export const TOOLS = [
     title: 'Suggest an expense head',
     description: 'Ask the model which of the twenty expense heads fits a wording nothing in the books has seen before. Read-only; the owner still confirms the expense. Off until a model key is set.',
     args: ['description', 'payee'],
-    run: (state, args = {}) => suggestExpenseHead(args),
+    run: (state, args = {}) => withModelBudget(state, () => suggestExpenseHead(args)),
   },
   {
     name: 'attach_document',
