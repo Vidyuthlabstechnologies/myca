@@ -172,6 +172,27 @@ class _InvoiceScreenState extends State<InvoiceScreen> with ProposalFlow {
     );
   }
 
+  bool _askedByMe(Map<String, dynamic> approval) {
+    final me = (AppScope.of(context).snapshot?.activeUser?.userId ?? '').trim().toLowerCase();
+    return me.isNotEmpty && '${approval['requestedBy']}'.trim().toLowerCase() == me;
+  }
+
+  Future<bool> _confirmEinvoiceApproval(InvoiceDocument doc) async {
+    if (!mounted) return false;
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(inFormat(context, 'Approve a real e-invoice for {id}?', {'id': doc.id})),
+        content: Text(inFormat(context, 'Approving sends this invoice to the e-invoice portal and gets a real IRN for {name}, total {amount}. Check the invoice first.', {'name': doc.buyerName, 'amount': rupees(doc.total)})),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(dialog).pop(false), child: Text(inText(context, 'Cancel'))),
+          FilledButton(onPressed: () => Navigator.of(dialog).pop(true), child: Text(inText(context, 'Approve and generate'))),
+        ],
+      ),
+    );
+    return sure == true;
+  }
+
   Future<void> _einvoice(InvoiceDocument doc) async {
     final cloud = AppScope.of(context).cloud;
     if (cloud == null) {
@@ -190,7 +211,13 @@ class _InvoiceScreenState extends State<InvoiceScreen> with ProposalFlow {
           if (mounted) setState(() => _note = inText(context, 'This business is in live mode, so a real IRN needs a second person. Asked for approval: an owner or your accountant opens this invoice and taps Generate e-invoice to approve it.'));
           return;
         }
-        final decided = await cloud.approve('${pending.first['approvalId']}');
+        final others = pending.where((row) => !_askedByMe(row)).toList();
+        if (others.isEmpty) {
+          if (mounted) setState(() => _note = inText(context, 'Waiting for an owner or your accountant, other than you, to approve this e-invoice.'));
+          return;
+        }
+        if (!await _confirmEinvoiceApproval(doc) || !mounted) return;
+        final decided = await cloud.approve('${others.first['approvalId']}');
         if (decided['error'] == 'MAKER_CHECKER_VIOLATION') {
           if (mounted) setState(() => _note = inText(context, 'Waiting for an owner or your accountant, other than you, to approve this e-invoice.'));
           return;

@@ -188,6 +188,16 @@ void main() {
 }
 
 void sampleBooksFigures() {
+  test('the sample shop answers what it can and says so for anything else', () async {
+    final api = SampleBooksApi();
+    for (final asked in ['Who owes me?', 'How is business?', 'Dhanda kaisa chal raha hai?', 'Who should I chase?']) {
+      expect((await api.chat(asked)).reply, startsWith('Customers owe you '), reason: asked);
+    }
+    for (final asked in ['Close the month', 'Who do I need to pay?', 'How much tax do I owe?', 'Cash forecast', 'Can I make payroll?']) {
+      expect((await api.chat(asked)).reply, 'This is the sample shop, so here I can only tell you who owes it money. Try "Who owes me?". In your own books you can ask the rest. Nothing was recorded.', reason: asked);
+    }
+  });
+
   test('what customers owe on sample books includes a sale just posted', () async {
     final api = SampleBooksApi();
     expect((await api.chat('Who owes me?')).reply, 'Customers owe you \u20b93,77,600.00 in all: Gujarat Weaves \u20b93,77,600.00. Nothing was recorded.');

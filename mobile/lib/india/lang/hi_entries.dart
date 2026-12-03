@@ -21,6 +21,9 @@ const hiEntries = <String, String>{
   'Generate the e-way bill for {id}': '{id} का ई-वे बिल बनाएँ',
   'This business is in live mode, so a real IRN needs a second person. Asked for approval: an owner or your accountant opens this invoice and taps Generate e-invoice to approve it.':
       'यह कारोबार लाइव मोड में है, इसलिए असली IRN के लिए दूसरे व्यक्ति की मंज़ूरी चाहिए। मंज़ूरी माँग ली है: कोई मालिक या आपके अकाउंटेंट यह इनवॉइस खोलें और मंज़ूरी के लिए "ई-इनवॉइस बनाएँ" दबाएँ।',
+  'Approve a real e-invoice for {id}?': '{id} का असली ई-इनवॉइस मंज़ूर करें?',
+  'Approving sends this invoice to the e-invoice portal and gets a real IRN for {name}, total {amount}. Check the invoice first.': 'मंज़ूरी देने पर यह इनवॉइस ई-इनवॉइस पोर्टल पर जाता है और {name} के लिए असली IRN बनता है, कुल {amount}। पहले इनवॉइस जाँच लें।',
+  'Approve and generate': 'मंज़ूर करें और बनाएँ',
   'Waiting for an owner or your accountant, other than you, to approve this e-invoice.':
       'आपके अलावा किसी मालिक या आपके अकाउंटेंट की मंज़ूरी का इंतज़ार है, तभी यह ई-इनवॉइस बनेगा।',
   'Sandbox IRN issued on the NIC test IRP. It is not valid for a real supply.': 'NIC के टेस्ट IRP पर सैंडबॉक्स IRN बना है। यह असली बिक्री के लिए मान्य नहीं है।',

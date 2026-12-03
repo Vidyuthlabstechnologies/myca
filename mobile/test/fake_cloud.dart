@@ -55,6 +55,8 @@ class FakeCloud {
   final gstr1Steps = <Map<String, dynamic>>[];
   final gstr3bSteps = <Map<String, dynamic>>[];
   bool filingNeedsApproval = false;
+  bool einvoiceNeedsApproval = false;
+  final einvoicesIssued = <String>[];
   bool approverIsSomeoneElse = false;
   bool filingSimulated = false;
   String serverEnvironment = '';
@@ -674,9 +676,16 @@ class FakeCloud {
         found.first['status'] = 'approved';
         return _json(200, {'ok': true, 'approval': found.first});
       }
-      final approval = <String, Object?>{'approvalId': 'APR-${filingApprovals.length + 1}', 'operation': body['operation'], 'params': {'period': body['period'], 'gstin': body['gstin']}, 'status': 'pending'};
+      final params = body['operation'] == 'einvoice' ? {'invoiceId': body['invoiceId']} : {'period': body['period'], 'gstin': body['gstin']};
+      final approval = <String, Object?>{'approvalId': 'APR-${filingApprovals.length + 1}', 'operation': body['operation'], 'params': params, 'status': 'pending', 'requestedBy': 'u1'};
       filingApprovals.add(approval);
       return _json(200, {'ok': true, 'approval': approval});
+    }
+    if (path == '$books/einvoice' && request.method == 'POST') {
+      final approved = filingApprovals.any((a) => a['operation'] == 'einvoice' && (a['params'] as Map)['invoiceId'] == body['invoiceId'] && a['status'] == 'approved');
+      if (einvoiceNeedsApproval && !approved) return _json(200, {'ok': false, 'error': 'APPROVAL_REQUIRED'});
+      einvoicesIssued.add('${body['invoiceId']}');
+      return _json(200, {'ok': true, 'irn': 'c' * 64, 'mode': 'live'});
     }
     if ((path == '$books/gst-gstr1' || path == '$books/gst-gstr3b') && request.method == 'POST' && filingNeedsApproval && body['step'] != 'check' && body['step'] != 'summary' && body['step'] != 'liability') {
       final operation = '${path.endsWith('gstr3b') ? 'gstr3b' : 'gstr1'}_${body['step']}';

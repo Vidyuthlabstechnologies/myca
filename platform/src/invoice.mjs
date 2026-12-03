@@ -33,6 +33,10 @@ function roundPaise(amount) {
   return Math.round(Number((amount * 100).toPrecision(15)));
 }
 
+export function exportValue(qty, foreignRate, exchangeRate) {
+  return { taxable: roundPaise(qty * foreignRate * exchangeRate) / 100, foreignAmount: Math.round(qty * foreignRate * 100) / 100 };
+}
+
 function gstRateProblem(specs, date) {
   const found = rules.rule('gst.rates.valid', date);
   if (!found.ok) return null;
@@ -238,7 +242,8 @@ export function invoiceFigures(rawLines, specs, { supplierState, pos, exportSale
   const lines = rawLines.map((l, i) => {
     const { qty, rate: foreignRate, gstRate } = specs[i];
     const rateAmt = rateOf(i);
-    const grossTaxable = (exportSale ? roundPaise(qty * foreignRate * exportSale.exchangeRate) : Math.round(qty * rateAmt * 100)) / 100;
+    const foreign = exportSale ? exportValue(qty, foreignRate, exportSale.exchangeRate) : null;
+    const grossTaxable = foreign ? foreign.taxable : Math.round(qty * rateAmt * 100) / 100;
     const loyaltyDiscount = pointsOff[i] / 100;
     const taxable = Math.round((grossTaxable - loyaltyDiscount) * 100) / 100;
     const computed = gstSplit({
@@ -257,7 +262,7 @@ export function invoiceFigures(rawLines, specs, { supplierState, pos, exportSale
       qty,
       ...(String(l.unit ?? '').trim() ? { unit: String(l.unit).trim() } : {}),
       rate: rateAmt,
-      ...(exportSale && exportSale.currency !== 'INR' ? { foreignRate, foreignAmount: Math.round(qty * foreignRate * 100) / 100 } : {}),
+      ...(exportSale && exportSale.currency !== 'INR' ? { foreignRate, foreignAmount: foreign.foreignAmount } : {}),
       gstRate,
       ...(gstRate === 0 && l.supply ? { supply: String(l.supply) } : {}),
       ...(loyaltyDiscount > 0 ? { grossTaxable, loyaltyDiscount } : {}),

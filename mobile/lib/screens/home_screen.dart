@@ -1052,6 +1052,21 @@ class _Figure extends StatelessWidget {
   }
 }
 
+String _closeTitle(BuildContext context, String english) => switch (english) {
+  'Sales posted' => inText(context, 'Sales posted'),
+  'Purchases and expenses posted' => inText(context, 'Purchases and expenses posted'),
+  'Bank statement current' => inText(context, 'Bank statement current'),
+  'No recent bank balance' => inText(context, 'No recent bank balance'),
+  'Settlements do not match the bank' => inText(context, 'Settlements do not match the bank'),
+  'Bank lines waiting to be matched' => inText(context, 'Bank lines waiting to be matched'),
+  'MSME bills past their limit' => inText(context, 'MSME bills past their limit'),
+  'TCS and TDS 194-O do not tie' => inText(context, 'TCS and TDS 194-O do not tie'),
+  'Some SKUs are losing money' => inText(context, 'Some SKUs are losing money'),
+  'Inventory not valued this month' => inText(context, 'Inventory not valued this month'),
+  'High-severity items are open' => inText(context, 'High-severity items are open'),
+  _ => english,
+};
+
 class _ClosePanel extends StatelessWidget {
   const _ClosePanel({required this.data, required this.checklist});
 
@@ -1074,7 +1089,7 @@ class _ClosePanel extends StatelessWidget {
             for (final row in rows)
               RowCard(
                 leading: TintTile(tint: row['ok'] == true ? Tint.ask : Tint.urgent, mark: row['ok'] == true ? Mark.comingUp : Mark.urgent),
-                title: '${(row['ok'] == true ? null : (data['problems'] as Map?)?[row['item']]) ?? row['item']}',
+                title: _closeTitle(context, '${(row['ok'] == true ? null : (data['problems'] as Map?)?[row['item']]) ?? row['item']}'),
                 subtitle: humanDates('${row['detail'] ?? ''}'),
               ),
             RowCard(
