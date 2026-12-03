@@ -4,7 +4,7 @@ import { TOOLS } from '../src/router.mjs';
 import { modelTools } from '../src/assistant-contract.mjs';
 import { shortlistTools } from '../src/tool-shortlist.mjs';
 import { chooseTool, setModelTransport } from '../src/model-adapter.mjs';
-import { withModelBudget, checkModelBudget, recordModelUsage, reserveModelBudget, tokensOf, modelUsageToday, estimateRequestTokens, setBudgetClock, resetModelBudgetForTests } from '../src/model-budget.mjs';
+import { runWithModelBudget, requireModelScope, withModelBudget, checkModelBudget, recordModelUsage, reserveModelBudget, tokensOf, modelUsageToday, estimateRequestTokens, setBudgetClock, resetModelBudgetForTests } from '../src/model-budget.mjs';
 
 const offered = modelTools(TOOLS, (name) => TOOLS.find((t) => t.name === name)?.risk === 'writes_books' || false);
 
@@ -151,4 +151,141 @@ test('the estimate does not undercount Indian scripts and prices images flat and
   assert.ok(image >= 1600 && image < 5000, `image ${image}`);
   const pdf = estimateRequestTokens({ messages: [{ role: 'user', content: [{ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: 'A'.repeat(400000) } }] }] });
   assert.ok(pdf >= 200000 && pdf < 201000, `an unreadable pdf is priced at the 100-page worst case, got ${pdf}`);
+});
+
+test('a business account starts from what the database says it already used and reports what it spent, even when the work throws', async () => {
+  process.env.MYCA_MODEL_DAILY_TOKENS_TOTAL = '0';
+  resetModelBudgetForTests();
+  let reported = -1;
+  try {
+    await assert.rejects(() => runWithModelBudget({ id: 'b1', allowance: 5000, used: 4000 }, async () => {
+      const first = reserveModelBudget(900);
+      assert.equal(first.ok, true);
+      first.settle(700);
+      assert.equal(reserveModelBudget(900).ok, false, '4000 + 700 + 900 is over 5000');
+      throw new Error('boom');
+    }, (spent) => { reported = spent; }));
+    assert.equal(reported, 700);
+  } finally {
+    delete process.env.MYCA_MODEL_DAILY_TOKENS_TOTAL;
+    resetModelBudgetForTests();
+  }
+});
+
+test('an allowance of 0 means no model calls, unlike the in-process cap where 0 means off', async () => {
+  process.env.MYCA_MODEL_DAILY_TOKENS_TOTAL = '0';
+  resetModelBudgetForTests();
+  try {
+    await runWithModelBudget({ id: 'b2', allowance: 0 }, async () => {
+      assert.equal(reserveModelBudget(1).ok, false);
+      assert.equal(checkModelBudget().ok, false);
+    });
+  } finally {
+    delete process.env.MYCA_MODEL_DAILY_TOKENS_TOTAL;
+    resetModelBudgetForTests();
+  }
+});
+
+test('the router wrapper keeps the business account instead of replacing it with the session', async () => {
+  resetModelBudgetForTests();
+  let reported = 0;
+  await runWithModelBudget({ id: 'b3', allowance: 100000 }, async () => {
+    await withModelBudget({}, async () => {
+      const slot = reserveModelBudget(500);
+      slot.settle(500);
+    });
+  }, (spent) => { reported = spent; });
+  assert.equal(reported, 500);
+});
+
+test('with a scope required, a model call that belongs to no business is refused', async () => {
+  resetModelBudgetForTests();
+  requireModelScope(true);
+  try {
+    assert.equal(reserveModelBudget(10).ok, false);
+    assert.equal(reserveModelBudget(10).limit, 'unscoped');
+    await runWithModelBudget({ id: 'b4', allowance: 1000 }, async () => assert.equal(reserveModelBudget(10).ok, true));
+  } finally {
+    requireModelScope(false);
+    resetModelBudgetForTests();
+  }
+});
+
+test('with a scope required, a session-state scope is not enough: only a business account counts', async () => {
+  resetModelBudgetForTests();
+  requireModelScope(true);
+  try {
+    withModelBudget({}, () => assert.equal(reserveModelBudget(10).limit, 'unscoped'));
+    await runWithModelBudget({ id: 'b5', allowance: 1000 }, async () => assert.equal(reserveModelBudget(10).ok, true));
+  } finally {
+    requireModelScope(false);
+    resetModelBudgetForTests();
+  }
+});
+
+test('two requests for one business running together count each other, so they cannot both start from the same database count', async () => {
+  process.env.MYCA_MODEL_DAILY_TOKENS_TOTAL = '0';
+  resetModelBudgetForTests();
+  try {
+    let release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    let firstSpent = 0;
+    const first = runWithModelBudget({ id: 'same-biz', allowance: 1000, used: 0 }, async () => {
+      const slot = reserveModelBudget(600);
+      assert.equal(slot.ok, true);
+      slot.settle(600);
+      await gate;
+    }, (spent) => { firstSpent = spent; });
+    await new Promise((resolve) => setImmediate(resolve));
+    let secondOk = null;
+    await runWithModelBudget({ id: 'same-biz', allowance: 1000, used: 0 }, async () => { secondOk = reserveModelBudget(600).ok; });
+    assert.equal(secondOk, false, '600 spent by the other request + 600 is over 1000');
+    let otherBusiness = null;
+    await runWithModelBudget({ id: 'other-biz', allowance: 1000, used: 0 }, async () => { otherBusiness = reserveModelBudget(600).ok; });
+    assert.equal(otherBusiness, true);
+    release();
+    await first;
+    assert.equal(firstSpent, 600);
+    let after = null;
+    await runWithModelBudget({ id: 'same-biz', allowance: 1000, used: 600 }, async () => { after = reserveModelBudget(300).ok; });
+    assert.equal(after, true, 'once the first request has finished its spend is in the database count, not counted twice');
+  } finally {
+    delete process.env.MYCA_MODEL_DAILY_TOKENS_TOTAL;
+    resetModelBudgetForTests();
+  }
+});
+
+test('a request that finishes while another is still reading the database stays counted for it', async () => {
+  process.env.MYCA_MODEL_DAILY_TOKENS_TOTAL = '0';
+  resetModelBudgetForTests();
+  try {
+    let releaseLoad;
+    const slowLoad = new Promise((resolve) => { releaseLoad = resolve; });
+    // B registers first and is still "reading" (used=0) when A runs to the end and writes back.
+    const b = runWithModelBudget({ id: 'race-biz', load: async () => { await slowLoad; return { allowance: 1000, used: 0 }; } }, async () => reserveModelBudget(500).ok);
+    await new Promise((resolve) => setImmediate(resolve));
+    await runWithModelBudget({ id: 'race-biz', allowance: 1000, used: 0 }, async () => { reserveModelBudget(700).settle(700); });
+    releaseLoad();
+    assert.equal(await b, false, 'A spent 700 and finished; B read used=0, but 700 + 500 is over 1000');
+  } finally {
+    delete process.env.MYCA_MODEL_DAILY_TOKENS_TOTAL;
+    resetModelBudgetForTests();
+  }
+});
+
+test('A and B start together, A spends and finishes, then B tries to reserve', async () => {
+  process.env.MYCA_MODEL_DAILY_TOKENS_TOTAL = '0';
+  resetModelBudgetForTests();
+  try {
+    let releaseB;
+    const gate = new Promise((resolve) => { releaseB = resolve; });
+    const b = runWithModelBudget({ id: 'ab-biz', allowance: 1000, used: 0 }, async () => { await gate; return reserveModelBudget(500).ok; });
+    await new Promise((resolve) => setImmediate(resolve));
+    await runWithModelBudget({ id: 'ab-biz', allowance: 1000, used: 0 }, async () => { reserveModelBudget(700).settle(700); });
+    releaseB();
+    assert.equal(await b, false);
+  } finally {
+    delete process.env.MYCA_MODEL_DAILY_TOKENS_TOTAL;
+    resetModelBudgetForTests();
+  }
 });
