@@ -111,6 +111,7 @@ class FakeCloud {
   Completer<void>? hold;
   bool noticeAccepted = true;
   bool phoneOn = true;
+  bool methodsDown = false;
   bool googleOn = true;
   bool oidcOn = false;
   bool appleOn = false;
@@ -246,6 +247,7 @@ class FakeCloud {
       });
     }
     if (path == '/v1/auth/methods') {
+      if (methodsDown) throw http.ClientException('offline');
       return _json(200, {'ok': true, 'phone': phoneOn, 'google': googleOn, 'apple': appleOn, 'oidc': oidcOn, if (oidcOn) 'oidcIssuer': oidcIssuer});
     }
     if (path == '/v1/auth/apple') {

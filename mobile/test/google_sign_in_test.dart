@@ -106,6 +106,21 @@ void main() {
     },
   );
 
+  testWidgets('a mobile number offered while offline goes away once the server says it is switched off', (tester) async {
+    final cloud = FakeCloud()
+      ..phoneOn = false
+      ..methodsDown = true;
+    await tester.pumpWidget(MycaApp(state: _hosted(cloud, FakeGoogle(token: null))));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, 'Mobile number'), findsOneWidget);
+
+    cloud.methodsDown = false;
+    await tester.tap(find.text('Continue with Google'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, 'Mobile number'), findsNothing);
+    expect(find.text('Continue with Google'), findsOneWidget);
+  });
+
   test('signing out of MyCA also signs out of Google', () async {
     final cloud = FakeCloud()..userName = 'Asha';
     final google = FakeGoogle();

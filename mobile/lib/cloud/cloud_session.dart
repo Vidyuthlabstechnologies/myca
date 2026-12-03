@@ -680,13 +680,14 @@ class PrivacyNotice {
 }
 
 class SignInMethods {
-  const SignInMethods({required this.phone, required this.google, this.apple = false, this.oidc = false, this.oidcIssuer = ''});
+  const SignInMethods({required this.phone, required this.google, this.apple = false, this.oidc = false, this.oidcIssuer = '', this.known = true});
 
   final bool phone;
   final bool google;
   final bool apple;
   final bool oidc;
   final String oidcIssuer;
+  final bool known;
 
   String get oidcIssuerHost => Uri.tryParse(oidcIssuer)?.host ?? '';
 }
@@ -1185,9 +1186,9 @@ class CloudSession {
         );
       }
     } on MycaApiException {
-      return const SignInMethods(phone: true, google: true, apple: true);
+      return const SignInMethods(phone: true, google: true, apple: true, known: false);
     }
-    return const SignInMethods(phone: true, google: true, apple: true);
+    return const SignInMethods(phone: true, google: true, apple: true, known: false);
   }
 
   Future<void> signInWithGoogle(String idToken) => _signInWithIdToken('/v1/auth/google', idToken);
