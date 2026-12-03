@@ -261,9 +261,9 @@ class _CashScreenState extends State<CashScreen> {
                         start: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(s.accountName(row.label), style: text.bodyMedium),
+                            Text(humanDates(s.accountName(row.label)), style: text.bodyMedium),
                             Text(
-                              '${s.longDate(row.date)} · ${row.basis}',
+                              '${s.longDate(row.date)} · ${humanDates(row.basis)}',
                               style: text.bodySmall,
                             ),
                           ],
@@ -374,7 +374,7 @@ class _Line extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: AmountRow(
         start: Text(label, style: style),
-        amount: rupees(amount),
+        amount: amount < 0 ? '−${rupees(-amount)}' : rupees(amount),
         style: style,
       ),
     );

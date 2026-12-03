@@ -655,7 +655,7 @@ class _TodayPanel extends StatelessWidget {
     final detail = failed
         ? inText(context, 'Pull down to try again.')
         : open.isNotEmpty
-        ? open.first.title
+        ? humanDates(open.first.title)
         : data == null
         ? ''
         : inText(context, 'No returns overdue and nothing waiting on you.');
@@ -1046,13 +1046,13 @@ class _ClosePanel extends StatelessWidget {
             for (final row in rows)
               RowCard(
                 leading: TintTile(tint: row['ok'] == true ? Tint.ask : Tint.urgent, mark: row['ok'] == true ? Mark.comingUp : Mark.urgent),
-                title: '${row['item']}',
-                subtitle: '${row['detail'] ?? ''}',
+                title: '${(row['ok'] == true ? null : (data['problems'] as Map?)?[row['item']]) ?? row['item']}',
+                subtitle: humanDates('${row['detail'] ?? ''}'),
               ),
             RowCard(
               leading: const TintTile(tint: Tint.taxes, mark: Mark.sales),
               title: s.closeCash(rupees(cash['bank'] as num? ?? 0), rupees(data['receivable'] as num? ?? 0)),
-              subtitle: s.closeSource(cash['source'] == 'recorded', '${cash['readingOn'] ?? ''}'),
+              subtitle: s.closeSource(cash['source'] == 'recorded', humanDates('${cash['readingOn'] ?? ''}')),
             ),
           ],
         ),

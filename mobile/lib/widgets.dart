@@ -199,13 +199,15 @@ class RowCard extends StatelessWidget {
                         maxLines: big ? null : 2,
                         overflow: big ? null : TextOverflow.ellipsis,
                       ),
-                      const SizedBox(height: 1),
-                      Text(
-                        subtitle,
-                        style: text.bodyMedium,
-                        maxLines: big ? null : 3,
-                        overflow: big ? null : TextOverflow.ellipsis,
-                      ),
+                      if (subtitle.isNotEmpty) ...[
+                        const SizedBox(height: 1),
+                        Text(
+                          subtitle,
+                          style: text.bodyMedium,
+                          maxLines: big ? null : 3,
+                          overflow: big ? null : TextOverflow.ellipsis,
+                        ),
+                      ],
                       if (badge != null) ...[const SizedBox(height: 6), badge!],
                     ],
                   ),

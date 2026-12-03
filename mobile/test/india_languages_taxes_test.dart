@@ -20,6 +20,8 @@ void main() {
 
     final record = find.text('फ़ाइल किया रिटर्न दर्ज करें');
     await tester.scrollUntilVisible(record, 200, scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(record);
+    await tester.pumpAndSettle();
     expect(find.text('Form 26AS की जाँच'), findsOneWidget);
     await tester.tap(record);
     await tester.pumpAndSettle();

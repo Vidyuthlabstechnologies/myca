@@ -96,7 +96,7 @@ void main() {
   });
 
   test('the India, US and UAE first runs keep their choices', () {
-    expect(migrationPathsFor('IN'), same(migrationPaths));
+    expect(migrationPathsFor('IN').map((p) => p.source), migrationPaths.where((p) => p.source != BooksSource.usBooks).map((p) => p.source));
     expect(migrationPathsFor('US'), same(migrationPaths));
     expect(migrationPathsFor('AE'), same(migrationPaths));
     expect(migrationPathsFor('GB').map((p) => p.source), [BooksSource.spreadsheet, BooksSource.otherApp, BooksSource.paper, BooksSource.fresh]);

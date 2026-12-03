@@ -90,6 +90,15 @@ class CounterApi extends FakeMycaApi {
   }
 }
 
+class NoSavingApi extends CounterApi {
+  @override
+  Future<ChatReply> propose(String name, Map<String, Object?> args) async {
+    if (name != 'set_sku_cost') return super.propose(name, args);
+    proposals.add(Proposal(name, args));
+    return ChatReply.fromJson({'reply': 'Only the owner can add items to the list.', 'posted': false, 'blocked': true});
+  }
+}
+
 class FakePrinter implements ReceiptPrinter {
   final sent = <List<int>>[];
   PrinterChoice? kept;
@@ -291,5 +300,22 @@ void main() {
     expect(bill.tool, 'create_invoice');
     expect(bill.args['partyName'], 'Meera Rao');
     expect(bill.args['partyAddress'], '12 MG Road, Pune, Maharashtra 411001');
+  });
+
+  testWidgets('a new item the books refuse to save is billed once and the refusal is said', (tester) async {
+    final api = NoSavingApi();
+    await tester.pumpWidget(MaterialApp(home: AppScope(state: testState(api), child: CounterSaleScreen(scan: (_) async => '8906000000017', printer: FakePrinter()))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('counter-scan')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('item-name')), 'Tata Salt 1kg');
+    await tester.enterText(find.byKey(const Key('item-price')), '28');
+    await tester.enterText(find.byKey(const Key('item-gst')), '0');
+    await tester.ensureVisible(find.byKey(const Key('item-save')));
+    await tester.tap(find.byKey(const Key('item-save')));
+    await tester.pumpAndSettle();
+    expect(find.text('Tata Salt 1kg'), findsOneWidget);
+    expect(api.confirmed, isEmpty);
+    expect(find.text('Only the owner can add items to the list.'), findsOneWidget);
   });
 }

@@ -362,23 +362,30 @@ class _CounterSaleScreenState extends State<CounterSaleScreen> {
     final result = item.line;
     setState(() => _busy = true);
     try {
-      final reply = await api.propose('set_sku_cost', newItemArgs(item, code));
-      final preview = reply.preview;
-      if (preview != null) await api.confirm(preview.token);
+      var refused = await _saveStep('set_sku_cost', newItemArgs(item, code));
       final stockIn = stockInArgs(item);
-      if (stockIn != null) {
-        final stocked = await api.propose('record_stock', stockIn);
-        final held = stocked.preview;
-        if (held != null) await api.confirm(held.token);
-      }
+      if (refused.isEmpty && stockIn != null) refused = await _saveStep('record_stock', stockIn);
       _put(result);
-      if (mounted) setState(_clearSearch);
+      if (mounted) {
+        setState(() {
+          _clearSearch();
+          _message = refused;
+        });
+      }
       unawaited(_loadFavourites());
     } on MycaApiException catch (err) {
       if (mounted) setState(() => _message = err.message);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<String> _saveStep(String tool, Map<String, Object?> args) async {
+    final asked = await api.propose(tool, args);
+    final preview = asked.preview;
+    if (preview == null) return asked.reply;
+    final done = await api.confirm(preview.token);
+    return done.posted ? '' : done.reply;
   }
 
   Future<void> _makeBill() async {

@@ -712,7 +712,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.descendant(of: find.byType(BottomSheet), matching: find.text('Save')));
       await tester.pumpAndSettle();
-      final preview = find.textContaining('as accepted in IMS for 2026-10');
+      final preview = find.textContaining('as accepted in IMS for October 2026');
       expect(preview, findsOneWidget);
       expect(screen.contains(tester.getCenter(preview)), isTrue);
     });
@@ -722,7 +722,7 @@ void main() {
       await openIms(tester, testState(api));
       await tester.tap(find.widgetWithText(ActionChip, 'Accept all matched'));
       await tester.pumpAndSettle();
-      final preview = find.textContaining('Mark 200 invoices in IMS for 2026-10 as accepted');
+      final preview = find.textContaining('Mark 200 invoices in IMS for October 2026 as accepted');
       expect(preview, findsOneWidget);
       final screen = tester.getRect(find.byType(Scrollable).last);
       expect(screen.contains(tester.getCenter(preview)), isTrue);

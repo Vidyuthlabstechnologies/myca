@@ -353,7 +353,7 @@ void main() {
       await tester.tap(find.text('Post it'));
       await tester.pumpAndSettle();
       expectInView(tester, find.text('POSTED'), 'the label');
-      expectInView(tester, find.textContaining('rows accepted in IMS for 2026-10'), 'the sentence');
+      expectInView(tester, find.textContaining('rows accepted in IMS for October 2026'), 'the sentence');
     });
 
     testWidgets('a preview still comes into view', (tester) async {
