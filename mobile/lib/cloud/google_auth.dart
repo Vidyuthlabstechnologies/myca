@@ -14,10 +14,10 @@ class GoogleFailure {
   final String message;
 }
 
-const String _setupMessage = 'Google sign-in is not set up for this version of the app. Use your phone number for now and tell MyCA support.';
+const String _setupMessage = 'Google sign-in did not work. Check that a Google account is added to this phone. If it is, tell MyCA support.';
 
 final RegExp _setupHint = RegExp(
-  r'no credential|\[16\]|28444|developer console|sha-?1|client id|not configured|misconfigured',
+  r'no credential|reauth failed|28444|developer console|sha-?1|client id|not configured|misconfigured',
   caseSensitive: false,
 );
 
@@ -79,7 +79,7 @@ class DeviceGoogleAuth implements GoogleAuth {
         final token = account.authentication.idToken;
         if (token == null || token.isEmpty) {
           throw const MycaApiException(
-            'Google did not return a sign-in token. Try again or use your phone number.',
+            'Google did not return a sign-in token. Try again.',
             code: 'GOOGLE_NO_TOKEN',
           );
         }
