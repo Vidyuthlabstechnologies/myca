@@ -980,7 +980,7 @@ class _AskBarState extends State<_AskBar> {
     final message = _text.text.trim();
     if (message.isEmpty) return;
     _text.clear();
-    FocusScope.of(context).unfocus();
+    FocusManager.instance.primaryFocus?.unfocus();
     widget.onSubmit(message);
   }
 
@@ -1161,8 +1161,8 @@ class _WeekPanel extends StatelessWidget {
             for (final item in items.take(6))
               RowCard(
                 leading: TintTile(tint: item['overdue'] == true ? Tint.urgent : Tint.taxes, mark: item['overdue'] == true ? Mark.urgent : Mark.comingUp),
-                title: _title(context, item, s),
-                subtitle: '${item['detail'] ?? ''}',
+                title: humanDates(_title(context, item, s)),
+                subtitle: humanDates('${item['detail'] ?? ''}'),
               ),
           ],
         ),

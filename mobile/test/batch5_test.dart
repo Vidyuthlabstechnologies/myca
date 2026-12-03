@@ -26,7 +26,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('THIS WEEK · 1 OVERDUE'), findsOneWidget);
     expect(find.text('Gujarat Weaves owes ₹2,77,600.00 on INV-0002'), findsOneWidget);
-    expect(find.text('GSTR-1 (monthly) for 2026-09'), findsOneWidget);
+    expect(find.text('GSTR-1 (monthly) for September 2026'), findsOneWidget);
   });
 
   testWidgets('a QRMP business saves the quarterly GSTR-1 and the IFF, and the year can be closed from Taxes', (tester) async {
