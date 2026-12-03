@@ -289,11 +289,11 @@ class _StepCard extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 2),
                 child: line.amount == null
-                    ? Text(line.label, style: line.strong ? text.titleMedium : text.bodyMedium)
+                    ? Text(humanDates(line.label), style: line.strong ? text.titleMedium : text.bodyMedium)
                     : AmountRow(
                         align: CrossAxisAlignment.start,
                         start: Text(
-                          line.label,
+                          humanDates(line.label),
                           style: line.strong ? text.titleMedium : text.bodyMedium,
                         ),
                         amount: rupees(line.amount!),
@@ -304,7 +304,7 @@ class _StepCard extends StatelessWidget {
           ],
           if (open) ...[
             const SizedBox(height: 10),
-            Text(step.explain, style: text.bodySmall),
+            Text(humanDates(step.explain), style: text.bodySmall),
             const SizedBox(height: 14),
             Text(step.question, style: text.titleMedium),
             const SizedBox(height: 10),
