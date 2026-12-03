@@ -158,6 +158,33 @@ void main() {
 }
 
 void sampleBooksFigures() {
+  test('what customers owe on sample books includes a sale just posted', () async {
+    final api = SampleBooksApi();
+    expect((await api.chat('Who owes me?')).reply, 'Customers owe you \u20b93,77,600.00 in all: Gujarat Weaves \u20b93,77,600.00. Nothing was recorded.');
+    await api.propose('create_invoice', {
+      'partyName': 'Gujarat Weaves',
+      'partyGstin': '24AAACG1234F1Z5',
+      'lines': [
+        {'qty': 1, 'rate': 1000, 'gstRate': 18},
+      ],
+    });
+    await api.confirm(SampleBooksApi.token);
+    expect((await api.chat('Who owes me?')).reply, 'Customers owe you \u20b93,78,780.00 in all: Gujarat Weaves \u20b93,78,780.00. Nothing was recorded.');
+
+    final check = (await api.query('books_check') as Map)['data'] as Map;
+    final owed = (check['findings'] as List).cast<Map>().firstWhere((finding) => finding['id'] == 'owed');
+    expect(owed['title'], 'Customers owe you \u20b93,78,780.00');
+    expect(owed['detail'], 'On 2 invoices. The largest is Gujarat Weaves.');
+
+    final period = (await api.query('business_summary', {'period': '2026-10'}) as Map)['data'] as Map;
+    final toYou = period['owedToYou'] as Map;
+    expect(toYou['total'], 378780);
+    expect(toYou['invoices'], 2);
+    expect(toYou['customers'], [
+      {'name': 'Gujarat Weaves', 'due': 378780, 'invoices': 2},
+    ]);
+  });
+
   test('a sale posted on sample books takes the next invoice number and moves the GST figures', () async {
     final api = SampleBooksApi();
     final args = {

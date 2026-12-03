@@ -1580,6 +1580,24 @@ class SampleBooksApi implements MycaApi {
 
   num _receivedOn(Map<String, Object?> invoice) => (invoice['receipts'] as List<Object?>? ?? const <Object?>[]).fold<num>(0, (sum, receipt) => sum + ((receipt as Map)['amount'] as num));
 
+  List<({String name, num due, int invoices})> _owedByCustomer() {
+    final owed = <String, ({num due, int invoices})>{};
+    for (final invoice in invoices) {
+      if (invoice['status'] == 'paid' || invoice['status'] == 'cancelled') continue;
+      final credited = creditNotes.where((note) => note['invoiceId'] == invoice['id']).fold<num>(0, (sum, note) => sum + (note['total'] as num? ?? 0));
+      final due = (invoice['total'] as num? ?? 0) - _receivedOn(invoice) - credited;
+      if (due <= 0.01) continue;
+      final name = '${invoice['partyName']}';
+      final before = owed[name] ?? (due: 0, invoices: 0);
+      owed[name] = (due: before.due + due, invoices: before.invoices + 1);
+    }
+    return [for (final entry in owed.entries) (name: entry.key, due: entry.value.due, invoices: entry.value.invoices)]..sort((a, b) => b.due.compareTo(a.due));
+  }
+
+  num get _owedTotal => _owedByCustomer().fold<num>(0, (sum, customer) => sum + customer.due);
+
+  int get _owedInvoices => _owedByCustomer().fold<int>(0, (sum, customer) => sum + customer.invoices);
+
   void _applyBankRule(Map<String, Object?> rule) {
     final then = rule['then'] as Map<String, Object?>;
     final contains = '${rule['contains'] ?? ''}'.toLowerCase();
@@ -1616,8 +1634,11 @@ class SampleBooksApi implements MycaApi {
   @override
   Future<ChatReply> chat(String message, {String lang = 'en'}) async {
     sent.add(message);
+    final owed = _owedByCustomer();
     return ChatReply.fromJson({
-      'reply': 'Customers owe you ₹3,77,600.00 in all: Gujarat Weaves ₹3,77,600.00. Nothing was recorded.',
+      'reply': owed.isEmpty
+          ? 'Nobody owes you anything right now. Nothing was recorded.'
+          : 'Customers owe you ${rupees(_owedTotal)} in all: ${owed.map((customer) => '${customer.name} ${rupees(customer.due)}').join(', ')}. Nothing was recorded.',
     });
   }
 
@@ -2509,13 +2530,14 @@ class SampleBooksApi implements MycaApi {
                 'detail': 'Tax of ₹100.00 on INV-0009.',
                 'action': 'taxes',
               },
-              {
-                'id': 'owed',
-                'severity': 'check',
-                'title': 'Customers owe you ₹3,77,600.00',
-                'detail': 'On 1 invoice. The largest is Gujarat Weaves.',
-                'action': 'sales',
-              },
+              if (_owedByCustomer().isNotEmpty)
+                {
+                  'id': 'owed',
+                  'severity': 'check',
+                  'title': 'Customers owe you ${rupees(_owedTotal)}',
+                  'detail': 'On $_owedInvoices ${_owedInvoices == 1 ? 'invoice' : 'invoices'}. The largest is ${_owedByCustomer().first.name}.',
+                  'action': 'sales',
+                },
               {
                 'id': 'ledger',
                 'severity': 'ok',
@@ -2676,10 +2698,10 @@ class SampleBooksApi implements MycaApi {
               'payroll': {'status': 'approved', 'employees': 1, 'gross': 30000, 'net': 28000, 'employerCost': 32375, 'paidOn': '2026-09-05'},
             },
             'owedToYou': {
-              'total': 377600,
-              'invoices': 1,
+              'total': _owedTotal,
+              'invoices': _owedInvoices,
               'customers': [
-                {'name': 'Gujarat Weaves', 'due': 377600, 'invoices': 1},
+                for (final customer in _owedByCustomer()) {'name': customer.name, 'due': customer.due, 'invoices': customer.invoices},
               ],
             },
             'owedBySuppliers': {
