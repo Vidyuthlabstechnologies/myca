@@ -189,6 +189,8 @@ class TourController extends ChangeNotifier {
   bool hidden = false;
   int popups = 0;
   bool get sheetOpen => popups > 0;
+  final coachReach = ValueNotifier<double>(0);
+  bool get coachBelow => coaching && !hidden && !sheetOpen && step.place != TourPlace.top;
   bool voiceUnavailable = false;
   final Future<void> Function(bool startBooks)? onFinished;
   final DateTime Function() _now;
@@ -257,9 +259,14 @@ class TourController extends ChangeNotifier {
   }
 
   void _routeChanged(int depth) {
+    final moved = _routes != depth;
     _routes = depth;
     if (!coaching) return;
-    if (index == 2 && depth > 0) _go(3);
+    if (index == 2 && depth > 0) {
+      _go(3);
+    } else if (moved) {
+      notifyListeners();
+    }
   }
 
   void _go(int to) {

@@ -1,8 +1,11 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myca/app_state.dart';
 import 'package:myca/main.dart';
 import 'package:myca/tour/sample_books_api.dart';
+import 'package:myca/tour/tour_coach.dart';
 import 'package:myca_design/myca_design.dart' show Bahi;
 
 import 'fake_api.dart';
@@ -63,6 +66,38 @@ void main() {
         final box = find.byType(TextField).hitTestable();
         expect(box, findsOneWidget, reason: step);
         expect(tester.getBottomLeft(find.text('End tour')).dy, lessThan(tester.getTopLeft(box).dy), reason: step);
+        if (step.contains('10 of')) {
+          await tester.tap(find.text('Next').last);
+          await settle(tester);
+        }
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+  for (final (scale, height) in [(1.0, 1920.0), (1.6, 2880.0)]) {
+    testWidgets('on a small phone the answer to the guide card question stays above the card, text at $scale', (tester) async {
+      tester.view.physicalSize = Size(1080, height);
+      tester.view.devicePixelRatio = 3;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(MycaApp(state: testState(FakeMycaApi(signedIn: true), onboarded: false)));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Take a 2-minute tour first'));
+      await tester.tap(find.text('Take a 2-minute tour first'));
+      await settle(tester);
+      for (final label in ['Show me around', 'Next', 'Skip ahead', 'Next', 'Next', 'Next']) {
+        await tester.tap(find.text(label).last);
+        await settle(tester);
+      }
+      expect(find.text('Bahi \u00b7 10 of 11'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'Who owes me?');
+      await tester.testTextInput.receiveAction(TextInputAction.send);
+      await settle(tester);
+      for (final step in ['Bahi \u00b7 10 of 11', 'Bahi \u00b7 11 of 11']) {
+        expect(find.text(step), findsOneWidget);
+        final report = find.text('Report this answer').last;
+        expect(tester.getBottomLeft(report).dy, lessThanOrEqualTo(tester.getRect(find.byType(TourCoach)).top), reason: step);
         if (step.contains('10 of')) {
           await tester.tap(find.text('Next').last);
           await settle(tester);
@@ -142,9 +177,9 @@ void main() {
     await tester.tap(find.text('Show me'));
     await settle(tester);
 
-    final say = find.textContaining('Type an amount');
-    AnimatedOpacity coachFade() => tester.widget<AnimatedOpacity>(find.ancestor(of: say, matching: find.byType(AnimatedOpacity)).first);
-    IgnorePointer coachTaps() => tester.widget<IgnorePointer>(find.ancestor(of: say, matching: find.byType(IgnorePointer)).first);
+    expect(find.textContaining('Type an amount'), findsOneWidget);
+    AnimatedOpacity coachFade() => tester.widget<AnimatedOpacity>(find.descendant(of: find.byType(TourCoach), matching: find.byType(AnimatedOpacity)).first);
+    IgnorePointer coachTaps() => tester.widget<IgnorePointer>(find.descendant(of: find.byType(TourCoach), matching: find.byType(IgnorePointer)).first);
     expect(coachFade().opacity, 1);
     expect(coachTaps().ignoring, isFalse);
 
@@ -188,6 +223,17 @@ void main() {
 }
 
 void sampleBooksFigures() {
+  test('every invoice the sample shop warns about is one of its invoices', () async {
+    final api = SampleBooksApi();
+    final held = {for (final invoice in api.invoices) '${invoice['id']}'};
+    for (final name in ['books_check', 'exceptions', 'gst_period_summary', 'daily_close', 'week_ahead', 'business_summary']) {
+      for (final args in <Map<String, Object?>>[{}, {'period': '2026-08'}, {'period': '2026-10'}]) {
+        final named = RegExp(r'INV-\d{4}').allMatches(jsonEncode(await api.query(name, args))).map((m) => m[0]!).toSet();
+        expect(named.difference(held), isEmpty, reason: '$name $args');
+      }
+    }
+  });
+
   test('the sample shop answers what it can and says so for anything else', () async {
     final api = SampleBooksApi();
     for (final asked in ['Who owes me?', 'How is business?', 'Dhanda kaisa chal raha hai?', 'Who should I chase?']) {
