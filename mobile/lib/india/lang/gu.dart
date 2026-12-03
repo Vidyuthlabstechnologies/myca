@@ -1245,6 +1245,7 @@ const gujarati = <String, String>{
   'Leave this business?': 'આ ધંધો છોડવો છે?',
   'Make {name} an owner?': '{name} ને માલિક બનાવવા છે?',
   'Make owner': 'માલિક બનાવો',
+  'This phone could not open {address}.': 'આ ફોન {address} ખોલી શક્યો નહીં.',
   'Dues and deadlines could not all be loaded.': 'કેટલીક બાકી રકમ અને તારીખો લોડ થઈ શકી નહીં.',
   'Pay-by dates and credit warnings could not all be checked.': 'ચુકવણીની છેલ્લી તારીખો અને ક્રેડિટની ચેતવણીઓ પૂરેપૂરી તપાસી શકાઈ નહીં.',
   'You lose access to these books at once.': 'તમે તરત આ ચોપડા જોઈ નહીં શકો.',

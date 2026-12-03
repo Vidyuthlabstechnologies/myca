@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../open_link.dart';
 import '../api/myca_api.dart';
 import '../app_state.dart';
 import '../cloud/cloud_session.dart';
@@ -110,7 +111,6 @@ class _PrivacyRightsScreenState extends State<PrivacyRightsScreen> {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final state = AppScope.of(context);
     final s = UaeStrings.of(context);
     final ae = uaeEdition(context);
     final kinds = ae ? UaeCloudStrings.privacyKinds : privacyRequestKinds;
@@ -134,7 +134,7 @@ class _PrivacyRightsScreenState extends State<PrivacyRightsScreen> {
                       contentPadding: EdgeInsets.zero,
                       title: Text(notice.grievance),
                       subtitle: grievanceEmail(notice.grievance).isEmpty ? null : Text(inText(context, 'Tap to write to them')),
-                      onTap: grievanceEmail(notice.grievance).isEmpty ? null : () => state.openLink(Uri(scheme: 'mailto', path: grievanceEmail(notice.grievance))),
+                      onTap: grievanceEmail(notice.grievance).isEmpty ? null : () => openOrSay(context, Uri(scheme: 'mailto', path: grievanceEmail(notice.grievance))),
                     ),
                   ListTile(
                     key: const ValueKey('rights.notice'),
@@ -150,7 +150,7 @@ class _PrivacyRightsScreenState extends State<PrivacyRightsScreen> {
                         contentPadding: EdgeInsets.zero,
                         title: Text(ae ? s.legalLink(key) : label),
                         trailing: Icon(Icons.open_in_new, semanticLabel: s.opensInBrowser),
-                        onTap: () => state.openLink(Uri.parse(notice.links[key]!)),
+                        onTap: () => openOrSay(context, Uri.parse(notice.links[key]!)),
                       ),
                 ],
               );

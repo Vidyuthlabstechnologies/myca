@@ -50,7 +50,9 @@ class _MigrationFlowState extends State<MigrationFlow> {
     final state = AppScope.of(context);
     if (!widget.bringMore) return state.finishMigration();
     final navigator = Navigator.of(context);
+    final route = ModalRoute.of(context);
     await state.refresh();
+    if (!(route?.isCurrent ?? false)) return;
     navigator.pop();
     navigator.push(
       MaterialPageRoute<void>(builder: (_) => const BooksCheckScreen()),

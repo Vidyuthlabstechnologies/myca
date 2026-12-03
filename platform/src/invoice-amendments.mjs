@@ -31,13 +31,32 @@ function snapshot(invoice) {
   };
 }
 
+const KEPT_ON_AMENDMENT = ['unit', 'sku', 'batch', 'expiry'];
+
+function originalLines(invoice, specs) {
+  const before = invoice.lines || [];
+  const found = specs.map((spec, index) => (before[index] && String(before[index].description) === spec.description ? index : -1));
+  specs.forEach((spec, index) => {
+    if (found[index] < 0) found[index] = before.findIndex((line, at) => !found.includes(at) && String(line.description) === spec.description);
+  });
+  return found.map((at) => before[at]);
+}
+
+function carriedFrom(original, gstRate) {
+  if (!original) return {};
+  const kept = KEPT_ON_AMENDMENT.filter((key) => String(original[key] ?? '') !== '').map((key) => [key, original[key]]);
+  if (gstRate === 0 && original.supply) kept.push(['supply', original.supply]);
+  return Object.fromEntries(kept);
+}
+
 function revisedLines(state, invoice, rawLines) {
   const specs = rawLines.map((line) => ({ description: String(line.description || 'Supply'), hsn: String(line.hsn ?? '').trim(), qty: Number(line.qty == null || line.qty === '' ? 1 : line.qty), rate: Number(line.rate), gstRate: Number(line.gstRate) }));
   if (specs.some((spec) => !Number.isFinite(spec.qty) || spec.qty <= 0 || !Number.isFinite(spec.rate) || spec.rate < 0 || !Number.isFinite(spec.gstRate))) return { error: 'BAD_LINE' };
-  const lines = specs.map((spec) => {
+  const originals = originalLines(invoice, specs);
+  const lines = specs.map((spec, index) => {
     const taxable = round2(spec.qty * spec.rate);
     const split = invoice.zeroRated ? { intra: false, cgst: 0, sgst: 0, igst: 0, tax: 0 } : gstSplit({ taxable, rate: spec.gstRate, supplierState: invoice.registrationState || state.company.state, partyState: invoice.placeOfSupply || invoice.partyState, interState: invoice.supplyType === 'SEZWP' });
-    return { description: spec.description, hsn: spec.hsn, qty: spec.qty, rate: spec.rate, gstRate: spec.gstRate, taxable, ...split, amount: round2(taxable + split.tax) };
+    return { description: spec.description, hsn: spec.hsn, qty: spec.qty, ...carriedFrom(originals[index], spec.gstRate), rate: spec.rate, gstRate: spec.gstRate, taxable, ...split, amount: round2(taxable + split.tax) };
   });
   const sum = (key) => round2(lines.reduce((total, line) => total + Number(line[key] || 0), 0));
   const taxable = sum('taxable');

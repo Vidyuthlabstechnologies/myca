@@ -115,6 +115,7 @@ const hiPeople = <String, String>{
   'Leave this business?': 'यह कारोबार छोड़ें?',
   'Make {name} an owner?': '{name} को मालिक बनाएँ?',
   'Make owner': 'मालिक बनाएँ',
+  'This phone could not open {address}.': 'यह फ़ोन {address} नहीं खोल सका।',
   'Dues and deadlines could not all be loaded.': 'कुछ बकाया और तारीखें लोड नहीं हो पाईं।',
   'Pay-by dates and credit warnings could not all be checked.': 'भुगतान की आखिरी तारीखें और क्रेडिट चेतावनियाँ पूरी जाँची नहीं जा सकीं।',
   'You lose access to these books at once.': 'आप तुरंत इन खातों को नहीं देख पाएँगे।',
