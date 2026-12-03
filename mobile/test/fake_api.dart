@@ -2083,6 +2083,7 @@ class FakeMycaApi implements MycaApi {
             'day': '2026-10-05',
             'status': 'needs you',
             'needsYou': ['Bank statement current', 'Settlements matched to the bank'],
+            'problems': {'Bank statement current': 'No recent bank balance', 'Settlements matched to the bank': 'Settlements do not match the bank'},
             'checklist': [
               {'item': 'Sales posted', 'ok': true, 'detail': '2 today, 14 this month'},
               {'item': 'Purchases and expenses posted', 'ok': true, 'detail': '1 today, 9 this month'},

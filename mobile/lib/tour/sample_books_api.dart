@@ -1631,9 +1631,16 @@ class SampleBooksApi implements MycaApi {
     });
   }
 
+  static final _asksWhatIsOwed = RegExp(r'\bwho owes\b|\bowes? (me|us)\b|\bcustomers? owe|\bchase\b|how is business|\bdhanda\b', caseSensitive: false);
+
   @override
   Future<ChatReply> chat(String message, {String lang = 'en'}) async {
     sent.add(message);
+    if (!_asksWhatIsOwed.hasMatch(message)) {
+      return ChatReply.fromJson({
+        'reply': 'This is the sample shop, so here I can only tell you who owes it money. Try "Who owes me?". In your own books you can ask the rest. Nothing was recorded.',
+      });
+    }
     final owed = _owedByCustomer();
     return ChatReply.fromJson({
       'reply': owed.isEmpty

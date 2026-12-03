@@ -105,6 +105,21 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final language in indiaOfferedLanguages.where((language) => language.code != 'en')) {
+    testWidgets('on a ${language.englishName} phone the daily close titles are in ${language.englishName}', (tester) async {
+      tester.platformDispatcher.localesTestValue = [language.locale];
+      addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+      await tester.pumpWidget(MycaApp(state: testState(FakeMycaApi(signedIn: true))));
+      await tester.pumpAndSettle();
+      for (final title in ['No recent bank balance', 'Settlements do not match the bank']) {
+        expect(language.table[title], isNotNull, reason: title);
+        await tester.dragUntilVisible(find.text(language.table[title]!), find.byType(Scrollable).first, const Offset(0, -200));
+        expect(find.text(title), findsNothing);
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('an English phone keeps English', (tester) async {
     await tester.pumpWidget(MycaApp(state: testState(FakeMycaApi(signedIn: true))));
     await tester.pumpAndSettle();
