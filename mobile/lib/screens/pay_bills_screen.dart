@@ -78,6 +78,11 @@ class _PayBillsScreenState extends State<PayBillsScreen> with ProposalFlow {
           if (snap.connectionState != ConnectionState.done) {
             return const Center(child: CircularProgressIndicator());
           }
+          if (snap.hasError) {
+            return LoadFailed(onRetry: () => setState(() {
+              _run = _load();
+            }));
+          }
           final run = snap.data;
           if (run == null) {
             return EmptyNote(text: inText(context, 'The payment run could not be worked out.'));

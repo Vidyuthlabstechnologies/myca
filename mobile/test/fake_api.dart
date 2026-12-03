@@ -86,6 +86,7 @@ class FakeMycaApi implements MycaApi {
   final sent = <String>[];
   final confirmed = <String>[];
   final queries = <String>[];
+  final failingQueries = <String>{};
   final companyUpdates = <Map<String, String>>[];
   int discards = 0;
   final proposals = <Proposal>[];
@@ -1625,6 +1626,7 @@ class FakeMycaApi implements MycaApi {
   ]) async {
     queries.add(name);
     queryArgs.add(QueryCall(name, args));
+    if (failingQueries.contains(name)) throw const MycaApiException('Cannot reach MyCA. Check your connection and try again.', code: 'UNREACHABLE');
     switch (name) {
       case 'profit_and_loss':
         return {
