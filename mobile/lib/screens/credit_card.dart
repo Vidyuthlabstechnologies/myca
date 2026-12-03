@@ -43,6 +43,14 @@ class _CreditCardState extends State<CreditCard> {
     }
   }
 
+  void _retry() {
+    final next = _load();
+    setState(() {
+      _check = next;
+      _note = '';
+    });
+  }
+
   Future<CreditCheck?> _load() async => CreditCheck.fromTool(
     await AppScope.of(
       context,
@@ -213,14 +221,20 @@ class _CreditCardState extends State<CreditCard> {
                 style: text.labelSmall,
               ),
               const SizedBox(height: 8),
-              if (check == null)
+              if (check == null) ...[
                 Text(
                   state.connectionState == ConnectionState.done
                       ? inText(context, 'Could not check.')
                       : inText(context, 'Checking…'),
                   style: text.bodyMedium,
-                )
-              else if (check.bills == 0)
+                ),
+                if (state.connectionState == ConnectionState.done)
+                  TextButton(
+                    key: const Key('credit.retry'),
+                    onPressed: _retry,
+                    child: Text(inText(context, 'Try again')),
+                  ),
+              ] else if (check.bills == 0)
                 Text(
                   inText(context, 'No purchase bills with GST in this month.'),
                   style: text.bodyLarge,

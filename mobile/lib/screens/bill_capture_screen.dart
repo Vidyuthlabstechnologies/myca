@@ -58,10 +58,7 @@ class _BillCaptureScreenState extends State<BillCaptureScreen> with ProposalFlow
 
   Future<void> _pick() async {
     final state = AppScope.of(context);
-    setState(() {
-      _note = '';
-      _read = null;
-    });
+    setState(() => _note = '');
     final picked = await state.pickAnyFile();
     if (picked == null || !mounted) return;
     await _readFile(picked);

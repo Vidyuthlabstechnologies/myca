@@ -27,7 +27,13 @@ class _StockAlertsScreenState extends State<StockAlertsScreen> {
       final data = loadedData(await AppScope.of(context).api.query('stock_alerts', const {}));
       if (mounted) setState(() => _data = data);
     } on MycaApiException catch (err) {
-      if (mounted) setState(() => _message = err.message.isEmpty ? inText(context, 'Could not load.') : err.message);
+      if (!mounted) return;
+      final said = err.message.isEmpty ? inText(context, 'Could not load.') : err.message;
+      if (_data != null) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(said)));
+      } else {
+        setState(() => _message = said);
+      }
     }
   }
 
