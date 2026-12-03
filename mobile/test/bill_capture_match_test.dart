@@ -36,7 +36,7 @@ void main() {
     await tester.pumpAndSettle();
     await _readBill(tester);
 
-    expect(find.text('This looks like expense EXP-0003 already in the books: ₹2,500.00 to HP Petrol Pump on 2026-10-17'), findsOneWidget);
+    expect(find.text('This looks like expense EXP-0003 already in the books: ₹2,500.00 to HP Petrol Pump on 17 Oct 2026'), findsOneWidget);
     expect(find.text('Preview the purchase'), findsNothing);
     await tester.tap(find.text('Attach to EXP-0003'));
     await tester.pumpAndSettle();
