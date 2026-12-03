@@ -323,19 +323,24 @@ class _CaThreadScreenState extends State<CaThreadScreen> {
     super.dispose();
   }
 
-  Future<void> _run(String tool, Map<String, Object?> args) async {
+  Future<bool> _run(String tool, Map<String, Object?> args) async {
     final api = AppScope.of(context).api;
     setState(() {
       _busy = true;
       _note = '';
     });
     var note = '';
+    var posted = false;
     try {
       final held = await api.propose(tool, args);
       final preview = held.preview;
-      note = preview == null
-          ? held.reply
-          : (await api.confirm(preview.token)).reply;
+      if (preview == null) {
+        note = held.reply;
+      } else {
+        final done = await api.confirm(preview.token);
+        note = done.reply;
+        posted = done.posted;
+      }
       final fresh = caRequestsFrom(
         await api.query('list_ca_requests', {'status': 'all'}),
       );
@@ -344,19 +349,20 @@ class _CaThreadScreenState extends State<CaThreadScreen> {
     } on MycaApiException catch (err) {
       note = err.message;
     }
-    if (!mounted) return;
+    if (!mounted) return posted;
     setState(() {
       _busy = false;
       _note = note;
     });
+    return posted;
   }
 
   Future<void> _send() async {
     final text = _reply.text.trim();
     if (text.isEmpty) return;
     FocusScope.of(context).unfocus();
-    _reply.clear();
-    await _run('reply_ca', {'id': _request.id, 'text': text});
+    final posted = await _run('reply_ca', {'id': _request.id, 'text': text});
+    if (posted && mounted && _reply.text.trim() == text) _reply.clear();
   }
 
   Future<void> _copy() async {

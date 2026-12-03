@@ -14,6 +14,12 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'payroll_screen.dart';
 
+bool _inIndia(BuildContext context) => (AppScope.of(context).snapshot?.company.country ?? 'IN') == 'IN';
+
+String _listNote(BuildContext context, String note) => note == 'Monthly pay before any deduction. Provident fund, state insurance, professional tax and TDS are worked out in the month’s payroll.'
+    ? inText(context, 'Monthly pay before any deduction. Provident fund, state insurance, professional tax and TDS are worked out in the month’s payroll.')
+    : note;
+
 class EmployeesScreen extends StatefulWidget {
   const EmployeesScreen({super.key});
 
@@ -82,7 +88,7 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
                 style: text.titleMedium,
               ),
               const SizedBox(height: 4),
-              Text(list.note, style: text.bodySmall),
+              Text(_listNote(context, list.note), style: text.bodySmall),
               const SizedBox(height: 16),
               if (current.isNotEmpty) ...[
                 SizedBox(
@@ -242,8 +248,9 @@ class _EmployeeBankScreenState extends State<EmployeeBankScreen> with ProposalFl
     final account = _account.text.replaceAll(' ', '');
     final ifsc = _ifsc.text.replaceAll(' ', '').toUpperCase();
     if (!RegExp(r'^[0-9]{9,18}$').hasMatch(account)) return setState(() => _error = inText(context, 'Enter the account number: 9 to 18 digits.'));
-    if (!RegExp(r'^[A-Z]{4}0[A-Z0-9]{6}$').hasMatch(ifsc) && !RegExp(r'^[0-9]{9}$').hasMatch(ifsc)) {
-      return setState(() => _error = inText(context, 'Enter the IFSC (11 characters, like HDFC0001234) or a 9-digit US routing number.'));
+    final india = _inIndia(context);
+    if (!RegExp(r'^[A-Z]{4}0[A-Z0-9]{6}$').hasMatch(ifsc) && (india || !RegExp(r'^[0-9]{9}$').hasMatch(ifsc))) {
+      return setState(() => _error = india ? inText(context, 'Enter the IFSC (11 characters, like HDFC0001234).') : inText(context, 'Enter the IFSC (11 characters, like HDFC0001234) or a 9-digit US routing number.'));
     }
     setState(() => _error = '');
     await propose(inFormat(context, 'Pay {name} into account ending {last}', {'name': widget.employee.name, 'last': account.substring(account.length - 4)}), 'set_employee_bank', {
@@ -590,7 +597,11 @@ class _EmployeeFormScreenState extends State<EmployeeFormScreen>
                       ),
                   ],
                   Text(
-                    inText(context, 'Records only. No payroll is run and no deduction is worked out yet.'),
+                    widget.leaving
+                        ? inText(context, 'No final settlement is worked out.')
+                        : _inIndia(context)
+                        ? inText(context, 'Saving this posts nothing to the books. Deductions are worked out in the month’s payroll.')
+                        : 'Saving this posts nothing to the books.',
                     style: text.bodySmall,
                   ),
                   if (_error.isNotEmpty) ...[

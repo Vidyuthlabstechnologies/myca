@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../uae/uae_cloud_strings.dart';
 import '../uae/uae_edition.dart';
 import '../uae/uae_strings.dart';
+import '../widgets.dart';
 import 'privacy_notice_screen.dart';
 
 const privacyRequestKinds = ['access', 'correction', 'erasure', 'withdraw', 'nominate', 'grievance'];
@@ -170,7 +171,7 @@ class _PrivacyRightsScreenState extends State<PrivacyRightsScreen> {
           FutureBuilder<List<PrivacyRequest>>(
             future: _requests,
             builder: (context, snap) {
-              if (snap.hasError) return Text(s.requestsNotLoaded, style: text.bodyMedium?.copyWith(color: paletteOf(context).danger));
+              if (snap.connectionState == ConnectionState.done && snap.hasError) return LoadFailed(message: s.requestsNotLoaded, onRetry: _reload);
               final rows = snap.data;
               if (rows == null) return const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator()));
               if (rows.isEmpty) return Text(s.noneYet, style: text.bodyMedium);

@@ -30,10 +30,12 @@ void main() {
         find.text('1 employee, ₹25,000.00 a month before deductions.'),
         findsOneWidget,
       );
-      expect(find.textContaining('not worked out yet'), findsOneWidget);
+      expect(find.textContaining('worked out in the month’s payroll'), findsOneWidget);
 
       await tester.tap(find.text('Add employee'));
       await tester.pumpAndSettle();
+      expect(find.text('Saving this posts nothing to the books. Deductions are worked out in the month’s payroll.'), findsOneWidget);
+      expect(find.textContaining('No payroll is run'), findsNothing);
       await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Meena');
       await tester.enterText(find.widgetWithText(TextField, 'Basic'), '15000');
       await tester.enterText(
@@ -150,4 +152,24 @@ void main() {
       expect(find.text('Left 5 October 2026'), findsOneWidget);
     },
   );
+
+  testWidgets('an India salary account is not saved with a 9-digit routing number', (tester) async {
+    final api = FakeMycaApi(signedIn: true);
+    await openEmployees(tester, api);
+    await tester.tap(find.text('Ravi Kumar'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Bank account for salary'));
+    await tester.tap(find.text('Bank account for salary'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Account number'), '123456789012');
+    await tester.enterText(find.widgetWithText(TextField, 'IFSC'), '021000021');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter the IFSC (11 characters, like HDFC0001234).'), findsOneWidget);
+    expect(api.proposals, isEmpty);
+    await tester.enterText(find.widgetWithText(TextField, 'IFSC'), 'hdfc0001234');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(api.proposals.last.args, {'id': 'EMP-0001', 'bankAccount': '123456789012', 'ifsc': 'HDFC0001234'});
+  });
 }

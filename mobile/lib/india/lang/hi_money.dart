@@ -94,6 +94,7 @@ const hiMoney = <String, String>{
   'GST rate % (optional)': 'GST दर % (ज़रूरी नहीं)',
   'Say which SKU.': 'कौन-सा SKU, बताएँ।',
   'The cost is the landed price per unit.': 'लागत यानी हर पीस का पहुँच भाव (सब खर्च जोड़कर)।',
+  'Enter the GST rate as a number, for example 18.': 'GST दर अंकों में डालें, जैसे 18।',
   'Cost of {sku} is ₹{cost}': '{sku} की लागत ₹{cost} है',
 
   'GST registrations': 'GST रजिस्ट्रेशन',

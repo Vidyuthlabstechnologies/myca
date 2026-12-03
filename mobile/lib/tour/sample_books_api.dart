@@ -2967,7 +2967,7 @@ class SampleBooksApi implements MycaApi {
           'data': {
             'employees': employees,
             'monthlyTotal': active.fold<num>(0, (sum, e) => sum + (e['monthly'] as num)),
-            'note': 'Monthly pay before any deduction. Provident fund, state insurance, professional tax and TDS are not worked out yet.',
+            'note': 'Monthly pay before any deduction. Provident fund, state insurance, professional tax and TDS are worked out in the month’s payroll.',
           },
         };
       case 'payment_run':

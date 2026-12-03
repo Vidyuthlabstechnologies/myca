@@ -105,7 +105,13 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> with ProposalFlow
       );
 
   Future<void> _showMoves(String sku, String location) async {
-    final data = toolData(await api.query('stock_moves', {'sku': sku, 'location': location}));
+    final Map<String, dynamic> data;
+    try {
+      data = toolData(await api.query('stock_moves', {'sku': sku, 'location': location}));
+    } on MycaApiException catch (err) {
+      if (mounted) setState(() => entries.add(ThreadEntry(text: err.message, tone: BubbleTone.problem)));
+      return;
+    }
     if (!mounted) return;
     final moves = _maps(data['moves']);
     await showMycaSheet<void>(
@@ -468,6 +474,7 @@ class _CostSheetState extends State<_CostSheet> {
     if (sku.isEmpty) return setState(() => _error = inText(context, 'Say which SKU.'));
     if (cost == null || cost < 0) return setState(() => _error = inText(context, 'The cost is the landed price per unit.'));
     final rate = _rate.text.trim().isEmpty ? null : num.tryParse(_rate.text.replaceAll('%', '').trim());
+    if (rate == null && _rate.text.trim().isNotEmpty) return setState(() => _error = inText(context, 'Enter the GST rate as a number, for example 18.'));
     Navigator.of(context).pop(_CostDraft(sku: sku, cost: cost, gstRate: rate, hsn: _hsn.text.trim()));
   }
 

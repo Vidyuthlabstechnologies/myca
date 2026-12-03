@@ -1,6 +1,7 @@
 import { planEmployee, planSalaryChange, planLeaving, planEmployeeBank } from './employees.mjs';
 import { planApproval, planSalaryPayment, payrollWords } from './payroll.mjs';
 import { money } from './confirm-words.mjs';
+import { countryOf } from './country.mjs';
 import { planAdjustment } from './payroll-adjustments.mjs';
 
 const EMPLOYEE_REASONS = {
@@ -23,7 +24,7 @@ const EMPLOYEE_REASONS = {
   AFTER_LEAVING: (p) => `That is after they left on ${p.leftOn}.`,
   ALREADY_LEFT: (p) => `They are already recorded as having left on ${p.leftOn}.`,
   BAD_BANK_ACCOUNT: () => 'An account number is 9 to 18 digits.',
-  BAD_IFSC: () => 'An IFSC is 11 characters, like HDFC0001234, or a US routing number is 9 digits.',
+  BAD_IFSC: (p, args, state) => (countryOf(state) === 'IN' ? 'An IFSC is 11 characters, like HDFC0001234.' : 'An IFSC is 11 characters, like HDFC0001234, or a US routing number is 9 digits.'),
   BANK_DETAILS_REQUIRED: () => 'Give both the account number and the IFSC.',
 };
 
@@ -38,16 +39,16 @@ const ADJUSTMENT_REASONS = {
   BAD_AMOUNT: (p) => p.hint || `${p.name} needs an amount of zero or more.`,
 };
 
-function employeeBlocked(plan) {
+function employeeBlocked(plan, state) {
   const reason = ADJUSTMENT_REASONS[plan.error] || EMPLOYEE_REASONS[plan.error];
-  return { blockers: [reason ? reason(plan) : plan.error], summary: '', effects: [], figures: {} };
+  return { blockers: [reason ? reason(plan, {}, state) : plan.error], summary: '', effects: [], figures: {} };
 }
 
 function partsOf(components) {
   return components.map((item) => `${item.name} ${money(item.amount)}`).join(' + ');
 }
 
-const NO_PAYROLL = 'Nothing is posted to the books and no payroll is run. Deductions are not worked out yet.';
+const postsNothing = (state) => (countryOf(state) === 'IN' ? 'Nothing is posted to the books now. Deductions are worked out in the month’s payroll.' : 'Nothing is posted to the books now.');
 
 const PAYROLL_REASONS = {
   SALARIES_PRIVATE: () => 'Only the owner runs payroll.',
@@ -95,32 +96,32 @@ export function salaryPaymentPreview(state, args) {
 
 export function employeePreview(state, args) {
   const plan = planEmployee(state, args);
-  if (!plan.ok) return employeeBlocked(plan);
+  if (!plan.ok) return employeeBlocked(plan, state);
   const e = plan.employee;
   const pay = e.salary[0];
   const flags = [e.pfMember ? 'in provident fund' : '', e.esiMember ? 'in state insurance' : '', e.taxRegime ? `${e.taxRegime} tax regime` : ''].filter(Boolean);
   return {
     blockers: [],
     summary: `Add ${e.name}${e.designation ? `, ${e.designation},` : ''} joined ${e.joinedOn}, at ${money(pay.monthly)} a month${pay.components.length > 1 ? ` (${partsOf(pay.components)})` : ''}.${flags.length ? ` ${flags.join(', ')}.` : ''}`,
-    effects: [NO_PAYROLL, 'Only the owner sees salaries.'],
+    effects: [postsNothing(state), 'Only the owner sees salaries.'],
     figures: { monthly: pay.monthly, joinedOn: e.joinedOn },
   };
 }
 
 export function salaryChangePreview(state, args) {
   const plan = planSalaryChange(state, args);
-  if (!plan.ok) return employeeBlocked(plan);
+  if (!plan.ok) return employeeBlocked(plan, state);
   return {
     blockers: [],
     summary: `${plan.employee.name}: ${money(plan.row.monthly)} a month from ${plan.row.from}${plan.before ? `, was ${money(plan.before.monthly)}` : ''}.`,
-    effects: ['Earlier months keep the salary they had.', NO_PAYROLL],
+    effects: ['Earlier months keep the salary they had.', postsNothing(state)],
     figures: { monthly: plan.row.monthly, from: plan.row.from, was: plan.before?.monthly ?? null },
   };
 }
 
 export function leavingPreview(state, args) {
   const plan = planLeaving(state, args);
-  if (!plan.ok) return employeeBlocked(plan);
+  if (!plan.ok) return employeeBlocked(plan, state);
   return {
     blockers: [],
     summary: `${plan.employee.name} left; last day ${plan.leftOn}.`,
@@ -131,7 +132,7 @@ export function leavingPreview(state, args) {
 
 export function employeeBankPreview(state, args) {
   const planned = planEmployeeBank(state, args);
-  if (!planned.ok) return employeeBlocked(planned);
+  if (!planned.ok) return employeeBlocked(planned, state);
   return {
     blockers: [],
     summary: `Pay ${planned.employee.name} (${planned.employee.id}) into account ending ${planned.bankAccount.slice(-4)}, ${planned.ifsc}.`,
@@ -142,7 +143,7 @@ export function employeeBankPreview(state, args) {
 
 export function payrollAdjustmentPreview(state, args) {
   const plan = planAdjustment(state, args);
-  if (!plan.ok) return employeeBlocked(plan);
+  if (!plan.ok) return employeeBlocked(plan, state);
   const next = plan.next;
   const parts = [
     next.lopDays ? `${next.lopDays} ${next.lopDays === 1 ? 'day' : 'days'} loss of pay` : '',

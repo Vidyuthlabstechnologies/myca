@@ -146,14 +146,9 @@ class _ConnectorsScreenState extends State<ConnectorsScreen> {
         ],
       ),
       body: list == null
-          ? Center(
-              child: _error.isEmpty
-                  ? const CircularProgressIndicator()
-                  : Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(_error, textAlign: TextAlign.center, style: text.bodyMedium?.copyWith(color: Palette.danger)),
-                    ),
-            )
+          ? _error.isEmpty
+              ? const Center(child: CircularProgressIndicator())
+              : LoadFailed(message: _error, onRetry: _reload)
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
               children: [

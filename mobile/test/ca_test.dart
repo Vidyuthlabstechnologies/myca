@@ -158,4 +158,23 @@ void main() {
     expect(api.discards, 1);
     expect(api.caRequests.length, 1);
   });
+
+  testWidgets('a reply that could not be sent stays in the box to send again', (tester) async {
+    final api = FakeMycaApi(signedIn: true)..failingProposals.add('reply_ca');
+    await openHome(tester, api);
+    final request = caRequestsFrom(await api.query('list_ca_requests')).single;
+    tester.state<NavigatorState>(find.byType(Navigator).first).push(MaterialPageRoute<void>(builder: (_) => CaThreadScreen(request: request)));
+    await tester.pumpAndSettle();
+    final box = find.widgetWithText(TextField, 'Reply');
+    await tester.enterText(box, 'The goods went by road.');
+    await tester.tap(find.text('Send'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cannot reach MyCA. Check your connection and try again.'), findsOneWidget);
+    expect(tester.widget<TextField>(find.byType(TextField).last).controller!.text, 'The goods went by road.');
+    api.failingProposals.clear();
+    await tester.tap(find.text('Send'));
+    await tester.pumpAndSettle();
+    expect(api.proposals.last.args, {'id': request.id, 'text': 'The goods went by road.'});
+    expect(tester.widget<TextField>(find.byType(TextField).last).controller!.text, isEmpty);
+  });
 }

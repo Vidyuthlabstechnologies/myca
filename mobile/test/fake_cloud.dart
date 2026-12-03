@@ -49,6 +49,7 @@ class FakeCloud {
   final taxjarLookups = <Map<String, dynamic>>[];
   int connectorSyncs = 0;
   bool gstPortalAvailable = true;
+  bool gstPortalSessionEnds = false;
   final gstPortalSessions = <String, Map<String, Object?>>{};
   final gstr1Steps = <Map<String, dynamic>>[];
   final gstr3bSteps = <Map<String, dynamic>>[];
@@ -105,6 +106,7 @@ class FakeCloud {
   int referralInvited = 0;
   bool crashServerDown = false;
   int membersFailures = 0;
+  final downPaths = <String>{};
   bool noticeAccepted = true;
   bool phoneOn = true;
   bool googleOn = true;
@@ -179,6 +181,7 @@ class FakeCloud {
 
   Future<http.Response> _handle(http.Request request) async {
     final path = request.url.path;
+    if (request.method == 'GET' && downPaths.any(path.endsWith)) return _json(503, {'ok': false, 'error': 'UNAVAILABLE'});
     requests.add('${request.method} $path');
     final body = request.body.isEmpty ? <String, dynamic>{} : (jsonDecode(request.body) as Map).cast<String, dynamic>();
 
@@ -677,6 +680,11 @@ class FakeCloud {
         (path.endsWith('gstr3b') ? gstr3bSteps : gstr1Steps).add({...body, 'refused': true});
         return _json(200, {'ok': false, 'error': 'CA_APPROVAL_REQUIRED'});
       }
+    }
+    if (path == '$books/gst-gstr1' && request.method == 'POST' && gstPortalSessionEnds) {
+      final gstin = '${body['gstin']}';
+      gstPortalSessions[gstin] = {...gstPortalSessions[gstin]!, 'connected': false, 'needsReconnect': true};
+      return _json(200, {'ok': false, 'error': 'GST_PORTAL_SESSION_ENDED'});
     }
     if (path == '$books/gst-gstr1' && request.method == 'POST') {
       gstr1Steps.add(body);

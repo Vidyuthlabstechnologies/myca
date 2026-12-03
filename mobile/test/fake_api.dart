@@ -86,6 +86,8 @@ class FakeMycaApi implements MycaApi {
   final sent = <String>[];
   final confirmed = <String>[];
   final queries = <String>[];
+  final failingQueries = <String>{};
+  final failingProposals = <String>{};
   final companyUpdates = <Map<String, String>>[];
   int discards = 0;
   final proposals = <Proposal>[];
@@ -695,6 +697,7 @@ class FakeMycaApi implements MycaApi {
 
   @override
   Future<ChatReply> propose(String name, Map<String, Object?> args) async {
+    if (failingProposals.contains(name)) throw const MycaApiException('Cannot reach MyCA. Check your connection and try again.', code: 'UNREACHABLE');
     final proposal = Proposal(name, args);
     proposals.add(proposal);
     if (name == 'create_invoice' && args['partyName'] == 'Blocked Party') {
@@ -1625,6 +1628,7 @@ class FakeMycaApi implements MycaApi {
   ]) async {
     queries.add(name);
     queryArgs.add(QueryCall(name, args));
+    if (failingQueries.contains(name)) throw const MycaApiException('Cannot reach MyCA. Check your connection and try again.', code: 'UNREACHABLE');
     switch (name) {
       case 'profit_and_loss':
         return {
@@ -2953,7 +2957,7 @@ class FakeMycaApi implements MycaApi {
           'data': {
             'employees': employees,
             'monthlyTotal': active.fold<num>(0, (sum, e) => sum + (e['monthly'] as num)),
-            'note': 'Monthly pay before any deduction. Provident fund, state insurance, professional tax and TDS are not worked out yet.',
+            'note': 'Monthly pay before any deduction. Provident fund, state insurance, professional tax and TDS are worked out in the month’s payroll.',
           },
         };
       case 'payment_run':

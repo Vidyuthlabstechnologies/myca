@@ -27,7 +27,7 @@ test('an employee is added with a salary in parts; nothing is posted and no dedu
   const preview = previewOf(state, 'add_employee', RAVI);
   assert.deepEqual(preview.blockers, []);
   assert.match(preview.summary, /^Add Ravi Kumar, Store manager, joined 2026-09-01, at ₹25,000(\.00)? a month \(Basic ₹15,000(\.00)? \+ HRA ₹6,000(\.00)? \+ Special allowance ₹4,000(\.00)?\)\. in provident fund, new tax regime\.$/);
-  assert.match(preview.effects.join(' '), /no payroll is run\. Deductions are not worked out yet/);
+  assert.match(preview.effects.join(' '), /Nothing is posted to the books now/);
   const out = await runTool(state, 'add_employee', RAVI);
   assert.equal(out.ok, true, JSON.stringify(out));
   assert.equal(out.employee.id, 'EMP-0001');
@@ -36,7 +36,7 @@ test('an employee is added with a salary in parts; nothing is posted and no dedu
   assert.equal(JSON.stringify(listAccounts(state.ledger)), ledgerBefore);
   const listed = await runTool(state, 'list_employees', { today: '2026-10-07' });
   assert.equal(listed.data.monthlyTotal, 25000);
-  assert.match(listed.data.note, /not worked out yet/);
+  assert.match(listed.data.note, /worked out in the month’s payroll/);
 });
 
 test('a salary change is dated: earlier months keep their salary, and a later list shows the new one', async () => {

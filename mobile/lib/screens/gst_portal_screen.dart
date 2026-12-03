@@ -52,6 +52,7 @@ class _GstPortalScreenState extends State<GstPortalScreen> {
   bool _loaded = false;
   bool _paid = false;
   bool _liabilityRead = false;
+  bool _sessionEnded = false;
   String _taxLine = '';
 
   bool get _is3b => widget.form == 'gstr3b';
@@ -137,10 +138,12 @@ class _GstPortalScreenState extends State<GstPortalScreen> {
       _busy = doing;
       _error = '';
       _note = '';
+      _sessionEnded = false;
     });
     try {
       return await action();
     } on MycaApiException catch (err) {
+      _sessionEnded = err.code == 'GST_PORTAL_SESSION_ENDED';
       if (mounted) setState(() => _error = err.message);
       return null;
     } finally {
@@ -214,7 +217,7 @@ class _GstPortalScreenState extends State<GstPortalScreen> {
       }
       return null;
     }
-    if (out == null && _error.contains('session ended')) await _reload();
+    if (out == null && _sessionEnded && mounted) await _reload();
     return out;
   }
 

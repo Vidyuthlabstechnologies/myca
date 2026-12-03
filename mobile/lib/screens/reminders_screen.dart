@@ -300,7 +300,9 @@ class _RemindersScreenState extends State<RemindersScreen> with ProposalFlow {
                 return ListView(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                   children: [
-                    if (state.connectionState == ConnectionState.done &&
+                    if (state.connectionState == ConnectionState.done && state.hasError)
+                      LoadFailed(onRetry: _reload)
+                    else if (state.connectionState == ConnectionState.done &&
                         reminders.isEmpty &&
                         entries.isEmpty)
                       EmptyNote(text: s.noReminders),
