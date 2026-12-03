@@ -104,6 +104,7 @@ class FakeCloud {
   final claimedCodes = <String>[];
   int referralInvited = 0;
   bool crashServerDown = false;
+  int membersFailures = 0;
   bool noticeAccepted = true;
   bool phoneOn = true;
   bool googleOn = true;
@@ -527,6 +528,10 @@ class FakeCloud {
       return _json(200, {'ok': true, 'plan': 'trial', 'planTitle': 'Pro', 'enforced': false, 'trial': {'daysLeft': 12}});
     }
     if (path == '$books/members' && request.method == 'GET') {
+      if (membersFailures > 0) {
+        membersFailures -= 1;
+        return _json(503, {'ok': false, 'error': 'UNAVAILABLE', 'hint': 'Try again.'});
+      }
       return _json(200, {
         'ok': true,
         'members': [
