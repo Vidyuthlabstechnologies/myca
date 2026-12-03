@@ -87,6 +87,7 @@ class FakeMycaApi implements MycaApi {
   final confirmed = <String>[];
   final queries = <String>[];
   final failingQueries = <String>{};
+  final failingProposals = <String>{};
   final companyUpdates = <Map<String, String>>[];
   int discards = 0;
   final proposals = <Proposal>[];
@@ -696,6 +697,7 @@ class FakeMycaApi implements MycaApi {
 
   @override
   Future<ChatReply> propose(String name, Map<String, Object?> args) async {
+    if (failingProposals.contains(name)) throw const MycaApiException('Cannot reach MyCA. Check your connection and try again.', code: 'UNREACHABLE');
     final proposal = Proposal(name, args);
     proposals.add(proposal);
     if (name == 'create_invoice' && args['partyName'] == 'Blocked Party') {
