@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { createRuleBook } from './book.mjs';
 import { loadDataRecords } from './data.mjs';
 import { mergeRecords } from './overlay.mjs';
+import { loadPendingChanges, waitingChanges } from './pending.mjs';
 import { registeredRecords } from './registry.mjs';
 import { validateRules } from './validate.mjs';
 
@@ -11,13 +12,17 @@ export { isVerifiedFor } from './attest.mjs';
 export { createRuleBook } from './book.mjs';
 export { mergeRecords } from './overlay.mjs';
 export { runGolden } from './golden.mjs';
+export { loadPendingChanges, pendingProblems } from './pending.mjs';
 
 const DATA_DIR = fileURLToPath(new URL('../data/', import.meta.url));
+const PENDING_DIR = fileURLToPath(new URL('../pending/', import.meta.url));
 
 const BUILT_IN = registeredRecords();
 const FROM_FILES = loadDataRecords(DATA_DIR);
 const fileProblems = validateRules(FROM_FILES);
 if (!fileProblems.ok) throw new Error(`The rules data files are not valid: ${JSON.stringify(fileProblems.problems.slice(0, 5))}`);
+
+const DRAFTED = loadPendingChanges(PENDING_DIR);
 
 let live = [];
 
@@ -40,6 +45,14 @@ export function rule(id, onDate) {
 
 export function createRuleContext() {
   return REGISTRY.createRuleContext();
+}
+
+export function pendingChanges() {
+  return waitingChanges(DRAFTED, REGISTRY).map((change) => structuredClone(change));
+}
+
+export function pendingFor(ruleId, onDate) {
+  return pendingChanges().filter((change) => change.affects.includes(ruleId) && onDate >= change.from && (change.to === null || onDate <= change.to));
 }
 
 export function ruleOverlay() {

@@ -1,0 +1,39 @@
+{
+  "id": "2026-09-28-itr-audit-date",
+  "title": "Income tax return for audit cases, AY 2026-27: due date moved from 31 October to 21 November 2026",
+  "from": "2026-03-31",
+  "to": "2026-03-31",
+  "affects": [
+    "due-date.income-tax.return.audit"
+  ],
+  "notice": "CBDT moved this return date from 31 October to 21 November 2026 (Circular 07/2026). MyCA has not applied it yet: it is waiting for your CA's approval.",
+  "documents": [
+    "https://www.incometax.gov.in/iec/foportal/latest-news"
+  ],
+  "questions": [
+    "The date was read from the e-filing portal's latest news, which quotes Circular No. 07/2026 dated 28.09.2026; the circular itself was not read. Please confirm it and that it covers the same persons as MyCA's audit-case return date.",
+    "The same item moves the audit report for AY 2026-27 from 30 September to 21 October 2026. MyCA keeps no audit report due date. Should it?"
+  ],
+  "records": [
+    {
+      "id": "due-date.extension.income-tax.return.audit.2026-03-31",
+      "value": {
+        "dueRule": "due-date.income-tax.return.audit",
+        "periodEnd": "2026-03-31",
+        "dueDates": [
+          {
+            "dueDate": "2026-11-21",
+            "stateCodes": null
+          }
+        ]
+      },
+      "basis": "period_end",
+      "effectiveFrom": "2026-03-31",
+      "effectiveTo": "2026-03-31",
+      "act": "IT-1961",
+      "section": "139(1) Explanation 2",
+      "source": "CBDT Circular No. 07/2026 dated 28.09.2026 extends the date for the return of income for AY 2026-27 from 31 October 2026 to 21 November 2026 for the persons at serial number 2 of the Table below Explanation 2 to s.139(1), as quoted in the latest news of the e-filing portal (incometax.gov.in), read on 3.12.2026; the circular itself was not read",
+      "attestations": []
+    }
+  ]
+}

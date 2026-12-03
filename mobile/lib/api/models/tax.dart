@@ -360,6 +360,7 @@ class Deadline {
     required this.level,
     this.returnType = '',
     this.filedArn = '',
+    this.lawNote = '',
   });
 
   factory Deadline.fromJson(Object? json) {
@@ -373,6 +374,7 @@ class Deadline {
       daysUntil: _num(map['daysUntil']).toInt(),
       level: _text(map['level']),
       filedArn: _text(_map(map['filed'])['arn']),
+      lawNote: _text(map['lawNote']),
     );
   }
 
@@ -383,6 +385,7 @@ class Deadline {
   final int daysUntil;
   final String level;
   final String filedArn;
+  final String lawNote;
 
   bool get onTrack => level == 'on_track';
 

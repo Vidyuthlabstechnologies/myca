@@ -1151,15 +1151,15 @@
       "citation": "Income-tax Act 2025 s.263(1)(c) Table as substituted by the Finance Act, 2026 s.66; no weekend or holiday rollover"
     },
     {
-      "name": "Return of income for FY 2025-26, audit case (a Saturday in 2026, a Sunday in 2027), is due 2026-10-31",
+      "name": "Return of income for tax year 2027-28, audit case (a Tuesday), is due 2028-10-31",
       "input": {
         "rule": "due-date.income-tax.return.audit",
-        "periodEnd": "2026-03-31"
+        "periodEnd": "2028-03-31"
       },
       "expected": {
-        "dueDate": "2026-10-31"
+        "dueDate": "2028-10-31"
       },
-      "citation": "Income-tax Act 1961 s.139(1) Explanation 2 as substituted by the Finance Act, 2026 s.5 (w.e.f. 01.03.2026); no weekend or holiday rollover"
+      "citation": "Income-tax Act 2025 s.263(1)(c) Table as substituted by the Finance Act, 2026 s.66; no weekend or holiday rollover"
     },
     {
       "name": "Return of income for tax year 2026-27, audit case (a Saturday in 2026, a Sunday in 2027), is due 2027-10-31",

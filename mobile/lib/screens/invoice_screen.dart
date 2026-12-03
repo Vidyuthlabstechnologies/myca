@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../api/models.dart';
 import '../api/myca_api.dart';
@@ -165,7 +166,7 @@ class _InvoiceScreenState extends State<InvoiceScreen> with ProposalFlow {
     );
     if (result == null || !mounted) return;
     await propose(
-      inFormat(context, 'Transport for {id}: {vehicle} {km} km', {'id': doc.id, 'vehicle': result['vehicleNo'] ?? '', 'km': '${result['distanceKm']}'}),
+      inFormat(context, 'Transport for {id}: {vehicle} {km} km', {'id': doc.id, 'vehicle': result['vehicleNo'] ?? result['docNo'] ?? '', 'km': '${result['distanceKm']}'}),
       'set_transport',
       {'invoiceId': doc.id, ...result},
     );
@@ -908,6 +909,7 @@ class _TransportSheetState extends State<_TransportSheet> {
   final _vehicle = TextEditingController();
   final _distance = TextEditingController();
   final _transporter = TextEditingController();
+  final _document = TextEditingController();
   String _mode = 'road';
   String _error = '';
 
@@ -916,6 +918,7 @@ class _TransportSheetState extends State<_TransportSheet> {
     _vehicle.dispose();
     _distance.dispose();
     _transporter.dispose();
+    _document.dispose();
     super.dispose();
   }
 
@@ -928,9 +931,14 @@ class _TransportSheetState extends State<_TransportSheet> {
     if (_mode == 'road' && vehicle.isEmpty) {
       return setState(() => _error = inText(context, 'Enter the vehicle number, for example MH12AB1234.'));
     }
+    final document = _document.text.trim();
+    if (_mode != 'road' && document.isEmpty) {
+      return setState(() => _error = inText(context, 'Enter the transport document number.'));
+    }
     Navigator.of(context).pop({
       'distanceKm': distance,
       'mode': _mode,
+      if (_mode != 'road') 'docNo': document,
       if (vehicle.isNotEmpty) 'vehicleNo': vehicle,
       if (_transporter.text.trim().isNotEmpty) 'transporterName': _transporter.text.trim(),
     });
@@ -939,7 +947,7 @@ class _TransportSheetState extends State<_TransportSheet> {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return Padding(
+    return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(22, 4, 22, 22 + MediaQuery.viewInsetsOf(context).bottom),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -952,12 +960,13 @@ class _TransportSheetState extends State<_TransportSheet> {
           Wrap(
             spacing: 8,
             children: [
-              for (final mode in const ['road', 'rail', 'air', 'ship'])
+              for (final mode in const ['road', 'rail', 'air', 'ship', 'metro'])
                 ChoiceChip(
                   label: Text(switch (mode) {
                     'rail' => inText(context, 'Rail'),
                     'air' => inText(context, 'Air'),
                     'ship' => inText(context, 'Ship'),
+                    'metro' => inText(context, 'Metro rail'),
                     _ => inText(context, 'Road'),
                   }),
                   selected: mode == _mode,
@@ -968,6 +977,15 @@ class _TransportSheetState extends State<_TransportSheet> {
             ],
           ),
           const SizedBox(height: 10),
+          if (_mode != 'road') ...[
+            TextField(
+              controller: _document,
+              textCapitalization: TextCapitalization.characters,
+              inputFormatters: [LengthLimitingTextInputFormatter(15)],
+              decoration: InputDecoration(labelText: inText(context, 'Transport document number')),
+            ),
+            const SizedBox(height: 10),
+          ],
           TextField(
             controller: _vehicle,
             textCapitalization: TextCapitalization.characters,

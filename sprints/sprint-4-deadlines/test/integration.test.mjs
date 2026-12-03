@@ -4,6 +4,9 @@ import { readFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { complianceRun } from '../src/index.mjs';
+import { rule } from '../../statutory-rules/src/index.mjs';
+
+const EXTENDED = rule('due-date.extension.income-tax.return.audit.2026-03-31', '2026-03-31').ok;
 
 const DIR = dirname(fileURLToPath(import.meta.url));
 const fixture = (f) => readFileSync(resolve(DIR, 'fixtures', f), 'utf8');
@@ -82,8 +85,8 @@ test('GATE 4: October dues keep their calendar days and QRMP Q2 labels are exact
   assert.equal(due('CL-004', 'GSTR-1', 'Q2 2026-27').dueDate, '2026-10-13');
   assert.equal(due('CL-004', 'GSTR-3B', 'Q2 2026-27').dueDate, '2026-10-22');
   assert.equal(due('CL-003', 'TDS_QUARTERLY', 'Q2 2026-27').dueDate, '2026-10-31');
-  assert.equal(due('CL-004', 'ITR', 'FY 2025-26').dueDate, '2026-10-31');
-  assert.equal(run.deadlines.length, 12);
+  assert.equal(due('CL-004', 'ITR', 'FY 2025-26')?.dueDate, EXTENDED ? undefined : '2026-10-31');
+  assert.equal(run.deadlines.length, EXTENDED ? 11 : 12);
 });
 
 test('GATE 5: chase messages carry client name, docType, returnType and level', () => {
