@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:myca_design/myca_design.dart' show Bahi;
 import '../india/india_strings.dart';
 import '../theme.dart';
+import '../widgets/motion.dart';
 import 'tour.dart';
 
 class TourCoach extends StatelessWidget {
@@ -17,7 +18,7 @@ class TourCoach extends StatelessWidget {
     if (tour.hidden) return const SizedBox.shrink();
     final step = tour.step;
     final media = MediaQuery.of(context);
-    final top = step.place == TourPlace.top;
+    final top = step.place == TourPlace.top || tour.sheetOpen;
     final wide = media.size.width > 600;
     final typing = media.viewInsets.bottom > 0;
     final lang = tour.language;
@@ -37,7 +38,7 @@ class TourCoach extends StatelessWidget {
         ignoring: typing,
         child: AnimatedOpacity(
           opacity: typing ? 0 : 1,
-          duration: const Duration(milliseconds: 180),
+          duration: reduceMotion(context) ? Duration.zero : const Duration(milliseconds: 180),
           child: Center(
             child: ConstrainedBox(
               constraints: BoxConstraints(
@@ -46,7 +47,7 @@ class TourCoach extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 240),
+                  duration: reduceMotion(context) ? Duration.zero : const Duration(milliseconds: 240),
                   transitionBuilder: (child, animation) => FadeTransition(
                     opacity: animation,
                     child: SlideTransition(
@@ -293,7 +294,7 @@ class _Progress extends StatelessWidget {
         borderRadius: BorderRadius.circular(3),
         child: TweenAnimationBuilder<double>(
           tween: Tween(end: (index + 1) / count),
-          duration: const Duration(milliseconds: 300),
+          duration: reduceMotion(context) ? Duration.zero : const Duration(milliseconds: 300),
           builder: (context, value, _) => LinearProgressIndicator(
             value: value,
             minHeight: 4,
@@ -313,6 +314,7 @@ Future<void> showTourLanguageSheet(
   final current = tour.language ?? '';
   tour.hide(true);
   final picked = await showModalBottomSheet<String>(
+    sheetAnimationStyle: sheetMotion(context),
     context: context,
     showDragHandle: true,
     isScrollControlled: true,

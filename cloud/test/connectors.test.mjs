@@ -7,6 +7,7 @@ import { startApi } from './helpers.mjs';
 
 const KEY = 'connector-key-for-tests-0123456789abcdef0123456789abcdef';
 const JOB_TOKEN = 'job-token-for-tests-0123456789abcdef0123456789';
+const CLIENT_SECRET = 'shh!never-in-base64url';
 const AMAZON_TSV = ['settlement-id\ttransaction-type\torder-id\tamount-type\tamount-description\tamount\tposted-date', '555\tOrder\t403-1\tItemPrice\tPrincipal\t1000.00\t2026-09-03', '555\tOrder\t403-1\tItemFees\tCommission\t-150.00\t2026-09-03'].join('\n');
 
 async function withEnv(vars, fn) {
@@ -44,13 +45,13 @@ test('secrets are sealed per business with the service key and never shown back'
   assert.equal(before.status, 200, before.text);
   assert.equal(before.body.enabled, true);
   assert.equal(before.body.connectors.find((c) => c.channel === 'amazon').configured, false);
-  const saved = await post(asha, 'connectors', { channel: 'amazon', clientId: 'amzn1.app', clientSecret: 'shh', refreshToken: 'Atzr|refresh', marketplaceId: 'A21TJRUUN4KGV', region: 'IN' });
+  const saved = await post(asha, 'connectors', { channel: 'amazon', clientId: 'amzn1.app', clientSecret: CLIENT_SECRET, refreshToken: 'Atzr|refresh', marketplaceId: 'A21TJRUUN4KGV', region: 'IN' });
   assert.equal(saved.status, 200, saved.text);
   assert.equal(saved.body.configured, true);
   assert.equal(saved.body.clientSecret, 'set');
-  assert.equal(saved.text.includes('shh'), false);
+  assert.equal(saved.text.includes(CLIENT_SECRET), false);
   const row = (await api.db.query('select fields, secrets from business_connectors where business_id = $1', [asha.businessId])).rows[0];
-  assert.equal(JSON.stringify(row).includes('shh'), false, 'the database holds ciphertext only');
+  assert.equal(JSON.stringify(row).includes(CLIENT_SECRET), false, 'the database holds ciphertext only');
   assert.equal(row.fields.marketplaceId, 'A21TJRUUN4KGV');
   const partial = await post(asha, 'connectors', { channel: 'amazon', marketplaceId: 'A21TJRUUN4KGX' });
   assert.equal(partial.body.configured, true, 'a later save keeps the secrets already stored');
@@ -63,7 +64,7 @@ test('secrets are sealed per business with the service key and never shown back'
   assert.equal((await api.call('GET', `/v1/businesses/${asha.businessId}/connectors`, { token: bala.token })).status, 404);
   const audit = await api.db.query("select metadata from audit_log where business_id = $1 and action = 'connector.saved'", [asha.businessId]);
   assert.equal(audit.rowCount, 2);
-  assert.equal(JSON.stringify(audit.rows[0].metadata).includes('shh'), false);
+  assert.equal(JSON.stringify(audit.rows[0].metadata).includes(CLIENT_SECRET), false);
 });
 
 test('a pull is a dry run until MYCA_ENABLE_CHANNEL_PULLS is on; with it the report lands as a file with a reminder and the watermark moves', async () => {
