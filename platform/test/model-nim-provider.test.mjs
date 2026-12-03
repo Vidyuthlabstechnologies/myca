@@ -111,3 +111,29 @@ test('Anthropic stays the default protocol', () => {
     Object.assign(process.env, saved);
   }
 });
+
+test('another base URL keeps the Anthropic shape; the OpenAI shape is chosen only by name', () => {
+  const saved = { ...process.env };
+  delete process.env.MYCA_MODEL_PROVIDER;
+  delete process.env.MYCA_MODEL_PROTOCOL;
+  try {
+    for (const url of ['https://gateway.example.test', 'https://notanthropic.com', 'https://anthropic.com.example.test']) {
+      assert.equal(modelProtocol({ provider: 'anthropic', baseUrl: url }), 'anthropic', url);
+    }
+    process.env.MYCA_MODEL_PROTOCOL = 'openai';
+    assert.equal(modelProtocol({ provider: 'anthropic', baseUrl: 'https://gateway.example.test' }), 'openai');
+  } finally {
+    for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key];
+    Object.assign(process.env, saved);
+  }
+});
+
+test('the provider token count and a cut-off answer survive the translation, so budgets and truncation checks still work', () => {
+  const usage = { prompt_tokens: 1200, completion_tokens: 80 };
+  const out = fromOpenAiResponse({ usage, choices: [{ finish_reason: 'length', message: { tool_calls: [{ function: { name: 'a', arguments: '{}' } }] } }] });
+  assert.deepEqual(out.usage, usage);
+  assert.equal(out.stop_reason, 'max_tokens');
+  const whole = fromOpenAiResponse({ choices: [{ finish_reason: 'tool_calls', message: { content: 'hi' } }] });
+  assert.equal('stop_reason' in whole, false);
+  assert.equal('usage' in whole, false);
+});
