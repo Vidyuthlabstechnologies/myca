@@ -26,7 +26,7 @@ async function signIn(app, phone, region) {
   const token = verified.body.accessToken;
   const notice = await call(`/v1/privacy-notice?region=${region}`, { token });
   const current = notice.body.notice || {};
-  const agreed = await call('/v1/me/consent', { method: 'POST', token, body: { document: current.document, version: current.version, adult: true } });
+  const agreed = await call('/v1/me/consent', { method: 'POST', token, body: { document: current.document, version: current.version, adult: true, ...(current.sensitiveConsent ? { sensitive: true } : {}) } });
   step(app, 'accept the privacy notice', agreed.status === 200, `${notice.text} ${agreed.text}`);
   return token;
 }
