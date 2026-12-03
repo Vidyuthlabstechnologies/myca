@@ -1245,6 +1245,8 @@ const bengali = <String, String>{
   'Leave this business?': 'এই ব্যবসা ছেড়ে দেবেন?',
   'Make {name} an owner?': '{name}-কে মালিক করবেন?',
   'Make owner': 'মালিক করুন',
+  'Dues and deadlines could not all be loaded.': 'কিছু বকেয়া ও তারিখ লোড হয়নি।',
+  'Pay-by dates and credit warnings could not all be checked.': 'টাকা দেওয়ার শেষ তারিখ ও ক্রেডিটের সতর্কতা পুরোপুরি যাচাই করা যায়নি।',
   'You lose access to these books at once.': 'সঙ্গে সঙ্গে এই খাতা দেখার অধিকার হারাবেন।',
   'Leave': 'ছেড়ে দিন',
   'Invite someone': 'কাউকে ডাকুন',

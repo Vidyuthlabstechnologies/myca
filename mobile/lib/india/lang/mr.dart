@@ -1283,6 +1283,8 @@ const marathi = <String, String>{
   'Leave this business?': 'हा व्यवसाय सोडायचा?',
   'Make {name} an owner?': '{name} ना मालक करायचं?',
   'Make owner': 'मालक करा',
+  'Dues and deadlines could not all be loaded.': 'काही देणी आणि तारखा लोड होऊ शकल्या नाहीत.',
+  'Pay-by dates and credit warnings could not all be checked.': 'पैसे देण्याच्या शेवटच्या तारखा आणि क्रेडिटचे इशारे पूर्ण तपासता आले नाहीत.',
   'You lose access to these books at once.': 'तुमचा या वह्यांचा ॲक्सेस लगेच जातो.',
   'Leave': 'सोडा',
   'In this business': 'या व्यवसायात',

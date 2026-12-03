@@ -167,6 +167,7 @@ Future<bool> confirmReminderDone(
 ) async {
   final api = AppScope.of(context).api;
   final navigator = Navigator.of(context);
+  final messenger = ScaffoldMessenger.maybeOf(context);
   final yes = await showMycaSheet<bool>(
     context: context,
     builder: (sheet) {
@@ -228,12 +229,22 @@ Future<bool> confirmReminderDone(
     },
   );
   if (yes != true) return false;
+  void say(String words) {
+    if (words.isNotEmpty) messenger?.showSnackBar(SnackBar(content: Text(words)));
+  }
+
   try {
     final held = await api.propose('complete_reminder', {'id': reminder.id});
     final preview = held.preview;
-    if (preview == null) return false;
-    return (await api.confirm(preview.token)).posted;
-  } on MycaApiException {
+    if (preview == null) {
+      say(held.reply);
+      return false;
+    }
+    final done = await api.confirm(preview.token);
+    if (!done.posted) say(done.reply);
+    return done.posted;
+  } on MycaApiException catch (err) {
+    say(err.message);
     return false;
   }
 }
