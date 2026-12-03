@@ -46,17 +46,19 @@ class _BusinessesScreenState extends State<BusinessesScreen> {
   Future<void> _open(String businessId) async {
     final state = AppScope.of(context);
     final navigator = Navigator.of(context);
+    final route = ModalRoute.of(context);
     await state.cloud!.switchBusiness(businessId);
     await state.refresh();
-    navigator.pop();
+    if (route?.isCurrent ?? false) navigator.pop();
   }
 
   Future<void> _answered({required bool joined}) async {
     final state = AppScope.of(context);
     final navigator = Navigator.of(context);
+    final route = ModalRoute.of(context);
     if (joined) {
       await state.refresh();
-      navigator.pop();
+      if (route?.isCurrent ?? false) navigator.pop();
       return;
     }
     setState(() {

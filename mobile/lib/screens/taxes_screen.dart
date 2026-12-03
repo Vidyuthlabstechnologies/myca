@@ -64,20 +64,16 @@ class _TaxesScreenState extends State<TaxesScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _today ??= loadToday(AppScope.of(context).api);
-    _registrations ??= _loadRegistrations();
-    _filed ??= _loadFiled();
-    _tds ??= _loadTds();
+    _registrations ??= _loadRegistrations()..ignore();
+    _filed ??= _loadFiled()..ignore();
+    _tds ??= _loadTds()..ignore();
     _rules ??= _loadRules();
   }
 
   Future<List<Map<String, dynamic>>> _loadRegistrations() async {
-    try {
-      final data = toolData(await AppScope.of(context).api.query('registrations'));
-      final rows = [for (final row in (data['registrations'] as List? ?? const [])) if (row is Map) Map<String, dynamic>.from(row)];
-      return rows.where((row) => '${row['effectiveTo'] ?? ''}'.isEmpty && '${row['gstin'] ?? ''}'.isNotEmpty).toList();
-    } on MycaApiException {
-      return const [];
-    }
+    final data = toolData(await AppScope.of(context).api.query('registrations'));
+    final rows = [for (final row in (data['registrations'] as List? ?? const [])) if (row is Map) Map<String, dynamic>.from(row)];
+    return rows.where((row) => '${row['effectiveTo'] ?? ''}'.isEmpty && '${row['gstin'] ?? ''}'.isNotEmpty).toList();
   }
 
   bool get _portalAllowed {
@@ -97,15 +93,9 @@ class _TaxesScreenState extends State<TaxesScreen> {
     }
   }
 
-  Future<TdsSummary?> _loadTds() async {
-    try {
-      return TdsSummary.fromTool(
-        await AppScope.of(context).api.query('tds_summary'),
-      );
-    } on MycaApiException {
-      return null;
-    }
-  }
+  Future<TdsSummary?> _loadTds() async => TdsSummary.fromTool(
+    await AppScope.of(context).api.query('tds_summary'),
+  );
 
   Future<void> _openTdsReview(TdsQuarter quarter) async {
     await Navigator.of(context).push(
@@ -121,7 +111,7 @@ class _TaxesScreenState extends State<TaxesScreen> {
     );
     if (!mounted) return;
     setState(() {
-      _tds = _loadTds();
+      _tds = _loadTds()..ignore();
     });
   }
 
@@ -132,7 +122,7 @@ class _TaxesScreenState extends State<TaxesScreen> {
     );
     if (done != true || !mounted) return;
     setState(() {
-      _tds = _loadTds();
+      _tds = _loadTds()..ignore();
     });
     await state.refresh();
     await _reload();
@@ -298,14 +288,25 @@ class _TaxesScreenState extends State<TaxesScreen> {
     setState(() => _tdsNote = note);
   }
 
-  Future<List<FiledReturn>> _loadFiled() async {
-    try {
-      return filedReturnsFrom(
-        await AppScope.of(context).api.query('list_filings'),
-      );
-    } on MycaApiException {
-      return const [];
-    }
+  Future<List<FiledReturn>> _loadFiled() async => filedReturnsFrom(
+    await AppScope.of(context).api.query('list_filings'),
+  );
+
+  Widget _missed(String key, String title, VoidCallback retry) => RowCard(
+    key: Key(key),
+    leading: const TintTile(tint: Tint.urgent, mark: Mark.urgent),
+    title: title,
+    subtitle: inText(context, 'Try again'),
+    onTap: retry,
+  );
+
+  Future<void> _refresh() {
+    setState(() {
+      _registrations = _loadRegistrations()..ignore();
+      _filed = _loadFiled()..ignore();
+      _tds = _loadTds()..ignore();
+    });
+    return _reload();
   }
 
   Future<void> _recordFiling(List<Deadline> deadlines) async {
@@ -323,7 +324,7 @@ class _TaxesScreenState extends State<TaxesScreen> {
     );
     if (done != true || !mounted) return;
     setState(() {
-      _filed = _loadFiled();
+      _filed = _loadFiled()..ignore();
     });
     await _reload();
   }
@@ -530,7 +531,7 @@ class _TaxesScreenState extends State<TaxesScreen> {
           final upcoming = comingUp(today);
           final gst = today.gst;
           return RefreshIndicator(
-            onRefresh: _reload,
+            onRefresh: _refresh,
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
               children: [
@@ -562,6 +563,20 @@ class _TaxesScreenState extends State<TaxesScreen> {
                   FutureBuilder<List<Map<String, dynamic>>>(
                     future: _registrations,
                     builder: (context, regs) {
+                      if (regs.connectionState == ConnectionState.done && regs.hasError) {
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Panel(
+                            children: [
+                              _missed('taxes.registrations.retry', 'GSTIN: ${inText(context, 'Could not load.')}', () {
+                                setState(() {
+                                  _registrations = _loadRegistrations()..ignore();
+                                });
+                              }),
+                            ],
+                          ),
+                        );
+                      }
                       final rows = regs.data ?? const <Map<String, dynamic>>[];
                       if (rows.length < 2) return const SizedBox.shrink();
                       return Padding(
@@ -674,6 +689,26 @@ class _TaxesScreenState extends State<TaxesScreen> {
                 FutureBuilder<TdsSummary?>(
                   future: _tds,
                   builder: (context, snap) {
+                    if (snap.connectionState == ConnectionState.done && snap.hasError) {
+                      return Padding(
+                        padding: const EdgeInsets.only(top: 26),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const SectionLabel('TDS'),
+                            Panel(
+                              children: [
+                                _missed('taxes.tds.retry', inText(context, 'Could not load.'), () {
+                                  setState(() {
+                                    _tds = _loadTds()..ignore();
+                                  });
+                                }),
+                              ],
+                            ),
+                          ],
+                        ),
+                      );
+                    }
                     final tds = snap.data;
                     if (tds == null) return const SizedBox.shrink();
                     return Padding(
@@ -774,6 +809,12 @@ class _TaxesScreenState extends State<TaxesScreen> {
                     final filed = snap.data ?? const <FiledReturn>[];
                     return Panel(
                       children: [
+                        if (snap.connectionState == ConnectionState.done && snap.hasError)
+                          _missed('taxes.filed.retry', inText(context, 'Could not load.'), () {
+                            setState(() {
+                              _filed = _loadFiled()..ignore();
+                            });
+                          }),
                         for (final item in filed.take(4))
                           RowCard(
                             leading: const TintTile(

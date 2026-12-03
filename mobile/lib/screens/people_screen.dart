@@ -209,12 +209,16 @@ class _PeopleScreenState extends State<PeopleScreen> {
 
   Future<void> _invite() async {
     final cloud = AppScope.of(context).cloud!;
-    final sent = await showMycaSheet<bool>(
+    await showMycaSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => _InviteSheet(cloud: cloud),
+      builder: (_) => _InviteSheet(
+        cloud: cloud,
+        onSent: () {
+          if (mounted) _reload();
+        },
+      ),
     );
-    if (sent == true && mounted) _reload();
   }
 
   Future<void> _remove(MemberRef member) async {
@@ -375,9 +379,10 @@ class _PeopleScreenState extends State<PeopleScreen> {
 }
 
 class _InviteSheet extends StatefulWidget {
-  const _InviteSheet({required this.cloud});
+  const _InviteSheet({required this.cloud, required this.onSent});
 
   final CloudSession cloud;
+  final VoidCallback onSent;
 
   @override
   State<_InviteSheet> createState() => _InviteSheetState();
@@ -400,7 +405,13 @@ class _InviteSheetState extends State<_InviteSheet> {
 
   bool get _usReturn => AppScope.of(context).edition == 'US' && AppScope.of(context).household;
 
+  void _sent(NavigatorState navigator, ModalRoute<Object?>? route) {
+    widget.onSent();
+    if (route?.isCurrent ?? false) navigator.pop();
+  }
+
   Future<void> _sendUs(NavigatorState navigator) async {
+    final route = ModalRoute.of(context);
     final phone = _phone.text.trim();
     final name = _name.text.trim();
     if (name.isEmpty) return setState(() => _error = 'Type their name.');
@@ -411,13 +422,13 @@ class _InviteSheetState extends State<_InviteSheet> {
     try {
       if (_relationship == 'spouse') {
         await widget.cloud.invite(phone, _role, relationship: 'spouse', recipientName: name);
-        navigator.pop(true);
+        _sent(navigator, route);
         return;
       }
       final form = await widget.cloud.usShareConsent(phone, name);
       if (form['signed'] == true) {
         await widget.cloud.invite(phone, _role, relationship: 'other', recipientName: name);
-        navigator.pop(true);
+        _sent(navigator, route);
         return;
       }
       if (!mounted) return;
@@ -427,7 +438,7 @@ class _InviteSheetState extends State<_InviteSheet> {
         return;
       }
       await widget.cloud.invite(phone, _role, relationship: 'other', recipientName: name, consent: {'recipientName': name, 'signedName': signedName, 'version': form['version']});
-      navigator.pop(true);
+      _sent(navigator, route);
     } on MycaApiException catch (err) {
       if (mounted) setState(() => _error = err.message);
     } finally {
@@ -445,13 +456,14 @@ class _InviteSheetState extends State<_InviteSheet> {
       if (number == null) return setState(() => _error = s.enterUaeMobile);
       phone = number;
     }
+    final route = ModalRoute.of(context);
     setState(() {
       _busy = true;
       _error = '';
     });
     try {
       await widget.cloud.invite(phone, _role);
-      navigator.pop(true);
+      _sent(navigator, route);
     } on MycaApiException catch (err) {
       if (mounted) setState(() => _error = err.message);
     } finally {
