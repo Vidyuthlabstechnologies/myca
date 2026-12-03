@@ -93,9 +93,10 @@ class UsStateField extends StatelessWidget {
 }
 
 class MoneyField extends StatelessWidget {
-  const MoneyField({super.key, required this.controller, required this.label, this.helper, this.errorText});
+  const MoneyField({super.key, required this.controller, required this.label, this.helper, this.errorText, this.signed = false});
 
   final TextEditingController controller;
+  final bool signed;
   final String label;
   final String? helper;
   final String? errorText;
@@ -104,8 +105,8 @@ class MoneyField extends StatelessWidget {
   Widget build(BuildContext context) {
     return TextField(
       controller: controller,
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+      keyboardType: TextInputType.numberWithOptions(decimal: true, signed: signed),
+      inputFormatters: [FilteringTextInputFormatter.allow(signed ? RegExp(r'[-0-9.,]') : RegExp(r'[0-9.,]'))],
       decoration: InputDecoration(labelText: label, prefixText: '\$ ', helperText: helper, errorText: errorText),
     );
   }
@@ -117,6 +118,15 @@ num? parseDollars(String typed) {
   final value = num.tryParse(cleaned);
   if (value == null || value < 0) return null;
   return (value * 100).round() / 100;
+}
+
+num? parseSignedDollars(String typed) {
+  final cleaned = typed.replaceAll(',', '').trim();
+  if (cleaned.startsWith('-')) {
+    final magnitude = parseDollars(cleaned.substring(1));
+    return magnitude == null ? null : -magnitude;
+  }
+  return parseDollars(cleaned);
 }
 
 String usLoadProblem(Object? error, String fallback) => error is MycaApiException ? error.message : fallback;
@@ -147,4 +157,65 @@ String dollarsTyped(Object? value) {
   final n = value is num ? value : num.tryParse('${value ?? ''}');
   if (n == null) return '';
   return n == n.roundToDouble() ? n.round().toString() : n.toStringAsFixed(2);
+}
+
+class EinInputFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    final digits = newValue.text.replaceAll(RegExp(r'\D'), '');
+    final cut = digits.length > 9 ? digits.substring(0, 9) : digits;
+    final text = cut.length <= 2 ? cut : '${cut.substring(0, 2)}-${cut.substring(2)}';
+    return TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
+  }
+}
+
+class ZipInputFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    final digits = newValue.text.replaceAll(RegExp(r'\D'), '');
+    final cut = digits.length > 9 ? digits.substring(0, 9) : digits;
+    final text = cut.length <= 5 ? cut : '${cut.substring(0, 5)}-${cut.substring(5)}';
+    return TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
+  }
+}
+
+String typedSnapshot(Iterable<TextEditingController> controllers, [Iterable<Object?> extra = const []]) =>
+    [for (final c in controllers) c.text, for (final e in extra) '$e'].join('\u0000');
+
+class UsLeaveGuard extends StatelessWidget {
+  const UsLeaveGuard({super.key, required this.dirty, required this.listenable, required this.child});
+
+  final bool Function() dirty;
+  final Listenable listenable;
+  final Widget child;
+
+  Future<void> _ask(BuildContext context) async {
+    final navigator = Navigator.of(context);
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Leave without saving?'),
+        content: const Text('What you typed on this screen is not saved yet.'),
+        actions: [
+          TextButton(key: const Key('usLeave.stay'), onPressed: () => Navigator.of(dialog).pop(false), child: const Text('Keep editing')),
+          TextButton(key: const Key('usLeave.leave'), onPressed: () => Navigator.of(dialog).pop(true), child: const Text('Leave')),
+        ],
+      ),
+    );
+    if (leave == true) navigator.pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: listenable,
+      builder: (context, _) => PopScope<Object?>(
+        canPop: !dirty(),
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _ask(context);
+        },
+        child: child,
+      ),
+    );
+  }
 }

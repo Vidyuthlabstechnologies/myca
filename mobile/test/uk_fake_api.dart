@@ -126,7 +126,7 @@ class GbFakeApi implements MycaApi {
   Future<void> signOut() async {}
 
   @override
-  Future<ChatReply> chat(String message) async => ChatReply.fromJson({'reply': 'ok'});
+  Future<ChatReply> chat(String message, {String lang = 'en'}) async => ChatReply.fromJson({'reply': 'ok'});
 
   @override
   Future<ChatReply> propose(String name, Map<String, Object?> args) async {
@@ -439,7 +439,7 @@ Future<void> pumpUk(WidgetTester tester, GbFakeApi api, Widget screen, {List<Uri
   await tester.pumpWidget(
     AppScope(
       state: gbState(api, opened: opened),
-      child: MaterialApp(theme: MycaDesign.forFlavor('uk').light, home: screen),
+      child: MaterialApp(theme: MycaDesign.forFlavor('uk').light, darkTheme: MycaDesign.forFlavor('uk').dark, home: screen),
     ),
   );
   await tester.pumpAndSettle();

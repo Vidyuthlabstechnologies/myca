@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:myca/us/us_ai_permission.dart';
 import 'package:myca/us/us_text_scaler.dart';
 import 'package:myca/api/models.dart';
 import 'package:myca/api/myca_api.dart';
@@ -107,6 +108,9 @@ class UsFakeApi implements MycaApi {
     {'form': 'Form 1040', 'line': '25a', 'label': 'Federal tax withheld', 'amount': 6100, 'source': 'W-2 box 2'},
   ];
   final tools = <String, Object?>{};
+  Object? Function(String name, Map<String, Object?> args)? stateTools;
+  void Function(Map<String, Object?> args)? stateSaved;
+  void Function(Map<String, Object?> args)? stateAnswered;
   Map<String, Object?> signed = {};
   int _token = 0;
   final _pending = <String, Proposal>{};
@@ -130,7 +134,7 @@ class UsFakeApi implements MycaApi {
   Future<void> signOut() async {}
 
   @override
-  Future<ChatReply> chat(String message) async => ChatReply.fromJson({'reply': 'ok'});
+  Future<ChatReply> chat(String message, {String lang = 'en'}) async => ChatReply.fromJson({'reply': 'ok'});
 
   @override
   Future<ChatReply> propose(String name, Map<String, Object?> args) async {
@@ -168,6 +172,10 @@ class UsFakeApi implements MycaApi {
         forms.removeWhere((f) => f['id'] == args['id']);
       case 'answer_us_interview':
         answers['${args['id']}'] = args['answer'];
+      case 'set_us_state_residency':
+        stateSaved?.call(args);
+      case 'set_us_state_answers':
+        stateAnswered?.call(args);
       case 'sign_us_return':
         signed = args;
         efile = 'signed';
@@ -244,6 +252,8 @@ class UsFakeApi implements MycaApi {
         return _ok({'base64': 'JVBERi0xLjQK'});
     }
     if (tools.containsKey(name)) return tools[name];
+    final state = stateTools;
+    if (state != null && name.startsWith('us_state_')) return state(name, args);
     return {'ok': false, 'error': 'UNKNOWN_TOOL'};
   }
 
@@ -499,7 +509,18 @@ void main() {
     expect(find.textContaining('W-2 · Acme Corp'), findsOneWidget);
     expect(find.textContaining('\$52,000.00'), findsOneWidget);
 
+    usAiPermissionStore = MemoryUsAiPermissionStore();
     await tester.tap(find.byKey(const Key('usForms.scan')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('usAi.dialog')), findsOneWidget);
+    expect(find.textContaining('Anthropic'), findsWidgets);
+    await tester.tap(find.byKey(const Key('usAi.no')));
+    await tester.pumpAndSettle();
+    expect(api.queries.where((q) => q.name == 'read_us_tax_document'), isEmpty);
+    expect(find.textContaining('Nothing was sent'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('usForms.scan')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('usAi.yes')));
     await tester.pumpAndSettle();
     expect(api.queries.where((q) => q.name == 'read_us_tax_document').single.args['documentId'], 'sha-int.jpg');
     expect(find.text('Add 1099-INT'), findsOneWidget);

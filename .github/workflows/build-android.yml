@@ -11,9 +11,18 @@ on:
         options: [live, test]
         default: live
       sandbox_url:
-        description: "Test builds only: the sandbox server's public https address (scripts/sandbox-server.mjs). The India app gets <url>/in and the US app <url>/us. Empty uses MYCA_CLOUD_URL_STAGING."
+        description: "Test builds only: the sandbox server's public https address (scripts/sandbox-server.mjs). Each app gets its country path: <url>/in, /us, /my, /uk or /uae. Empty uses MYCA_CLOUD_URL_STAGING."
         type: string
         default: ""
+      cloud_url:
+        description: "Optional: the https address of the hosted API, used instead of the repository variable (for when MYCA_CLOUD_URL is out of date)"
+        type: string
+        default: ""
+      edition:
+        description: "Which app to build: all (India, US and Malaysia, as a tag build does) or one country app on its own"
+        type: choice
+        options: [all, india, us, my, uk, uae]
+        default: all
 
 permissions:
   contents: read
@@ -27,7 +36,8 @@ jobs:
       id-token: write
     env:
       BACKEND: ${{ inputs.backend || 'live' }}
-      CLOUD_URL: ${{ inputs.backend == 'test' && vars.MYCA_CLOUD_URL_STAGING || vars.MYCA_CLOUD_URL }}
+      EDITION: ${{ inputs.edition || 'all' }}
+      CLOUD_URL: ${{ inputs.cloud_url || (inputs.backend == 'test' && vars.MYCA_CLOUD_URL_STAGING || vars.MYCA_CLOUD_URL) }}
       SANDBOX_URL: ${{ inputs.backend == 'test' && inputs.sandbox_url || '' }}
       GOOGLE_SERVER_CLIENT_ID: ${{ vars.MYCA_GOOGLE_SERVER_CLIENT_ID }}
       OIDC_CLIENT_ID: ${{ vars.MYCA_OIDC_CLIENT_ID }}
@@ -54,6 +64,21 @@ jobs:
             printf '::error::%s\n' "${problems[@]}"
             exit 1
           fi
+
+      - name: Refuse an API address that does not answer
+        shell: bash
+        run: |
+          set -euo pipefail
+          [ -n "$CLOUD_URL" ] || exit 0
+          case "$CLOUD_URL" in
+            https://*) ;;
+            *) echo "::error::The API address must start with https:// (now: '${CLOUD_URL}')"; exit 1 ;;
+          esac
+          if ! curl -fsS --max-time 20 "${CLOUD_URL%/}/v1/health" > /tmp/health.json; then
+            echo "::error::${CLOUD_URL} does not answer /v1/health, so the app would open to a dead server. Set MYCA_CLOUD_URL (or the cloud_url input) to the deployed API."
+            exit 1
+          fi
+          cat /tmp/health.json
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -147,36 +172,40 @@ jobs:
             define+=(-P mycaTest=true)
           fi
           url_for() {
-            if [ -n "$SANDBOX_URL" ]; then echo "${SANDBOX_URL%/}/$1"; else echo "$CLOUD_URL"; fi
+            if [ -z "$SANDBOX_URL" ]; then echo "$CLOUD_URL"; return; fi
+            local path="$1"
+            if [ "$path" = india ]; then path=in; fi
+            echo "${SANDBOX_URL%/}/$path"
           }
           if [ -n "$GOOGLE_SERVER_CLIENT_ID" ]; then define+=(--dart-define="MYCA_GOOGLE_SERVER_CLIENT_ID=$GOOGLE_SERVER_CLIENT_ID"); fi
           if [ -n "$OIDC_CLIENT_ID" ]; then define+=(--dart-define="MYCA_OIDC_CLIENT_ID=$OIDC_CLIENT_ID"); fi
-          build() {
-            local flavor="$1" url="$2"
-            local extra=()
+          case "$EDITION" in
+            all) flavors=(india us my) ;;
+            india|us|my|uk|uae) flavors=("$EDITION") ;;
+            *) echo "::error::Unknown edition '$EDITION'"; exit 1 ;;
+          esac
+          mkdir -p ../dist
+          for flavor in "${flavors[@]}"; do
+            url="$(url_for "$flavor")"
+            extra=()
             if [ -n "$url" ]; then extra+=(--dart-define="MYCA_CLOUD_URL=$url"); fi
             flutter build apk --release --flavor "$flavor" "${define[@]}" "${extra[@]}"
             flutter build appbundle --release --flavor "$flavor" "${define[@]}" "${extra[@]}"
-          }
-          build india "$(url_for in)"
-          build us "$(url_for us)"
-          build my "$CLOUD_URL"
-          mkdir -p ../dist
-          cp build/app/outputs/flutter-apk/app-india-release.apk ../dist/myca-android.apk
-          cp build/app/outputs/bundle/indiaRelease/app-india-release.aab ../dist/myca-android.aab
-          cp build/app/outputs/flutter-apk/app-us-release.apk ../dist/myca-us-android.apk
-          cp build/app/outputs/bundle/usRelease/app-us-release.aab ../dist/myca-us-android.aab
-          cp build/app/outputs/flutter-apk/app-my-release.apk ../dist/myca-my-android.apk
-          cp build/app/outputs/bundle/myRelease/app-my-release.aab ../dist/myca-my-android.aab
-          (cd ../dist && sha256sum myca-android.apk myca-android.aab myca-us-android.apk myca-us-android.aab myca-my-android.apk myca-my-android.aab > SHA256SUMS-android.txt)
+            if [ "$flavor" = india ]; then out=myca-android; else out="myca-$flavor-android"; fi
+            cp "build/app/outputs/flutter-apk/app-$flavor-release.apk" "../dist/$out.apk"
+            cp "build/app/outputs/bundle/${flavor}Release/app-$flavor-release.aab" "../dist/$out.aab"
+          done
+          (cd ../dist && sha256sum *.apk *.aab > SHA256SUMS-android.txt)
+          # The permission check reads the first app built; every edition shares one manifest.
+          if [ "${flavors[0]}" = india ]; then check=myca-android; else check="myca-${flavors[0]}-android"; fi
           aapt2="$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)"
           {
             echo "### Release APK badging"
             echo '```'
-            "$aapt2" dump badging ../dist/myca-android.apk | grep -E "^(package|sdkVersion|targetSdkVersion|uses-permission)" | tee /dev/stderr
+            "$aapt2" dump badging "../dist/$check.apk" | grep -E "^(package|sdkVersion|targetSdkVersion|uses-permission)" | tee /dev/stderr
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-          "$aapt2" dump permissions ../dist/myca-android.apk | sed -n "s/^uses-permission: name='\\([^']*\\)'.*/\\1/p" | sort -u > ../dist/permissions.txt
+          "$aapt2" dump permissions "../dist/$check.apk" | sed -n "s/^uses-permission: name='\\([^']*\\)'.*/\\1/p" | sed 's/^com\.mldynamic\.myca\.[a-z][a-z.]*\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION$/com.mldynamic.myca.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION/' | sort -u > ../dist/permissions.txt
           if ! diff -u android/permissions.txt ../dist/permissions.txt; then echo "::error::The release APK asks for a different set of permissions than mobile/android/permissions.txt. Update that file and docs/release/PLAY-LISTING.md section 3 together."; exit 1; fi
 
       - name: Remove the key from the runner
@@ -189,12 +218,13 @@ jobs:
           {
             echo "### Android build"
             if [ "${HAS_KEYSTORE:-}" = "true" ]; then echo "- Signed with the upload key: ready for Play."; else echo "- Signed with the debug key: installable for testing, not uploadable to Play. Add the four myca-android-* secret versions in Secret Manager to sign."; fi
-            if [ -n "$SANDBOX_URL" ]; then echo "- Sandbox server: \`$SANDBOX_URL\` (India /in, US /us)"; elif [ -n "$CLOUD_URL" ]; then echo "- Hosted mode: \`$CLOUD_URL\`"; else echo "- Local mode: no MYCA_CLOUD_URL variable set."; fi
+            echo "- Edition: $EDITION"
+            if [ -n "$SANDBOX_URL" ]; then echo "- Sandbox server: \`$SANDBOX_URL\`"; elif [ -n "$CLOUD_URL" ]; then echo "- Hosted mode: \`$CLOUD_URL\`"; else echo "- Local mode: no MYCA_CLOUD_URL variable set."; fi
           } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: myca-android
+          name: ${{ (inputs.edition == '' || inputs.edition == 'all' || inputs.edition == null) && 'myca-android' || format('myca-android-{0}', inputs.edition) }}
           path: dist/
           if-no-files-found: error
 

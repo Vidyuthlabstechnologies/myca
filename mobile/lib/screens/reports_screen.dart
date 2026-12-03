@@ -37,7 +37,7 @@ class _ReportsScreenState extends State<ReportsScreen> with ProposalFlow {
     _reports ??= _load();
   }
 
-  Future<List<SavedReport>> _load() async => savedReportsFrom(await api.query('list_reports'));
+  Future<List<SavedReport>> _load() async => savedReportsFrom(loaded(await api.query('list_reports')));
 
   @override
   Future<void> onPosted() async {
@@ -182,7 +182,9 @@ class _ReportsScreenState extends State<ReportsScreen> with ProposalFlow {
                       ],
                     ),
                     const SizedBox(height: 16),
-                    if (reports.isEmpty)
+                    if (snap.hasError)
+                      LoadFailed(onRetry: () => setState(() => _reports = _load()))
+                    else if (reports.isEmpty)
                       EmptyNote(text: s.noSavedReports)
                     else ...[
                       SectionLabel(s.yourReports),

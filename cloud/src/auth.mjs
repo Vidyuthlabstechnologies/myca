@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import { hostedCountries } from './residency.mjs';
 import {
   ACCESS_TTL_SECONDS,
   REFRESH_TTL_SECONDS,
@@ -26,10 +27,13 @@ export function isUuid(value) {
   return typeof value === 'string' && UUID.test(value);
 }
 
-export function normalizePhone(input) {
+export function normalizePhone(input, countries = hostedCountries()) {
   const digits = plainText(input).replace(/[\s()-]/g, '');
-  const match = /^(?:\+?91|0)?([6-9]\d{9})$/.exec(digits);
+  const bareIsIndian = countries.includes('IN');
+  const match = (bareIsIndian ? /^(?:\+?91|0)?([6-9]\d{9})$/ : /^(?:\+91|91)([6-9]\d{9})$/).exec(digits);
   if (match) return `+91${match[1]}`;
+  const bareNorthAmerica = !bareIsIndian && countries.includes('US') ? /^1?([2-9]\d{2}[2-9]\d{6})$/.exec(digits) : null;
+  if (bareNorthAmerica) return `+1${bareNorthAmerica[1]}`;
   const northAmerica = /^\+1([2-9]\d{2}[2-9]\d{6})$/.exec(digits);
   if (northAmerica) return `+1${northAmerica[1]}`;
   const malaysia = /^\+60(1\d{8,9})$/.exec(digits);
@@ -45,6 +49,8 @@ function codeHash(salt, code) {
 function fail(error, extra = {}) {
   return { ok: false, error, ...extra };
 }
+
+export const REFRESH_RETRY_GRACE_MS = 5 * 60 * 1000;
 
 export async function issueTokens(q, userId, deviceId, secret, now = () => Date.now()) {
   const refreshToken = newRefreshToken();
@@ -224,8 +230,14 @@ export function createAuth({ db, secret, otpSender, now = () => Date.now(), seco
         if (!row) return fail('INVALID_REFRESH_TOKEN');
         if (row.revoked_at || row.deleted_at) return fail('DEVICE_REVOKED');
         if (row.used_at) {
-          await q('update devices set revoked_at = $2 where id = $1', [row.device_id, at()]);
-          return fail('REFRESH_TOKEN_REUSED');
+          const successorUsed = await q('select 1 from refresh_tokens where device_id = $1 and created_at >= $2 and used_at is not null and token_hash <> $3 limit 1', [row.device_id, row.used_at, row.token_hash]);
+          if (successorUsed.rowCount || now() - row.used_at.getTime() > REFRESH_RETRY_GRACE_MS) {
+            await q('update devices set revoked_at = $2 where id = $1', [row.device_id, at()]);
+            return fail('REFRESH_TOKEN_REUSED');
+          }
+          await q('delete from refresh_tokens where device_id = $1 and created_at >= $2 and used_at is null', [row.device_id, row.used_at]);
+          await q('update devices set last_seen_at = $2 where id = $1', [row.device_id, at()]);
+          return { ok: true, ...(await issueTokens(q, row.user_id, row.device_id, secret, now)) };
         }
         if (row.expires_at.getTime() <= now()) return fail('REFRESH_TOKEN_EXPIRED');
         await q('update refresh_tokens set used_at = $2 where token_hash = $1', [row.token_hash, at()]);

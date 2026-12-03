@@ -3,6 +3,8 @@ import { keyedHash } from './tokens.mjs';
 import { DEMO_INACTIVE_DAYS } from './demo.mjs';
 import { usRecordsHeldUntil } from './us-retention.mjs';
 import { PRIVACY_REQUEST_KEEP_DAYS } from './privacy-requests.mjs';
+import { pruneClosedStoreOrders, STORE_ORDER_KEEP_DAYS } from '../../platform/src/catalogue.mjs';
+import { localToday } from '../../platform/src/dates.mjs';
 
 export const JOB_HEADER = 'x-myca-job-token';
 const MIN_TOKEN_LENGTH = 32;
@@ -19,6 +21,12 @@ export const ACCESS_LOG_DAYS = 365;
 export const CRASH_REPORT_DAYS = 90;
 export const OTP_CHALLENGE_DAYS = 1;
 export const WHATSAPP_MESSAGE_DAYS = 30;
+
+export function mondayOf(day) {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
+  return date.toISOString().slice(0, 10);
+}
 
 export function createJobs({ db, secret = '', rateLimits = null, withBooks, readBooks = null, connectors = null, syncChannels = null, pullsEnabled = () => false, sender = null, vault = null, billing = null, now = () => Date.now(), log = () => {} }) {
   async function recordsHeldUntil(businessId, requestId) {
@@ -60,7 +68,7 @@ export function createJobs({ db, secret = '', rateLimits = null, withBooks, read
           } finally {
             await q('alter table audit_log enable trigger audit_log_no_update');
           }
-          for (const table of ['access_log', 'shared_books', 'inbound_sales', 'inbound_keys', 'gst_portal_sessions', 'business_connectors', 'invitations', 'memberships', 'books']) {
+          for (const table of ['store_orders', 'store_links', 'access_log', 'shared_books', 'inbound_sales', 'inbound_keys', 'gst_portal_sessions', 'business_connectors', 'invitations', 'memberships', 'books']) {
             await q(`delete from ${table} where business_id = $1`, [row.id]);
           }
           await q('delete from businesses where id = $1', [row.id]);
@@ -108,16 +116,25 @@ export function createJobs({ db, secret = '', rateLimits = null, withBooks, read
     summary.privacyRequestsOverdue = (await db.query("select count(*)::int as n from privacy_requests where status = 'open' and due_at < $1", [new Date(now())])).rows[0].n;
     if (summary.privacyRequestsOverdue) log({ requestId, job: 'purge', alert: 'PRIVACY_REQUESTS_OVERDUE', overdue: summary.privacyRequestsOverdue });
     summary.whatsappRows = (await db.query('delete from whatsapp_messages where received_at < $1', [new Date(now() - WHATSAPP_MESSAGE_DAYS * 24 * 60 * 60 * 1000)])).rowCount;
+    summary.storeOrderRows = (await db.query("delete from store_orders where status in ('declined', 'fulfilled') and created_at < $1", [new Date(now() - STORE_ORDER_KEEP_DAYS * 24 * 60 * 60 * 1000)])).rowCount;
     return summary;
   }
 
   async function daily(requestId) {
     const found = await db.query('select b.business_id from books b join businesses x on x.id = b.business_id where x.deletion_requested_at is null order by b.business_id');
-    const summary = { ok: true, businesses: found.rowCount, ran: 0, skipped: 0, reminders: 0, warnings: 0, pulled: 0, failed: [] };
+    const summary = { ok: true, businesses: found.rowCount, ran: 0, skipped: 0, reminders: 0, warnings: 0, pulled: 0, storeOrdersPruned: 0, failed: [] };
     for (const row of found.rows) {
       const businessId = row.business_id;
       try {
-        const out = await withBooks(businessId, { requestId, userId: null, deviceId: null }, (session) => session.tool('run_automation', {}, { actor: { userId: 'automation', role: 'owner' } }));
+        const out = await withBooks(businessId, { requestId, userId: null, deviceId: null }, async (session) => {
+          const ran = await session.tool('run_automation', {}, { actor: { userId: 'automation', role: 'owner' } });
+          const pruned = pruneClosedStoreOrders(session.state, { today: localToday(new Date(now())), keepDays: STORE_ORDER_KEEP_DAYS });
+          if (pruned.removed) {
+            session.persist();
+            summary.storeOrdersPruned += pruned.removed;
+          }
+          return ran;
+        });
         if (out.ok === false) {
           summary.failed.push({ businessId, error: out.error });
           continue;
@@ -162,7 +179,7 @@ export function createJobs({ db, secret = '', rateLimits = null, withBooks, read
     const summary = { ok: true, businesses: 0, sent: 0, skipped: 0, failed: [] };
     if (!sender) return { ...summary, skipped: 0, reason: 'NO_SENDER' };
     const found = await db.query(
-      `select m.business_id, u.phone, u.name
+      `select m.business_id, m.user_id, u.phone, u.name
          from memberships m join users u on u.id = m.user_id join businesses b on b.id = m.business_id
         where m.weekly_brief and m.role <> 'accountant' and u.deleted_at is null and b.deletion_requested_at is null
         order by m.business_id`,
@@ -173,6 +190,7 @@ export function createJobs({ db, secret = '', rateLimits = null, withBooks, read
       byBusiness.get(row.business_id).push(row);
     }
     summary.businesses = byBusiness.size;
+    const week = mondayOf(localToday(new Date(now())));
     for (const [businessId, members] of byBusiness) {
       try {
         const out = await withBooks(businessId, { requestId, userId: null, deviceId: null }, (session) => session.chat('weekly brief', { actor: { userId: 'automation', role: 'owner', name: 'MyCA' } }));
@@ -180,6 +198,14 @@ export function createJobs({ db, secret = '', rateLimits = null, withBooks, read
         if (!text) { summary.skipped += members.length; continue; }
         for (const member of members) {
           try {
+            const claimed = await db.query(
+              'update memberships set weekly_brief_week = $3 where business_id = $1 and user_id = $2 and weekly_brief and weekly_brief_week is distinct from $3 returning 1',
+              [businessId, member.user_id, week],
+            );
+            if (!claimed.rowCount) {
+              summary.skipped += 1;
+              continue;
+            }
             await sender.sendText(member.phone, text);
             summary.sent += 1;
           } catch (err) {

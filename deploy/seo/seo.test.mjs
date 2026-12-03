@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { outputs, playUrl, renderPage, stale } from './build.mjs';
+import { outputs, playUrl, renderPage, stale, usLegalReady } from './build.mjs';
 import { INDIA_PRICES, PAGES, US_FORMS, US_PRICES } from './pages.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -66,7 +66,7 @@ test('US pages carry an early-access form that stays hidden until its address is
       assert.doesNotMatch(html, /__EARLY_ACCESS_URL__/, page.slug);
       continue;
     }
-    assert.match(html, /<form class="early-access" id="early-access-[a-z0-9-]+" method="post" action="__EARLY_ACCESS_URL__" hidden>/, page.slug);
+    assert.match(html, /<form class="early-access" id="early-access-[a-z0-9-]+" method="post" action="__EARLY_ACCESS_URL__" data-off="early-access-[a-z0-9-]+-off" hidden>/, page.slug);
     assert.match(html, /name="email_address"/, page.slug);
   }
   const conf = readFileSync(join(root, 'deploy', 'site', 'default.conf.template'), 'utf8');
@@ -86,4 +86,32 @@ test('a page with blanks for the owner to fill is kept out of search and the sit
     assert.match(html, /<meta name="robots" content="noindex">/, name);
     assert.ok(!sitemap.includes(`/${name}<`), name);
   }
+});
+
+test('US pages do not link the draft legal pages from the footer while they still have blanks', () => {
+  const files = outputs();
+  const drafts = !usLegalReady();
+  for (const [name, html] of Object.entries(files)) {
+    if (!name.endsWith('.html') || !html.includes('href="/us/')) continue;
+    const footer = html.slice(html.indexOf('<footer'));
+    for (const link of ['/us/privacy', '/us/terms', '/us/refunds']) {
+      if (drafts) assert.ok(!footer.includes(`href="${link}"`), `${name} ${link}`);
+    }
+  }
+  for (const name of ['us.html', 'us/terms.html', 'us/refunds.html']) {
+    const html = readFileSync(join(root, 'deploy', 'public', name), 'utf8');
+    const footer = html.slice(html.indexOf('<footer'));
+    if (drafts) assert.ok(!/href="\/us\/(privacy|terms|refunds)"/.test(footer), name);
+  }
+});
+
+test('the Malaysian privacy notice is published in English and Bahasa Melayu from the in-app text', async () => {
+  const { renderMyPrivacy } = await import('./build.mjs');
+  const { PRIVACY_NOTICE_MY, PRIVACY_NOTICE_MY_MS } = await import('../../cloud/src/consent.mjs');
+  const html = renderMyPrivacy();
+  assert.match(html, /<meta name="robots" content="noindex">/);
+  assert.match(html, /<div lang="en">/);
+  assert.match(html, /<div lang="ms">/);
+  assert.ok(html.includes(`Version ${PRIVACY_NOTICE_MY.version}`));
+  for (const section of [...PRIVACY_NOTICE_MY.sections, ...PRIVACY_NOTICE_MY_MS.sections]) assert.ok(html.includes(section.heading.replace(/&/g, '&amp;')), section.heading);
 });

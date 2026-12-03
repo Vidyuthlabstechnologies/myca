@@ -9,7 +9,9 @@ import 'package:myca/app_state.dart';
 import 'package:myca/cloud/token_store.dart';
 import 'package:myca/format.dart';
 import 'package:myca/main.dart';
+import 'package:myca/screens/us/us_amended_screen.dart';
 import 'package:myca/screens/us/us_consent_screen.dart';
+import 'package:myca/screens/us/us_prior_year_screen.dart';
 import 'package:myca/screens/us/us_form_editor_screen.dart';
 import 'package:myca/screens/us/us_forms_screen.dart';
 import 'package:myca/screens/us/us_interview_screen.dart';
@@ -17,8 +19,13 @@ import 'package:myca/screens/us/us_plus_screen.dart';
 import 'package:myca/screens/us/us_profile_screen.dart';
 import 'package:myca/screens/us/us_review_screen.dart';
 import 'package:myca/screens/us/us_sign_screen.dart';
-import 'package:myca/screens/us/us_state_sheet_screen.dart';
+import 'package:myca/screens/us/us_state_questions_screen.dart';
+import 'package:myca/screens/us/us_state_residency_screen.dart';
+import 'package:myca/screens/us/us_state_return_screen.dart';
 import 'package:myca/us/us_consents.dart';
+import 'package:myca/us/us_ai_permission.dart';
+import 'package:myca/us/us_share_consent.dart';
+import 'package:myca/screens/ask_screen.dart';
 import 'package:myca/us/us_filing_fee.dart';
 import 'package:myca/us/us_return.dart';
 
@@ -27,6 +34,7 @@ import 'fake_api.dart' show MemoryOnboardingStore;
 import 'fake_cloud.dart';
 import 'us_plus_test.dart' show FakePlus;
 import 'us_return_test.dart' show FeeStore, UsFakeApi, usState;
+import 'us_state_book.dart';
 
 class UsDevice {
   const UsDevice(this.name, this.width, this.height, {this.ios = false, this.top = 24, this.bottom = 0});
@@ -67,11 +75,13 @@ class WalkApi extends UsFakeApi {
     return super.propose(name, args);
   }
   List<Map<String, Object?>> questions = [];
+  Map<String, Object?> amended = const {'taxYear': '2025', 'started': false, 'acceptedInMyca': true};
 
   @override
   Future<Object?> query(String name, [Map<String, Object?> args = const {}]) async {
     if (failing.contains(name)) throw const MycaApiException(offline);
     if (name == 'us_interview' && questions.isNotEmpty) return {'ok': true, 'data': {'questions': questions}};
+    if (name == 'us_amended_return') return {'ok': true, 'data': amended};
     return super.query(name, args);
   }
 }
@@ -257,6 +267,27 @@ class UsWalk {
     await tester.pumpAndSettle();
   }
 
+  Future<void> typeKey(String key, String text) async {
+    final finder = find.byKey(Key(key));
+    await _reveal(finder);
+    await tester.enterText(finder, text);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> _reveal(Finder finder) async {
+    if (finder.evaluate().isEmpty) {
+      final scroll = tester
+          .stateList<ScrollableState>(find.byType(Scrollable))
+          .firstWhere((s) => s.position.axis == Axis.vertical && (ModalRoute.of(s.context)?.isCurrent ?? true));
+      for (var i = 0; i < 60 && finder.evaluate().isEmpty; i++) {
+        scroll.position.jumpTo((scroll.position.pixels + 200).clamp(0, scroll.position.maxScrollExtent));
+        await tester.pump();
+      }
+    }
+    await tester.ensureVisible(finder);
+    await tester.pumpAndSettle();
+  }
+
   Future<void> tapKey(String key) async {
     final finder = find.byKey(Key(key));
     if (finder.evaluate().isEmpty) {
@@ -333,6 +364,16 @@ class UsWalk {
     await popAll();
     await open(UsFormEditorScreen(taxYear: walkYear, kind: builtInFormKinds.firstWhere((k) => k.kind == '1099-B'), joint: true, readNote: 'Read from Robinhood 1099 Consolidated 2025.pdf. Check each box against the form before you save.'), '18_form_1099b_read');
     await popAll();
+    usAiPermissionStore = MemoryUsAiPermissionStore();
+    await open(const AskScreen(), '18a_ask');
+    await tester.enterText(find.byType(TextField).last, 'What is my refund so far?');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await snap('18b_ai_permission');
+    await tapKey('usAi.no');
+    await popAll();
+    usAiPermissionStore = MemoryUsAiPermissionStore(allowAll: true);
+    await open(const UsShareConsentPage(consentText: 'Consent to disclose your return to someone you invite\n\nTax return preparer: Quanzo AI\n\nFederal law requires this consent form be provided to you. Unless authorized by law, we cannot disclose your tax return information to third parties for purposes other than the preparation and filing of your tax return without your consent.\n\nWhat you allow: Quanzo AI may disclose to Sam Tax, at the phone number ending 0172, once they accept your invitation in MyCA, the federal and state returns you prepare in MyCA.'), '18c_share_consent');
+    await popAll();
 
     api.questions = [
       {'id': 'student', 'text': 'Does an exception to the 10% early distribution tax apply to your 1099-R with code 1?', 'help': 'For example a first home (IRA, up to \$10,000), higher education costs, disability or certain medical costs. An exception is claimed on Form 5329.', 'kind': 'yesno'},
@@ -368,8 +409,71 @@ class UsWalk {
     await tapKey('usSign.sign');
     await snap('26_sign_errors');
     await popAll();
-    await open(const UsStateSheetScreen(taxYear: walkYear, state: 'CA'), '27_state_sheet');
+    StateBook(assumed: true).attach(api);
+    await app(usState(api));
+    await snap('27_hub_states');
+    await open(const UsStateResidencyScreen(taxYear: walkYear), '27a_state_residency');
+    await tapKey('usResidency.movedYes');
+    await snap('27b_state_residency_moved');
+    await tapKey('usResidency.save');
+    await snap('27c_state_residency_errors');
     await popAll();
+    await open(const UsStateQuestionsScreen(taxYear: walkYear, state: 'NY'), '27d_state_question_choice');
+    await tapKey('usStateQuestions.next');
+    await snap('27e_state_question_needs_answer');
+    await tapKey('usStateQuestions.option.part-year');
+    await tapKey('usStateQuestions.next');
+    await snap('27f_state_question_count');
+    await typeKey('usStateQuestions.count', '7');
+    await tapKey('usStateQuestions.next');
+    await snap('27g_state_question_yes_no');
+    await tapKey('usStateQuestions.no');
+    await tapKey('usStateQuestions.next');
+    await snap('27h_state_question_amount');
+    await tapKey('usStateQuestions.none');
+    await snap('27i_state_question_text');
+    await typeKey('usStateQuestions.text', 'NYC Geographic District 15');
+    await tapKey('usStateQuestions.next');
+    await snap('27j_state_question_long_choice');
+    await tapKey('usStateQuestions.pick.county');
+    await tester.tap(find.text('Albany').last);
+    await tester.pumpAndSettle();
+    await tapKey('usStateQuestions.next');
+    await snap('27k_state_questions_done');
+    await popAll();
+    await open(const UsStateReturnScreen(taxYear: walkYear, state: 'NY'), '27l_state_return_refund');
+    await tapKey('usStateReturn.notCovered');
+    await snap('27m_state_return_not_covered');
+    await tapKey('usStateReturn.everyLine');
+    await snap('27m2_state_return_every_line');
+    await popAll();
+    await open(const UsStateReturnScreen(taxYear: walkYear, state: 'NJ'), '27n_state_return_owed');
+    await popAll();
+    final states = filledApi();
+    StateBook(
+      returns: {'NY': nyReturn(provisional: true), 'PA': paReciprocal()},
+      residency: [
+        {'state': 'NY', 'residency': 'part-year', 'from': '2025-01-01', 'to': '2025-06-30'},
+        {'state': 'NJ', 'residency': 'part-year', 'from': '2025-07-01', 'to': '2025-12-31'},
+        {'state': 'PA', 'residency': 'nonresident'},
+        {'state': 'TX', 'residency': 'nonresident'},
+        {'state': 'ZZ', 'residency': 'nonresident'},
+      ],
+    ).attach(states);
+    await app(usState(states));
+    await snap('27o_hub_states_mixed');
+    await open(const UsStateReturnScreen(taxYear: walkYear, state: 'NY'), '27p_state_return_provisional');
+    await popAll();
+    await open(const UsStateReturnScreen(taxYear: walkYear, state: 'PA'), '27q_state_reciprocal');
+    await popAll();
+    await open(const UsStateReturnScreen(taxYear: walkYear, state: 'TX'), '27r_state_no_income_tax');
+    await popAll();
+    await open(const UsStateReturnScreen(taxYear: walkYear, state: 'ZZ'), '27s_state_not_prepared');
+    await popAll();
+    final texas = filledApi()..taxpayer = {...filledApi().taxpayer, 'address': {'line1': '1 Main St', 'city': 'Austin', 'state': 'TX', 'zip': '78701'}};
+    await app(usState(texas));
+    await snap('27t_hub_no_income_tax');
+    await app(usState(api));
 
     api.efile = 'signed';
     final store = FeeStore(price: '\$99.00');
@@ -428,9 +532,16 @@ class UsWalk {
     await popAll();
 
     final partner = filledApi()..route = 'partner';
+    StateBook().attach(partner);
     await app(usState(partner));
     await open(UsSignScreen(taxYear: walkYear, fees: WalkFees(const UsFilingFee(taxYear: walkYear, enforced: true, paid: true, priceUsd: 99, listPriceUsd: 129))), '42_partner_ready');
     await popAll();
+    final directStates = filledApi();
+    StateBook(route: 'irs-mef').attach(directStates);
+    await app(usState(directStates));
+    await open(UsSignScreen(taxYear: walkYear, fees: WalkFees(const UsFilingFee(taxYear: walkYear, enforced: true, paid: true, priceUsd: 99))), '42a_sign_states_direct');
+    await popAll();
+    await app(usState(partner));
     partner
       ..efile = 'in_progress'
       ..rejections = [
@@ -446,7 +557,8 @@ class UsWalk {
     await open(UsSignScreen(taxYear: walkYear, fees: WalkFees(const UsFilingFee(taxYear: walkYear, enforced: true, paid: true, priceUsd: 99))), '45_filed');
     await popAll();
 
-    final down = WalkApi()..failing.addAll(['us_return_status', 'us_return_review', 'list_us_tax_forms', 'us_interview', 'us_taxpayer']);
+    final down = WalkApi()..failing.addAll(['us_return_status', 'us_return_review', 'list_us_tax_forms', 'us_interview', 'us_taxpayer', 'us_state_returns', 'us_state_questions']);
+    StateBook().attach(down);
     await app(usState(down));
     await snap('46_hub_offline');
     await open(const UsFormsScreen(taxYear: walkYear), '47_documents_offline');
@@ -459,7 +571,11 @@ class UsWalk {
     await popAll();
     await open(UsSignScreen(taxYear: walkYear, fees: WalkFees(const UsFilingFee(taxYear: walkYear, enforced: true, paid: false, priceUsd: 129))), '51_sign_offline');
     await popAll();
-    await open(const UsStateSheetScreen(taxYear: walkYear, state: 'NY'), '52_state_offline');
+    await open(const UsStateReturnScreen(taxYear: walkYear, state: 'NY'), '52_state_offline');
+    await popAll();
+    await open(const UsStateQuestionsScreen(taxYear: walkYear, state: 'NY'), '52a_state_questions_offline');
+    await popAll();
+    await open(const UsStateResidencyScreen(taxYear: walkYear), '52b_state_residency_offline');
     await popAll();
 
     await app(usState(filledApi()));
@@ -484,6 +600,45 @@ class UsWalk {
     await open(UsConsentScreen(consents: FakeConsents()..ready = false, document: usPartnerTinsConsent), '61_consent_not_ready');
     await popAll();
     await open(UsConsentScreen(consents: FakeConsents()..signedAt = '2026-03-02T10:00:00.000Z', document: usPartnerTinsConsent), '62_consent_signed');
+    await popAll();
+
+    final amending = filledApi()..efile = 'accepted';
+    await app(usState(amending));
+    await open(const UsAmendedScreen(taxYear: walkYear, joint: true), '63_amend_start');
+    await popAll();
+    amending.amended = {
+      'started': true,
+      'taxYear': '2025',
+      'source': 'myca',
+      'lines': {
+        '1': {'A': 159242.17, 'B': 8400, 'C': 167642.17},
+        '5': {'A': 129242.17, 'B': 8400, 'C': 137642.17},
+        '11': {'A': 19866.38, 'B': 1848, 'C': 21714.38},
+      },
+      'lineText': {'1': 'Adjusted gross income', '5': 'Taxable income', '11': 'Total tax'},
+      'refund': 0,
+      'owed': 1848,
+      'appliedToNextYear': 0,
+      'partII': '',
+      'deadline': {'refundClaimBy': '2029-04-15'},
+      'efile': {'allowedByIrs': true, 'reason': 'The IRS takes Form 1040-X electronically for 2025, up to 3 amended returns a year; MyCA does not transmit it yet, so print it or file it through a tax professional.'},
+      'checks': [
+        {'level': 'error', 'code': 'AMENDED_EXPLANATION_REQUIRED', 'message': 'Part II of Form 1040-X must say why you are amending each change.', 'fix': 'Write the explanation of changes.'},
+        {'level': 'warning', 'code': 'AMENDED_TAX_DUE', 'message': 'The amended return shows \$1848 more to pay. Interest runs from the original due date, so pay with the amended return.', 'fix': ''},
+      ],
+      'corrected1040': {'errors': 0},
+    };
+    await open(const UsAmendedScreen(taxYear: walkYear, joint: true), '64_amended');
+    await popAll();
+    await open(UsFormEditorScreen(taxYear: walkYear, kind: UsFormKind('Rental property', 'Rental Property or Royalty (Schedule E)', 'One rental property or royalty source: rents, royalties, expenses, depreciation and passive loss details.', [
+      const UsFieldSpec('payer', 'Property address (street, city, state, ZIP) or royalty source', box: '1a', type: 'text', required: true),
+      const UsFieldSpec('propertyType', 'Type: 1 single family, 2 multi-family, 3 vacation/short-term, 4 commercial, 5 land, 6 royalties, 7 self-rental, 8 other', box: '1b', type: 'code'),
+      const UsFieldSpec('fairRentalDays', 'Days rented at a fair rental price', box: '2', type: 'days'),
+      const UsFieldSpec('recoveryClass', 'Building class: residential (27.5 years) or nonresidential (39 years)', type: 'code'),
+      const UsFieldSpec('activeParticipation', 'You actively participated (own 10% or more and make the management decisions)', type: 'yesno'),
+    ]), joint: true), '65_rental_property');
+    await popAll();
+    await open(const UsPriorYearScreen(taxYear: walkYear), '66_prior_year');
     await popAll();
 
     moneyCountry = 'IN';

@@ -7,8 +7,9 @@ checks the three fields against Play's limits.
 
 What the text may and may not promise:
 
-- E-filing goes through MyCA's IRS-authorized e-file partner (Column Tax or April) for 2027. Do not
-  say MyCA itself is an IRS e-file provider until MyCA's own EFIN is in place.
+- E-filing goes through MyCA's e-file partner (Column Tax or April) for 2027. Say "our e-file partner";
+  add "IRS-authorized" only once the partner contract is signed and the partner has approved the wording.
+  Do not say MyCA itself is an IRS e-file provider until MyCA's own EFIN is in place.
 - Federal return only. State returns are not filed; MyCA gives the numbers for the state's own site.
 - Forms MyCA cannot handle (for example rental income on Schedule E) are named in the app before any
   payment; the listing must not claim "every situation".
@@ -43,7 +44,7 @@ A return you can understand
 Every line of your Form 1040 shows where it came from: which form, which answer, or which rule. Checks that need fixing link straight to the step that fixes them. Download a PDF of your return for your records.
 
 E-file with confidence
-When your return is ready, MyCA hands it to our IRS-authorized e-file partner with your details already filled in. You review it, sign, and file there, and MyCA shows you when the IRS accepts it. If the IRS sends it back, MyCA says what went wrong and how to fix it.
+When your return is ready, MyCA hands it to our e-file partner with your details already filled in. You review it, sign, and file there, and MyCA shows you when the IRS accepts it. If the IRS sends it back, MyCA says what went wrong and how to fix it.
 
 Our accuracy promise
 If a mistake in MyCA's calculations means your federal return needs to be corrected, we fix it and you file the correction at no extra charge. This promise does not cover IRS penalties or interest.
@@ -64,7 +65,7 @@ Share with the people who help you
 Invite your spouse or your tax professional to see the return.
 
 State returns
-MyCA files your federal return. State returns are not offered yet; MyCA gives you the federal numbers your state's own filing site asks for.
+MyCA prepares your federal return and the state returns it supports, and files them through our e-file partner.
 
 MyCA US is not affiliated with the IRS or any government agency.
 ```
@@ -81,7 +82,7 @@ listed in the privacy notice. Checked against `docs/compliance/us/COMPLIANCE-REV
 | Name, email, phone | Yes | Account, the return | No | No |
 | Government ID (SSN/ITIN) | Yes | The return | No (to the e-file partner only when the user files, and only with the separate IRC 7216 consent) | No |
 | Financial info (income forms, bank account for refund or payment, purchase history) | Yes | The return, refund, payment | No | No |
-| Photos and files (tax forms, IRS letters) | Yes, when the user adds them | Reading the form | No (read by the AI model as a service provider, SSNs removed, not kept by it) | Yes |
+| Photos and files (tax forms, IRS letters) | Yes, when the user adds them | Reading the form | No (read by the AI model as a service provider, only after the user allows it in the app; a photo is sent as taken; the model may not train on it) | Yes |
 | Device or other IDs (install id, device type) | Yes | Security, the e-file signature record | No | No |
 | App activity (screens reached, for the sign-up funnel) | Yes | Analytics | No | No |
 | Crash logs | Yes, only if the user turns them on | Fixing errors | No | Yes |
@@ -95,7 +96,7 @@ Target audience: 18 and over. Not designed for children.
 ## Financial features declaration (Play)
 
 There is no tax-filing category. Choose *Support services > Other* and describe it: "The app prepares
-personal income tax returns and hands them to an IRS-authorized e-file provider to file." It does not lend
+personal income tax returns and hands them to an e-file partner to file." It does not lend
 money, hold deposits or move money; refunds are paid by the IRS directly to the filer.
 
 ## Payments (Play)

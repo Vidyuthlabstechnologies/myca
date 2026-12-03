@@ -20,7 +20,7 @@ test('Form 1040 instructions, Tax Computation Worksheet: 2025 single taxable inc
 
 test('Tax Computation Worksheet: 2026 joint taxable income exactly at the 22%/24% boundary of $211,400', () => {
   const out = run('mfj', [w2(243600)], {}, '2026');
-  assert.equal(out.data.lines['12'], 32200);
+  assert.equal(out.data.lines['12e'], 32200);
   assert.equal(out.data.lines['15'], 211400);
   assert.equal(out.data.lines['16'], 35932);
 });
@@ -32,14 +32,14 @@ test('2025 Tax Table last row ($99,950 to $100,000) versus the Tax Computation W
 
 test('Head of household 2025: standard deduction $23,625 and HOH brackets', () => {
   const out = run('hoh', [w2(60000)], { dependents: [kid('Leo', '2005-01-01', { relationship: 'parent', months: 0 })] });
-  assert.equal(out.data.lines['12'], 23625);
+  assert.equal(out.data.lines['12e'], 23625);
   assert.equal(out.data.lines['15'], 36375);
   assert.equal(out.data.lines['16'], 4025);
 });
 
 test('Qualifying surviving spouse: joint brackets and standard deduction, but the $200,000 child tax credit threshold (IRC 24(b)(2), Schedule 8812 line 9)', () => {
   const out = run('qss', [w2(250000)], { dependents: [kid('Mia', '2015-03-01', { relationship: 'daughter' })] });
-  assert.equal(out.data.lines['12'], 31500);
+  assert.equal(out.data.lines['12e'], 31500);
   assert.equal(out.data.lines['15'], 218500);
   assert.equal(out.data.schedules['8812']['9'], 200000);
   assert.equal(out.data.schedules['8812']['12'], 0);
@@ -60,7 +60,7 @@ test('Qualifying surviving spouse: Schedule 1-A uses the non-joint thresholds an
   assert.equal(out.data.schedules['8863']['7'], 1250);
   const senior = computeForm1040({ filingStatus: 'qss', taxpayer: { ...adult, dateOfBirth: '1958-06-01' }, dependents: [kid('Mia', '2010-03-01', { relationship: 'daughter' })], forms: [w2(100000)] }, '2025');
   assert.equal(senior.data.schedules['1-A']['37'], 4500);
-  assert.equal(senior.data.lines['12'], 33100);
+  assert.equal(senior.data.lines['12e'], 33100);
 });
 
 test('Married filing separately: no student loan interest deduction, no education credit, no EIC while living together', () => {
@@ -68,7 +68,7 @@ test('Married filing separately: no student loan interest deduction, no educatio
   const out = run('mfs', [w2(20000), { kind: '1098-E', payer: 'Lender', fields: { studentLoanInterest: 2000 } }, { kind: '1098-T', payer: 'College', fields: { tuitionPaid: 4000, atLeastHalfTime: true } }], { dependents: kids });
   assert.equal(out.data.schedules['1']['21'], 0);
   assert.equal(out.data.lines['29'], 0);
-  assert.equal(out.data.lines['27'], 0);
+  assert.equal(out.data.lines['27a'], 0);
   assert.ok(codes(out).includes('STUDENT_LOAN_MFS'));
   assert.ok(codes(out).includes('EDUCATION_MFS'));
   assert.ok(out.data.schedules.EIC.notAllowed.length > 0);
@@ -76,14 +76,14 @@ test('Married filing separately: no student loan interest deduction, no educatio
 
 test('Married filing separately: the separated-spouse EIC rule (IRC 32(d)(2)) needs a qualifying child; 2025 EIC Table $20,000-$20,050 one child is $4,328', () => {
   const alone = run('mfs', [w2(20000)], { taxpayer: { ...adult, dateOfBirth: '1990-01-01' }, answers: { separatedFromSpouse: true } });
-  assert.equal(alone.data.lines['27'], 0);
+  assert.equal(alone.data.lines['27a'], 0);
   const withChild = run('mfs', [w2(20000)], { dependents: [kid('Leo', '2016-02-02')], answers: { separatedFromSpouse: true } });
-  assert.equal(withChild.data.lines['27'], 4328);
+  assert.equal(withChild.data.lines['27a'], 4328);
 });
 
 test('Married filing separately: capital loss limited to $1,500 (IRC 1211(b)) with the rest carried over', () => {
   const out = run('mfs', [w2(60000), st(-10000)]);
-  assert.equal(out.data.lines['7'], -1500);
+  assert.equal(out.data.lines['7a'], -1500);
   assert.deepEqual(out.data.capitalLossCarryover, { shortTerm: 8500, longTerm: 0 });
 });
 
@@ -93,15 +93,15 @@ test('Married filing separately: SALT cap is $20,000 (Schedule A line 5e)', () =
 });
 
 test('Standard deduction chart for people born before January 2, 1961 or blind: 2025 single, joint, HOH and QSS additional amounts', () => {
-  assert.equal(run('single', [w2(50000)], { taxpayer: { ...adult, dateOfBirth: '1960-03-01', blind: true } }).data.lines['12'], 19750);
-  assert.equal(run('single', [w2(50000)], { taxpayer: { ...adult, dateOfBirth: '1961-01-01' } }).data.lines['12'], 17750);
-  assert.equal(run('single', [w2(50000)], { taxpayer: { ...adult, dateOfBirth: '1961-01-02' } }).data.lines['12'], 15750);
-  assert.equal(computeForm1040({ filingStatus: 'mfj', taxpayer: { ...adult, dateOfBirth: '1955-01-01' }, spouse: { ...spouse, dateOfBirth: '1956-01-01' }, forms: [w2(50000)] }, '2025').data.lines['12'], 34700);
-  assert.equal(run('hoh', [w2(50000)], { taxpayer: { ...adult, dateOfBirth: '1955-01-01' }, dependents: [kid('Leo', '2016-02-02')] }).data.lines['12'], 25625);
+  assert.equal(run('single', [w2(50000)], { taxpayer: { ...adult, dateOfBirth: '1960-03-01', blind: true } }).data.lines['12e'], 19750);
+  assert.equal(run('single', [w2(50000)], { taxpayer: { ...adult, dateOfBirth: '1961-01-01' } }).data.lines['12e'], 17750);
+  assert.equal(run('single', [w2(50000)], { taxpayer: { ...adult, dateOfBirth: '1961-01-02' } }).data.lines['12e'], 15750);
+  assert.equal(computeForm1040({ filingStatus: 'mfj', taxpayer: { ...adult, dateOfBirth: '1955-01-01' }, spouse: { ...spouse, dateOfBirth: '1956-01-01' }, forms: [w2(50000)] }, '2025').data.lines['12e'], 34700);
+  assert.equal(run('hoh', [w2(50000)], { taxpayer: { ...adult, dateOfBirth: '1955-01-01' }, dependents: [kid('Leo', '2016-02-02')] }).data.lines['12e'], 25625);
 });
 
 test('Standard Deduction Worksheet for Dependents: greater of $1,350 or earned income plus $450, capped at the basic amount', () => {
-  const dep = (wages) => run('single', [w2(wages)], { taxpayer: { ...adult, canBeClaimedAsDependent: true } }).data.lines['12'];
+  const dep = (wages) => run('single', [w2(wages)], { taxpayer: { ...adult, canBeClaimedAsDependent: true } }).data.lines['12e'];
   assert.equal(dep(500), 1350);
   assert.equal(dep(3000), 3450);
   assert.equal(dep(20000), 15750);
@@ -113,7 +113,7 @@ test('Schedule A: itemizing only when larger than the standard deduction; equal 
   assert.equal(equal.data.summary.itemized, false);
   const larger = run('single', [w2(100000)], { answers: { otherItemizedDeductions: 15751 } });
   assert.equal(larger.data.summary.itemized, true);
-  assert.equal(larger.data.lines['12'], 15751);
+  assert.equal(larger.data.lines['12e'], 15751);
   const medical = run('single', [w2(100000)], { answers: { itemize: 'yes', medicalExpenses: 10000 } });
   assert.equal(medical.data.schedules.A['4'], 2500);
 });
@@ -152,13 +152,13 @@ test('Qualified dividends above ordinary dividends are capped at ordinary divide
 
 test('Capital Loss Carryover Worksheet: short- and long-term losses split the carryover', () => {
   const out = run('single', [w2(60000), st(-2000), lt(-5000)]);
-  assert.equal(out.data.lines['7'], -3000);
+  assert.equal(out.data.lines['7a'], -3000);
   assert.deepEqual(out.data.capitalLossCarryover, { shortTerm: 0, longTerm: 4000 });
 });
 
 test('Capital Loss Carryover Worksheet: when taxable income is negative the whole loss carries over', () => {
   const out = run('single', [{ kind: '1099-INT', payer: 'Bank', fields: { interest: 1000 } }, st(-10000)]);
-  assert.equal(out.data.lines['11'], -2000);
+  assert.equal(out.data.lines['11b'], -2000);
   assert.equal(out.data.lines['15'], 0);
   assert.deepEqual(out.data.capitalLossCarryover, { shortTerm: 10000, longTerm: 0 });
 });
@@ -166,7 +166,7 @@ test('Capital Loss Carryover Worksheet: when taxable income is negative the whol
 test('Schedule D line 6: a prior-year short-term carryover offsets this year\'s gains', () => {
   const out = run('single', [w2(60000), st(2000)], { answers: { shortTermLossCarryover: 5000 } });
   assert.equal(out.data.schedules.D['7'], -3000);
-  assert.equal(out.data.lines['7'], -3000);
+  assert.equal(out.data.lines['7a'], -3000);
 });
 
 test('Form 8959: Additional Medicare Tax thresholds $250,000 joint and $125,000 separate', () => {
@@ -179,7 +179,7 @@ test('Form 8959: Additional Medicare Tax thresholds $250,000 joint and $125,000 
 
 test('Form 8960: no net investment income tax with MAGI exactly at the $250,000 joint threshold', () => {
   const out = run('mfj', [w2(240000), { kind: '1099-INT', payer: 'Bank', fields: { interest: 10000 } }]);
-  assert.equal(out.data.lines['11'], 250000);
+  assert.equal(out.data.lines['11b'], 250000);
   assert.equal(out.data.schedules['8960'], undefined);
 });
 
@@ -230,13 +230,13 @@ test('Schedule 8812 Part II-A: refundable credit is 15% of earned income over $2
   assert.equal(out.data.schedules['8812']['17'], 1700);
   assert.equal(out.data.schedules['8812']['20'], 1125);
   assert.equal(out.data.lines['28'], 1125);
-  assert.equal(out.data.lines['27'], 3409);
+  assert.equal(out.data.lines['27a'], 3409);
 });
 
 test('Schedule 8812 Part II-B: three children and withheld social security and Medicare above 15% of earned income', () => {
   const kids = [kid('A', '2012-01-01'), kid('B', '2014-01-01'), kid('C', '2016-01-01')];
   const out = run('hoh', [w2(3000), { kind: '1099-INT', payer: 'Bank', fields: { interest: 12000 } }], { dependents: kids });
-  assert.equal(out.data.lines['27'], 0);
+  assert.equal(out.data.lines['27a'], 0);
   assert.equal(out.data.schedules['8812']['20'], 75);
   assert.equal(out.data.lines['28'], 230);
 });
@@ -252,26 +252,26 @@ test('Schedule 8812 instructions: from 2025 the filer needs an SSN valid for wor
 
 test('EIC Table 2025 by number of children, and the 25-64 age rule without a child', () => {
   const none = run('single', [w2(9000)], { taxpayer: { ...adult, dateOfBirth: '1995-01-01' } });
-  assert.equal(none.data.lines['27'], 649);
+  assert.equal(none.data.lines['27a'], 649);
   const young = run('single', [w2(9000)], { taxpayer: { ...adult, dateOfBirth: '2001-06-01' } });
-  assert.equal(young.data.lines['27'], 0);
+  assert.equal(young.data.lines['27a'], 0);
   const old = run('single', [w2(9000)], { taxpayer: { ...adult, dateOfBirth: '1960-06-01' } });
-  assert.equal(old.data.lines['27'], 0);
+  assert.equal(old.data.lines['27a'], 0);
   const two = run('hoh', [w2(25000)], { dependents: [kid('A', '2012-01-01'), kid('B', '2014-01-01')] });
-  assert.equal(two.data.lines['27'], 6799);
+  assert.equal(two.data.lines['27a'], 6799);
   const twoJoint = run('mfj', [w2(25000)], { dependents: [kid('A', '2012-01-01'), kid('B', '2014-01-01')] });
-  assert.equal(twoJoint.data.lines['27'], 7152);
+  assert.equal(twoJoint.data.lines['27a'], 7152);
 });
 
 test('EIC: investment income of exactly $11,950 is allowed, one dollar more is not (2025)', () => {
-  const at = (interest) => run('hoh', [w2(15000), { kind: '1099-INT', payer: 'Bank', fields: { interest } }], { dependents: [kid('Leo', '2016-02-02')] }).data.lines['27'];
+  const at = (interest) => run('hoh', [w2(15000), { kind: '1099-INT', payer: 'Bank', fields: { interest } }], { dependents: [kid('Leo', '2016-02-02')] }).data.lines['27a'];
   assert.ok(at(11950) > 0);
   assert.equal(at(11951), 0);
 });
 
 test('EIC: a joint return needs an SSN valid for work for both spouses', () => {
   const out = computeForm1040({ filingStatus: 'mfj', taxpayer: adult, spouse: { ...spouse, ssnValid: false }, dependents: [kid('Leo', '2016-02-02')], forms: [w2(20000)] }, '2025');
-  assert.equal(out.data.lines['27'], 0);
+  assert.equal(out.data.lines['27a'], 0);
 });
 
 test('EIC Worksheet B: a Schedule C loss reduces earned income', () => {
@@ -332,10 +332,10 @@ test('Zero income: a return with nothing on it computes to zero and asks for for
 
 test('Negative AGI from a Schedule C loss: taxable income and tax are zero, no EIC and no refund beyond withholding', () => {
   const out = run('single', [{ kind: '1099-INT', payer: 'Bank', fields: { interest: 1000, federalWithheld: 100 } }], { businesses: [{ name: 'Startup', grossReceipts: 10000, totalExpenses: 40000 }] });
-  assert.equal(out.data.lines['11'], -29000);
+  assert.equal(out.data.lines['11b'], -29000);
   assert.equal(out.data.lines['15'], 0);
   assert.equal(out.data.lines['16'], 0);
-  assert.equal(out.data.lines['27'], 0);
+  assert.equal(out.data.lines['27a'], 0);
   assert.equal(out.data.lines['35a'], 100);
   assert.equal(out.data.lines['23'], 0);
 });
@@ -422,15 +422,20 @@ test('1099-R: IRA and pension lines 4 and 5, blank taxable amount taken as gross
   assert.equal(out.data.lines['25b'], 2000);
 });
 
-test('Schedule 2 line 8: 10% additional tax on a code 1 early distribution (IRC 72(t)); an exception or code J/S needs Form 5329', () => {
+test('Schedule 2 line 8: 10% additional tax on a code 1 early distribution (IRC 72(t)); an exception is its number on the 1099-R (Form 5329 line 2)', () => {
   const early = run('single', [w2(40000), { kind: '1099-R', payer: 'IRA', fields: { grossDistribution: 10000, taxableAmount: 10000, iraSepSimple: true, distributionCode: '1' } }]);
   assert.equal(early.data.schedules['2']['8'], 1000);
   assert.deepEqual(needs(early), []);
-  const exception = run('single', [w2(40000), { kind: '1099-R', payer: 'IRA', fields: { grossDistribution: 10000, taxableAmount: 10000, iraSepSimple: true, distributionCode: '1' } }], { answers: { earlyDistributionException: true } });
+  const noNumber = run('single', [w2(40000), { kind: '1099-R', payer: 'IRA', fields: { grossDistribution: 10000, taxableAmount: 10000, iraSepSimple: true, distributionCode: '1' } }], { answers: { earlyDistributionException: true } });
+  assert.equal(noNumber.data.schedules['2']['8'], 1000);
+  assert.ok(noNumber.data.checks.some((item) => item.code === 'EARLY_DISTRIBUTION_EXCEPTION_CODE' && item.level === 'error'));
+  const exception = run('single', [w2(40000), { kind: '1099-R', payer: 'IRA', fields: { grossDistribution: 10000, taxableAmount: 10000, iraSepSimple: true, distributionCode: '1', exceptionCode: '08' } }]);
   assert.equal(exception.data.lines['23'], 0);
-  assert.deepEqual(needs(exception), ['5329']);
-  const roth = run('single', [w2(40000), { kind: '1099-R', payer: 'Roth', fields: { grossDistribution: 3000, taxableAmount: 0, iraSepSimple: true, distributionCode: 'J' } }]);
-  assert.deepEqual(needs(roth), ['5329']);
+  assert.deepEqual(needs(exception), []);
+  const roth = run('single', [w2(40000), { kind: '1099-R', payer: 'Roth', fields: { grossDistribution: 3000, distributionCode: 'J' } }], { answers: { rothContributionBasis: 5000 } });
+  assert.equal(roth.data.lines['4b'], 0);
+  assert.equal(roth.data.lines['23'], 0);
+  assert.deepEqual(needs(roth), []);
 });
 
 test('1099-G: unemployment on Schedule 1 line 7 and its withholding on line 25b; a state refund is taxable only as answered', () => {
@@ -452,7 +457,7 @@ test('Social Security Benefits Worksheet: single above the $34,000 adjusted base
   assert.equal(apart.data.lines['6b'], 0);
 });
 
-test('Unsupported forms land in unsupported with required true: Form 1116, Form 8283, the Pub. 936 limit and the 2026 section 68 limit', () => {
+test('Unsupported forms land in unsupported with required true: Form 1116 and Form 8283; the Pub. 936 limit is prorated and the 2026 section 68 limit applied, both only flagged', () => {
   const foreign = run('single', [w2(60000), { kind: '1099-DIV', payer: 'Fund', fields: { ordinaryDividends: 10000, foreignTaxPaid: 400 } }]);
   assert.ok(needs(foreign).includes('1116'));
   const allowed = run('single', [w2(60000), { kind: '1099-DIV', payer: 'Fund', fields: { ordinaryDividends: 10000, foreignTaxPaid: 300 } }]);
@@ -463,20 +468,25 @@ test('Unsupported forms land in unsupported with required true: Form 1116, Form 
   const giftsStandard = run('single', [w2(100000)], { answers: { itemize: 'no', charityNonCash: 2000 } });
   assert.deepEqual(needs(giftsStandard), []);
   const mortgage = run('single', [w2(300000), { kind: '1098', payer: 'Bank', fields: { mortgageInterest: 50000, outstandingPrincipal: 1200000 } }]);
-  assert.ok(needs(mortgage).includes('Pub. 936 worksheet'));
+  assert.ok(!needs(mortgage).includes('Pub. 936 worksheet'));
+  assert.ok(mortgage.data.unsupported.some((item) => item.form === 'Pub. 936 worksheet' && item.required === false));
+  assert.equal(mortgage.data.schedules.A['8a'], 31250);
   const top = run('single', [w2(900000, 0, { stateWithheld: 50000 })], { answers: { itemize: 'yes', charityCash: 50000 } }, '2026');
-  assert.ok(needs(top).includes('Section 68 limit'));
+  assert.ok(!needs(top).includes('Section 68 limit'));
+  assert.ok(top.data.checks.some((item) => item.code === 'ITEMIZED_37_LIMIT'));
+  assert.ok(top.data.schedules.A.section68Reduction > 0);
   const top2025 = run('single', [w2(900000, 0, { stateWithheld: 50000 })], { answers: { itemize: 'yes', charityCash: 50000 } }, '2025');
   assert.ok(!needs(top2025).includes('Section 68 limit'));
 });
 
 test('2026: non-itemizers deduct up to $1,000 of cash gifts ($2,000 joint, not QSS) and itemized gifts have a 0.5% of AGI floor', () => {
-  assert.equal(run('single', [w2(60000)], { answers: { charityCash: 1500 } }, '2026').data.schedules['1-A'].charity, 1000);
-  assert.equal(run('mfj', [w2(60000)], { answers: { charityCash: 3000 } }, '2026').data.schedules['1-A'].charity, 2000);
-  assert.equal(run('qss', [w2(60000)], { dependents: [kid('Mia', '2015-03-01', { relationship: 'daughter' })], answers: { charityCash: 3000 } }, '2026').data.schedules['1-A'].charity, 1000);
+  assert.equal(run('single', [w2(60000)], { answers: { charityCash: 1500 } }, '2026').data.lines['12f'], 1000);
+  assert.equal(run('mfj', [w2(60000)], { answers: { charityCash: 3000 } }, '2026').data.lines['12f'], 2000);
+  assert.equal(run('qss', [w2(60000)], { dependents: [kid('Mia', '2015-03-01', { relationship: 'daughter' })], answers: { charityCash: 3000 } }, '2026').data.lines['12f'], 1000);
   const itemized = run('single', [w2(100000)], { answers: { itemize: 'yes', charityCash: 5000 } }, '2026');
-  assert.equal(itemized.data.schedules.A['14'], 4500);
+  assert.equal(itemized.data.schedules.A['13'], 4500);
   assert.equal(run('single', [w2(60000)], { answers: { charityCash: 1500 } }, '2025').data.lines['13b'], 0);
+  assert.equal(run('single', [w2(60000)], { answers: { charityCash: 1500 } }, '2026').data.schedules['1-A'], undefined);
 });
 
 const smallBusiness = (net, participation) => ({ businesses: [{ name: 'Studio', grossReceipts: net + 500, totalExpenses: 500 }], ...(participation === undefined ? {} : { answers: { qbiMaterialParticipation: participation } }) });
@@ -489,30 +499,30 @@ test('IRC 199A(i) 2026: an active business with QBI of at least $1,000 gets the 
   assert.ok(form['15'] < 400);
   assert.equal(form['16'], 400);
   assert.equal(form['17'], 400);
-  assert.equal(yes.data.lines['13a'], 400);
+  assert.equal(yes.data.lines['13b'], 400);
   assert.ok(!codes(yes).includes('QBI_MINIMUM_NEEDS_ANSWER'));
-  assert.equal(run('single', [w2(30000)], smallBusiness(1500, true), '2026').data.lines['13a'], 400);
+  assert.equal(run('single', [w2(30000)], smallBusiness(1500, true), '2026').data.lines['13b'], 400);
   assert.ok(!yes.data.unsupported.some((item) => item.form === 'QBI minimum deduction'));
 });
 
 test('IRC 199A(i) 2026: no minimum without material participation, below $1,000 of QBI, or when 20% of QBI is already higher', () => {
   const no = run('single', [w2(30000)], smallBusiness(1500, 'no'), '2026');
-  assert.ok(no.data.lines['13a'] < 400);
-  assert.equal(no.data.lines['13a'], no.data.schedules[8995]['15']);
+  assert.ok(no.data.lines['13b'] < 400);
+  assert.equal(no.data.lines['13b'], no.data.schedules[8995]['15']);
   assert.equal(no.data.schedules[8995]['16'], 0);
   assert.ok(!codes(no).includes('QBI_MINIMUM_NEEDS_ANSWER'));
   const small = run('single', [w2(30000)], smallBusiness(1000, 'yes'), '2026');
   assert.ok(small.data.schedules[8995]['2'] < 1000);
-  assert.ok(small.data.lines['13a'] < 400);
+  assert.ok(small.data.lines['13b'] < 400);
   assert.ok(!codes(small).includes('QBI_MINIMUM_NEEDS_ANSWER'));
   const big = run('single', [w2(30000)], smallBusiness(8000, 'yes'), '2026');
-  assert.ok(big.data.lines['13a'] > 400);
-  assert.equal(big.data.lines['13a'], big.data.schedules[8995]['15']);
+  assert.ok(big.data.lines['13b'] > 400);
+  assert.equal(big.data.lines['13b'], big.data.schedules[8995]['15']);
 });
 
 test('IRC 199A(i) 2026: an unanswered participation question warns without blocking, and only when the minimum would help', () => {
   const unanswered = run('single', [w2(30000)], smallBusiness(1500), '2026');
-  assert.ok(unanswered.data.lines['13a'] < 400);
+  assert.ok(unanswered.data.lines['13b'] < 400);
   assert.ok(codes(unanswered).includes('QBI_MINIMUM_NEEDS_ANSWER'));
   assert.equal(unanswered.data.checks.find((item) => item.code === 'QBI_MINIMUM_NEEDS_ANSWER').level, 'warning');
   assert.deepEqual(needs(unanswered), []);
@@ -523,7 +533,7 @@ test('IRC 199A(i) 2026: an unanswered participation question warns without block
 test('IRC 199A(i): the minimum applies even when the taxable-income limit is lower, and taxable income never goes below zero', () => {
   const out = run('single', [], smallBusiness(1500, 'yes'), '2026');
   assert.equal(out.data.schedules[8995]['14'], 0);
-  assert.equal(out.data.lines['13a'], 400);
+  assert.equal(out.data.lines['13b'], 400);
   assert.equal(out.data.lines['15'], 0);
 });
 
@@ -536,7 +546,130 @@ test('IRC 199A(i): 2025 has no minimum and keeps the 2025 Form 8995 layout', () 
 
 test('IRC 199A(i) 2026: a net business loss is carried forward on line 18 with no minimum', () => {
   const out = run('single', [w2(30000)], { businesses: [{ name: 'Studio', grossReceipts: 1000, totalExpenses: 3000 }], answers: { qbiMaterialParticipation: 'yes' } }, '2026');
-  assert.equal(out.data.lines['13a'], 0);
+  assert.equal(out.data.lines['13b'], 0);
   assert.ok(out.data.schedules[8995]['18'] < 0);
   assert.equal(out.data.schedules[8995]['16'], 0);
+});
+
+const ssa = (netBenefits, owner = 'taxpayer') => ({ kind: 'SSA-1099', owner, payer: 'SSA', fields: { netBenefits } });
+
+test('Pub. 915: a negative SSA-1099 box 5 makes line 6a zero; a net repayment of $3,000 or less is not deductible', () => {
+  const out = run('single', [w2(30000), ssa(-2000)]);
+  assert.equal(out.data.lines['6a'], 0);
+  assert.equal(out.data.lines['6b'], 0);
+  assert.ok(!codes(out).includes('FORM_AMOUNT_NEGATIVE'));
+  const warning = out.data.checks.find((item) => item.code === 'SSA_NET_REPAYMENT');
+  assert.equal(warning.level, 'warning');
+  assert.match(warning.message, /\$2000 more than the benefits paid/);
+  assert.match(warning.message, /\$3000 or less is a miscellaneous itemized deduction/);
+  const atThreshold = run('single', [w2(30000), ssa(-3000)]);
+  assert.ok(codes(atThreshold).includes('SSA_NET_REPAYMENT'));
+  assert.ok(!atThreshold.data.unsupported.some((row) => row.form === 'Section 1341 claim'));
+});
+
+test('Pub. 915 and IRC 1341: a net repayment over $3,000 is flagged for an itemized deduction or 1341 credit, not required to file', () => {
+  const out = run('single', [w2(30000), ssa(-4500)]);
+  assert.equal(out.data.lines['6a'], 0);
+  const item = out.data.unsupported.find((row) => row.form === 'Section 1341 claim');
+  assert.deepEqual(item, { form: 'Section 1341 claim', reason: 'Social Security repaid above the benefits by more than the claim-of-right threshold', code: 'SSA_REPAYMENT_1341', required: false });
+  assert.equal(out.data.checks.find((row) => row.code === 'SSA_REPAYMENT_1341').level, 'warning');
+  assert.match(out.data.checks.find((row) => row.code === 'SSA_REPAYMENT_1341').message, /\$4500 more than the benefits paid/);
+  assert.deepEqual(needs(out), []);
+});
+
+test('Pub. 915 joint return: one spouse\'s negative box 5 offsets the other\'s ($3,000 less $500 is $2,500 on line 6a)', () => {
+  const out = run('mfj', [w2(20000), ssa(3000), ssa(-500, 'spouse')]);
+  assert.equal(out.data.lines['6a'], 2500);
+  assert.ok(!codes(out).includes('SSA_NET_REPAYMENT'));
+  const negativeWithheld = run('single', [w2(20000), { kind: 'SSA-1099', payer: 'SSA', fields: { netBenefits: 1000, federalWithheld: -50 } }]);
+  assert.ok(codes(negativeWithheld).includes('FORM_AMOUNT_NEGATIVE'));
+});
+
+test('Schedule 1-A line 11 ("decrease the result to the next lower whole number"): $150,999 of MAGI keeps all $10,000 of tips, $151,000 loses $100, $152,000 loses $200', () => {
+  const tipsAt = (wages) => run('single', [w2(wages)], { answers: { qualifiedTips: 10000 } }).data.schedules['1-A']['13'];
+  assert.equal(tipsAt(150999), 10000);
+  assert.equal(tipsAt(151000), 9900);
+  assert.equal(tipsAt(151999), 9900);
+  assert.equal(tipsAt(152000), 9800);
+  const overtimeAt = (wages) => run('single', [w2(wages)], { answers: { qualifiedOvertime: 12500 } }).data.schedules['1-A']['21'];
+  assert.equal(overtimeAt(150999), 12500);
+  assert.equal(overtimeAt(151500), 12400);
+});
+
+test('Schedule 1-A line 28 ("increase the result to the next higher whole number"): $1 over $100,000 already costs $200 of car loan interest', () => {
+  const carAt = (wages) => run('single', [w2(wages)], { answers: { carLoanInterest: 5000 } }).data.schedules['1-A']['30'];
+  assert.equal(carAt(100000), 5000);
+  assert.equal(carAt(100001), 4800);
+  assert.equal(carAt(101000), 4800);
+  assert.equal(carAt(101001), 4600);
+});
+
+test('Schedule 1-A lines 33 to 35: 6% of MAGI over $75,000 is not stepped; $1 over is 6 cents, which rounds to nothing', () => {
+  const seniorAt = (wages) => run('single', [w2(wages)], { taxpayer: { ...adult, dateOfBirth: '1958-01-01' } }).data.lines['13b'];
+  assert.equal(seniorAt(75001), 6000);
+  assert.equal(seniorAt(75050), 5997);
+  assert.equal(seniorAt(175000), 0);
+});
+
+test('Schedule 1-A line 5: business tips count only up to the net income of the business less the deductible SE tax (rideshare $1,000 profit, SE deduction $71, so $929 of $1,800)', () => {
+  const out = computeForm1040({ filingStatus: 'single', taxpayer: adult, forms: [], businesses: [{ name: 'Rideshare', grossReceipts: 15000, totalExpenses: 14000 }], answers: { businessQualifiedTips: 1800 } }, '2025');
+  assert.equal(out.data.schedules['1']['15'], 71);
+  assert.equal(out.data.schedules['1-A']['13'], 929);
+  assert.ok(codes(out).includes('TIPS_ABOVE_NET_INCOME'));
+  const loss = computeForm1040({ filingStatus: 'single', taxpayer: adult, forms: [w2(30000)], businesses: [{ name: 'Rideshare', grossReceipts: 5000, totalExpenses: 6000 }], answers: { businessQualifiedTips: 800, qualifiedTips: 300 } }, '2025');
+  assert.equal(loss.data.schedules['1-A']['13'], 300);
+});
+
+test('Schedule 1-A Parts II and III on a joint return: only the spouse who received the tips or overtime needs an SSN valid for work', () => {
+  const noSsnSpouse = { ...spouse, ssnValid: false };
+  const out = computeForm1040({ filingStatus: 'mfj', taxpayer: adult, spouse: noSsnSpouse, forms: [w2(60000)], answers: { qualifiedTips: 5000, qualifiedOvertime: 2000 } }, '2025');
+  assert.equal(out.data.schedules['1-A']['13'], 5000);
+  assert.equal(out.data.schedules['1-A']['21'], 2000);
+  assert.ok(!codes(out).includes('TIPS_NEED_SSN'));
+  const both = computeForm1040({ filingStatus: 'mfj', taxpayer: adult, spouse: noSsnSpouse, forms: [w2(60000)], answers: { qualifiedTips: 5000, spouseQualifiedTips: 2000, spouseQualifiedOvertime: 1000 } }, '2025');
+  assert.equal(both.data.schedules['1-A']['13'], 5000);
+  assert.equal(both.data.schedules['1-A']['21'], undefined);
+  assert.ok(codes(both).includes('TIPS_NEED_SSN'));
+  assert.ok(codes(both).includes('OVERTIME_NEEDS_SSN'));
+});
+
+test('Schedule 1-A lines 2a to 3 and Schedule 8812 lines 2a to 3: excluded foreign or Puerto Rico income is added to AGI for the income limits', () => {
+  const tips = run('single', [w2(140000)], { answers: { qualifiedTips: 10000, excludedForeignIncome: 11000 } });
+  assert.equal(tips.data.lines['11b'], 140000);
+  assert.equal(tips.data.schedules['1-A']['13'], 9900);
+  const ctc = run('single', [w2(195000)], { dependents: [kid('Leo', '2016-02-02')], answers: { excludedForeignIncome: 6000 } });
+  assert.equal(ctc.data.schedules['8812']['10'], 1000);
+  assert.equal(ctc.data.schedules['8812']['12'], 2150);
+});
+
+test('Schedule 8812 Part II-B lines 21 to 26 (2025): line 21 from the Additional Medicare Tax and RRTA worksheet (W-2 boxes 4 and 6), line 24 is Form 1040 line 27a plus Schedule 3 line 11', () => {
+  const kids = [kid('A', '2012-01-01'), kid('B', '2014-01-01'), kid('C', '2016-01-01')];
+  const out = run('hoh', [w2(3000), { kind: '1099-INT', payer: 'Bank', fields: { interest: 12000 } }], { dependents: kids });
+  const f = out.data.schedules['8812'];
+  assert.equal(f['16b'], 5100);
+  assert.equal(f['21'], 186 + 44);
+  assert.equal(f['22'], 0);
+  assert.equal(f['23'], 230);
+  assert.equal(f['24'], 0);
+  assert.equal(f['25'], 230);
+  assert.equal(f['26'], 230);
+  assert.equal(f['27'], 230);
+  const one = run('hoh', [w2(10000)], { dependents: [kid('Leo', '2016-02-02')] }).data.schedules['8812'];
+  assert.equal(one['21'], undefined);
+});
+
+test('Educator expenses: $300 (2025) and $350 (2026, Rev. Proc. 2025-32 section 3.12) above the line; from 2026 the rest is an itemized deduction (IRC 67(b)(13), P.L. 119-21 section 70110)', () => {
+  const y2025 = run('single', [w2(60000)], { answers: { educatorExpenses: 1000, itemize: 'yes' } }, '2025');
+  assert.equal(y2025.data.schedules['1']['11'], 300);
+  assert.equal(y2025.data.schedules.A['16'], 0);
+  const y2026 = run('single', [w2(60000)], { answers: { educatorExpenses: 1000, itemize: 'yes' } }, '2026');
+  assert.equal(y2026.data.schedules['1']['11'], 350);
+  assert.equal(y2026.data.schedules.A['17z'], 650);
+  assert.equal(y2026.data.schedules.A['18'], y2026.data.lines['12e']);
+  const standard = run('single', [w2(60000)], { answers: { educatorExpenses: 1000 } }, '2026');
+  assert.equal(standard.data.schedules['1']['11'], 350);
+  assert.equal(standard.data.schedules.A, undefined);
+  const joint = run('mfj', [w2(60000)], { answers: { educatorExpenses: 200, spouseEducatorExpenses: 500, itemize: 'yes' } }, '2026');
+  assert.equal(joint.data.schedules['1']['11'], 550);
+  assert.equal(joint.data.schedules.A['17z'], 150);
 });

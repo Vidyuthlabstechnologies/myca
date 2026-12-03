@@ -1,5 +1,7 @@
 # MyCA — Status
 
+> **Historical snapshot (2026-11-10).** The product has since grown into five country apps. For the current state, setup, release process and open work read [`docs/HANDOVER.md`](docs/HANDOVER.md) and run `node scripts/countries.mjs`.
+
 As of main on 2026-11-10. Verification: platform **1,351**, the hosted API **341** against Postgres,
 email relay **3**, every sprint suite, the Android app about **600** widget tests (`node scripts/check-all.mjs`),
 CI green, end-to-end smoke runs on Windows. Hosting: the API and the public site run on Google Cloud
@@ -192,6 +194,27 @@ and [`README.md`](README.md) for what is left and how it is being done.
 - India counter billing (2026-11-14): `find_item` looks up a SKU by code or barcode, `set_sku_cost`
   stores barcode and selling price; the Android Counter sale screen scans with the camera, bills through
   `create_invoice` and prints the engine's figures on a 58/80 mm Bluetooth ESC/POS printer
+- India online store (2026-11-21): `catalogue_settings`, `catalogue_items`, `catalogue_view`, `store_orders`
+  and `store_order_action` (`catalogue.mjs`); the hosted API keeps a public snapshot per business in
+  `store_links` (refreshed in the same transaction as any write), serves `GET /s/<slug>` (cart, WhatsApp
+  order and Place order, strict CSP) and `GET /v1/store/<slug>`, takes `POST /v1/store/<slug>/orders`
+  (priced from the snapshot, rate-limited) into `store_orders`; the Android Online store screen publishes
+  items, shares the link and turns an order into a quote
+- India loyalty points (2026-11-21): `loyalty_settings` (owner; earn rate on value before GST or total,
+  point value, minimum, most of a bill, expiry), points earned on sales to named customers, `redeemPoints`
+  on `create_invoice` as a discount before GST (CGST Act s.15(3)(a)) shown as "Loyalty points redeemed",
+  reversal on credit notes and cancellations, `loyalty_adjust` (owner, reason, audited) and `loyalty_balance`
+  with points liability and a WhatsApp balance line; Android Loyalty points screen and Use points on
+  the counter sale and the customer's sale
+- India inventory depth (2026-11-21): `set_costing_method` chooses FIFO or weighted average once
+  (AS 2 para 16 / Ind AS 2 para 25; LIFO refused; a change needs a reason and is audited); stock-in
+  carries a cost per lot, batch and expiry; stock out, `stock_position`, valuations, `sku_margins` and
+  `inventory_costing` (lots and cost of goods out) use the method, with existing stock as the opening lot
+  at the recorded cost and no change until a method is chosen. Items carry a GST UQC and a reorder level;
+  invoice and bill lines with a SKU carry the unit (GSTR-1 HSN, e-invoice and e-way bill use it) and move
+  tracked stock, cancellation puts it back. `stock_alerts` lists expired, expiring in 30 days and low
+  stock, and the reorder level feeds `restock_plan`. The counter sale item form takes the unit, the
+  low-stock level and opening stock with batch and expiry; "Expiring soon and low stock" list, in Hindi
 - Malaysia PCB (2026-11-14): `my_payroll` works out the monthly tax deduction by LHDN's computerised
   method from `my.payroll.pcb` and the resident bands and rebate rules (categories 1 to 3, children,
   bonus, year to date, zakat, TP1 deductions; flat rate for non-residents)
@@ -201,6 +224,10 @@ and [`README.md`](README.md) for what is left and how it is being done.
 - US start from last year (2026-11-14): `import_us_prior_year` copies the profile, sealed SSNs and
   dependents from last year's MyCA return, fills last year's AGI, tax and capital loss carryovers (or
   takes them typed), and lists the forms to expect; the US app has a Start from last year screen
+- US amended return (2026-11-21): `start_us_amended_return` keeps the original 1040 (the accepted MyCA
+  filing, or typed figures from a return filed elsewhere) as column A, `us_amended_return` computes Form 1040-X
+  (Rev. December 2025) lines 1 to 23, Part I dependents and Part II, with the refund-claim deadline, the
+  joint-to-separate rule and IRS e-file eligibility; `us_return_review` links it. MyCA does not transmit 1040-X yet
 - UK payroll calculation (2026-11-15): `gb_payroll_run` works out a weekly or monthly pay run for 2026-27 by the
   HMRC computerised PAYE method (cumulative, week 1/month 1, K, BR, D and NT codes, Scottish and Welsh
   prefixes, the 50% limit), Class 1 National Insurance by category letter, student and postgraduate loans
@@ -240,6 +267,11 @@ and [`README.md`](README.md) for what is left and how it is being done.
   text passed to `inText` has no Hindi line. Other screens and server replies stay in English for now
 - India counter sale buyer details (2026-11-15): a counter bill of ₹50,000 or more is held until the
   customer's name and address are entered, and the address goes on the invoice (`partyAddress`)
+- India offline billing engine (2026-11-21): `offline_kit` (query), `register_offline_device` and
+  `post_offline_sales` (propose and confirm, hidden from the assistant) give each phone its own invoice
+  series (`INV-MA2627-0001`) and post its offline bills, receipts and new items exactly once by `ref`,
+  refusing any bill whose figures differ from the engine's; shared vectors in
+  `platform/test/fixtures/offline-invoice-vectors.json`. Contract: docs/architecture/OFFLINE-BILLING.md
 - US federal figures checked against the IRS text (2026-11-15): the 2025 and 2026 brackets, capital gains
   thresholds, earned income credit table, student loan interest phase-out and QBI thresholds, and the 2026
   standard deduction and child tax credit, were compared line by line with Rev. Proc. 2024-40 and 2025-32. All

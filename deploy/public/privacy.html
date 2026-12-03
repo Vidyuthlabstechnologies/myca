@@ -1,32 +1,45 @@
-<!doctype html>
-<html lang="en">
+<!DOCTYPE html>
+<html lang="en-IN">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>MyCA privacy policy</title>
+<meta name="description" content="How MyCA collects, uses, stores and shares your business and personal information in India, and your rights under the Digital Personal Data Protection Act, 2023.">
+<link rel="canonical" href="https://__SITE_ORIGIN__/privacy">
 <meta name="theme-color" content="#FAFAF7">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MyCA">
+<meta property="og:locale" content="en_IN">
+<meta property="og:url" content="https://__SITE_ORIGIN__/privacy">
+<meta property="og:title" content="MyCA privacy policy">
+<meta property="og:description" content="How MyCA collects, uses, stores and shares your business and personal information in India, and your rights under the Digital Personal Data Protection Act, 2023.">
+<meta property="og:image" content="https://__SITE_ORIGIN__/assets/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="preload" href="/assets/fonts/Inter-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/site.css">
 </head>
 <body>
+<a class="skip" href="#content">Skip to content</a>
 <header class="site-header">
   <div class="wrap">
     <nav>
       <a class="brand" href="/" aria-label="MyCA home"><img src="/assets/logo.svg" alt="" width="26" height="26"><span>My<span class="ca">CA</span></span></a>
       <ul>
-        <li class="hide-sm"><a href="/#how">How it works</a></li>
+        <li class="hide-sm"><a href="/guides">Guides</a></li>
+        <li class="hide-sm"><a href="/us">MyCA US</a></li>
         <li><a href="/#pricing">Pricing</a></li>
         <li><a class="btn primary small" href="/#get">Get MyCA</a></li>
       </ul>
     </nav>
   </div>
 </header>
-<main class="prose">
+<main class="prose" id="content">
 <div class="with-bahi"><img src="/assets/bahi/thinking.png" alt="Bahi, thinking" width="312" height="312"><h1>MyCA privacy policy</h1></div>
-<p class="note">Draft. The effective date, the registered address, the support email and the grievance officer are filled in by the owner before this page is published.</p>
+<p class="note">Draft for legal review.</p>
 
-<p>Data fiduciary: ML Dynamic Solutions Private Limited, CIN [CIN], [registered office address]. Support: [support email]. Grievance Officer: [name], [email], [phone]; see <a href="/grievance">Grievance Officer</a>.</p>
+<p>Data fiduciary: ML Dynamic Solutions Private Limited, CIN U62099TS2025PTC197309, registered office 606, 6th Floor, Gowra Fountainhead, Patrika Nagar, Madhapur, Hi-Tech City, Hyderabad, Telangana 500081. Support: <a href="mailto:info@mldynamic.com">info@mldynamic.com</a>. Grievance Officer: Varshini CB, <a href="mailto:privacy@mldynamic.com">privacy@mldynamic.com</a>, <a href="tel:+919393977222">+91 93939 77222</a>; see <a href="/grievance">Grievance Officer</a>.</p>
 
 <h2>What MyCA is</h2>
 <p>MyCA is an accounting and compliance app for small businesses. You enter your own sales, purchases, expenses, payroll and tax details. MyCA keeps those books, drafts returns from them and, only when you confirm with the OTP the government portal sends, files GST returns through a licensed GST Suvidha Provider. MyCA does not move or hold money and never asks for or stores a password for a government portal.</p>
@@ -37,6 +50,7 @@
 <tr><td>Google account (name, email) or phone number</td><td>To sign you in and to show who did what in a business</td><td>The hosted service in Google Cloud, Mumbai region</td></tr>
 <tr><td>A random device id made when you sign in</td><td>To let you see and sign out your devices</td><td>The hosted service</td></tr>
 <tr><td>Your books: invoices, bills, expenses, payroll, bank lines, tax figures, GSTIN and PAN</td><td>The service the app provides</td><td>The hosted service</td></tr>
+<tr><td>The owner's date of birth, only if you enter it</td><td>To apply the senior and super senior citizen income tax rules to a proprietor's return and advance tax</td><td>The hosted service</td></tr>
 <tr><td>Documents you choose to upload</td><td>To import entries or to read a bill into a draft purchase</td><td>The hosted service, addressed by a hash of their content</td></tr>
 <tr><td>Chat messages to the assistant</td><td>To carry out what you ask; recent turns are kept for context</td><td>The hosted service</td></tr>
 <tr><td>Google Play subscription records</td><td>To know which plan you have paid for</td><td>The hosted service</td></tr>
@@ -53,7 +67,7 @@
 <li>The SMS provider, when phone sign-in is on: your phone number and the sign-in code.</li>
 <li>The GST Suvidha Provider (currently Quicko), when you file a GST return or use the e-way bill service through it: the return data, your GSTIN and the OTP step.</li>
 <li>The NIC e-invoice and e-way bill systems, when you generate an IRN or e-way bill: the invoice data.</li>
-<li>The language model provider, when a model is switched on: the text of a chat message that matches no built-in action, and the text or image of a bill you ask MyCA to read. Figures are never computed by the model.</li>
+<li>The language model provider (Anthropic), when a model is switched on: the text of a chat message that matches no built-in action, and the text or image of a bill you ask MyCA to read. Aadhaar numbers are removed before anything is sent, and the provider may not train on what it receives. Figures are never computed by the model.</li>
 <li>The WhatsApp gateway, when you send a reminder or link WhatsApp: the message and the recipient's number.</li>
 <li>The email relay, when you send an email from the app: the message and the addresses.</li>
 <li>Connected services you switch on yourself (a marketplace, payment or payroll system): what that connection syncs.</li>
@@ -66,10 +80,10 @@
 <p>Your account and books are stored on Google Cloud in Mumbai, India, and our logs are kept in India. Two features can send information outside India, only when you use them: the language model provider, which may process a chat message or a bill in the United States, and the email relay, which runs on a worldwide network. We do not transfer personal data to any country the Government of India has restricted.</p>
 
 <h2>Your rights</h2>
-<p>Under the Digital Personal Data Protection Act, 2023 you can ask what we hold and who we shared it with, have it corrected, completed or erased, withdraw your consent, nominate someone to act for you if you die or cannot act yourself, and complain. In the app: Your businesses, Your privacy rights; every request gets a reference number, an acknowledgement within 48 hours and an answer within 30 days. Or write to the <a href="/grievance">Grievance Officer</a>. You can also download everything MyCA holds about a business from the Businesses screen, delete a business there, and delete your account there or through the <a href="/delete-account">account deletion page</a>. Deleting your account withdraws your consent: you are signed out at once, and thirty days later your name, phone number, email and Google account link are erased for good; signing in again before then cancels it. If you are not satisfied with our answer you can complain to the Data Protection Board of India.</p>
+<p>Under the Digital Personal Data Protection Act, 2023 you can ask what we hold and who we shared it with, have it corrected, completed or erased, withdraw your consent, nominate someone to act for you if you die or cannot act yourself, and complain. In the app: Your businesses, Your privacy rights; every request gets a reference number, an acknowledgement within 48 hours and an answer within 30 days. Or write to the <a href="/grievance">Grievance Officer</a>. You can also download everything MyCA holds about a business from the Businesses screen, delete a business there, and delete your account there or through the <a href="/delete-account">account deletion page</a>. Deleting your account withdraws your consent: you are signed out at once, and thirty days later your name, phone number, email and Google account link are erased for good; signing in again before then cancels it. If you are not satisfied with our answer you can complain to the Data Protection Board of India. You may also give, review or withdraw consent through a consent manager registered with the Board. You can ask for this notice in English or in any language listed in the Eighth Schedule to the Constitution, and we will send it to you.</p>
 
 <h2>Children</h2>
-<p>MyCA is for people aged 18 and over who keep books for a business. Everyone confirms they are 18 or over before using it.</p>
+<p>MyCA is for people aged 18 and over who keep books for a business. Everyone confirms they are 18 or over before using it. If you are the lawful guardian of a person with a disability, open the account in your own name; we do not knowingly process the personal data of a child, or of a person with a disability who has a lawful guardian, without that parent's or guardian's verifiable consent.</p>
 
 <h2>Retention and security</h2>
 <p>Books are kept while the business exists and erased thirty days after you delete it. Backups are kept for fourteen days. Security logs and the record of who looked at your books are kept for one year, as the Digital Personal Data Protection Rules, 2025 require. Tax law asks you, the taxpayer, to keep your records for six years or more, so download a copy before deleting. Data travels over HTTPS and is stored encrypted at rest; the books are sealed again with a separate key. Sign-in codes expire in five minutes.</p>
@@ -87,6 +101,8 @@
       <p>Built in India for Indian businesses.<br>ML Dynamic Solutions Private Limited.<br><small class="legal-line">MyCA is software by ML Dynamic Solutions Private Limited. It is not a firm of chartered accountants and does not give tax or legal advice. GST filing goes through a licensed GST Suvidha Provider; MyCA is not affiliated with GSTN, the Income Tax Department or NIC.</small></p>
     </div>
     <ul>
+      <li><a href="/guides">Guides</a></li>
+      <li><a href="/us">MyCA US</a></li>
       <li><a href="/privacy">Privacy</a></li>
       <li><a href="/delete-account">Delete your account</a></li>
       <li><a href="/terms">Terms</a></li>

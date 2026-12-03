@@ -43,7 +43,12 @@ Sources are listed per country. Prices are list prices seen on 2026-11-14 in sec
 | Thermal (58/80 mm) receipt printing | yes (Bluetooth ESC/POS, engine figures only) | Built |
 | Full offline billing on the phone | partial (desktop is local) | Gap on Android (Vyapar) |
 | **App in Hindi and regional languages** | Hindi on a Hindi phone for home, new entry, counter sale and the fixed wording of the shared screens: cash, bank, reports, statements, repeating entries, reminders, expenses, parties and entry forms (`mobile/lib/india/india_strings.dart`) | **Partly built**: lines with a name or amount inside them, the taxes and payroll screens, server replies, a language switch in the app and other languages are still open; the Hindi needs a native review |
-| Loyalty points, online catalogue/store link | no | Gap (myBillBook, Vyapar) |
+| Loyalty points | yes (earn, redeem before GST, expiry, reversal on credit notes, liability, WhatsApp balance) | Built |
+| Online catalogue/store link | yes (`catalogue_settings`, shareable `/s/<link>` page with cart, WhatsApp order and Place order; orders become quotes; Online store screen) | Built |
+| Inventory costing and batches | FIFO or weighted average (`set_costing_method`, no LIFO per AS 2), GST units on lines and e-invoice, reorder levels feeding restock, batch and expiry with `stock_alerts` | Built (Vyapar, Tally parity) |
+| E-invoice timing and HSN rules by turnover | AATO stored or estimated; 30-day IRN window above ₹10 crore; 4 or 6 HSN digits by AATO (Notification 78/2020-CT) | Built |
+| Credit note and GSTR-1 amendment deadlines | s.34(2) and s.37(3): 30 November after the year or the GSTR-9 date | Built |
+| Senior citizens in income tax | date of birth; 60+/80+ slabs, 80TTB, no advance tax under s.207(2), s.194P note | Built |
 
 ## United States (rivals: TurboTax, H&R Block, FreeTaxUSA, Cash App Taxes)
 
@@ -65,7 +70,7 @@ Sources are listed per country. Prices are list prices seen on 2026-11-14 in sec
 | E-file through embedded partner (Column Tax / April) | built, partner unsigned | Gap until signed |
 | Brokerage / crypto CSV import (1099-B) | `us_brokerage_csv` (broker 1099-B/8949 exports, exchange trades matched first in, first out) | **Built now** |
 | Prior-year return import | `import_us_prior_year`: from last year's MyCA return, or typed figures from a return filed elsewhere | **Built now**; reading a rival's PDF is still open |
-| Amended return 1040-X | no | Gap |
+| Amended return 1040-X | `start_us_amended_return`, `set_us_amended_return`, `us_amended_return`: columns A/B/C, lines 1-23, deadlines and e-file eligibility | **Computed now**; transmitting it (MeF amended return) and an app screen are still open |
 | Form 2441 child care credit, 8962 premium tax credit, Schedule E rentals | coming | Gap |
 | State returns | `us_state_tax`: no return in the eight states with no income tax; a 2025 or 2026 estimate for Colorado, Georgia, Illinois, Kentucky, Louisiana, Michigan and North Carolina and a 2025 estimate for Arizona and Iowa from the federal return (Colorado and Iowa from federal taxable income, the rest from federal AGI), set against W-2 state withholding | **Started**: an estimate only, nine flat-rate states (Arizona and Iowa for 2025 only), no state subtractions or credits, no state form or e-file; the 2026 figures are the ones each state announced before its 2026 return and are marked provisional; the other states are open |
 | Audit defense / letter help | IRS letter reader in Plus | Partial |

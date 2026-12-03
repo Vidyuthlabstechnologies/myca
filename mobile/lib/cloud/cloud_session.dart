@@ -273,11 +273,14 @@ class PlanOffer {
 }
 
 class Entitlement {
-  const Entitlement({required this.plan, required this.planTitle, required this.enforced, required this.trialDaysLeft, required this.status, required this.currentEnd, this.subscriptionPlan = '', this.renews = false, this.testPurchase = false, this.manageUrl = ''});
+  const Entitlement({required this.plan, required this.planTitle, required this.enforced, required this.trialDaysLeft, required this.status, required this.currentEnd, this.subscriptionPlan = '', this.renews = false, this.testPurchase = false, this.manageUrl = '', this.usReturnPriceUsd = 0, this.usReturnListPriceUsd = 0, this.usPlusPriceUsd = 0});
 
   factory Entitlement.fromJson(Map<String, dynamic> map) {
     final trial = map['trial'] is Map ? (map['trial'] as Map).cast<String, dynamic>() : null;
     final sub = map['subscription'] is Map ? (map['subscription'] as Map).cast<String, dynamic>() : null;
+    final usReturn = map['usReturn'] is Map ? (map['usReturn'] as Map).cast<String, dynamic>() : const <String, dynamic>{};
+    final usPlus = map['usPlus'] is Map ? (map['usPlus'] as Map).cast<String, dynamic>() : const <String, dynamic>{};
+    int whole(Object? value) => value is num ? value.toInt() : 0;
     return Entitlement(
       plan: '${map['plan'] ?? 'lapsed'}',
       planTitle: '${map['planTitle'] ?? ''}',
@@ -289,9 +292,15 @@ class Entitlement {
       renews: sub?['renews'] == true,
       testPurchase: sub?['testPurchase'] == true,
       manageUrl: '${map['manageUrl'] ?? ''}',
+      usReturnPriceUsd: whole(usReturn['priceUsd']),
+      usReturnListPriceUsd: whole(usReturn['listPriceUsd']),
+      usPlusPriceUsd: whole(usPlus['priceUsd']),
     );
   }
 
+  final int usReturnPriceUsd;
+  final int usReturnListPriceUsd;
+  final int usPlusPriceUsd;
   final String plan;
   final String planTitle;
   final bool enforced;
@@ -612,6 +621,8 @@ class PrivacyNotice {
     required this.status,
     required this.sections,
     this.requiresAdult = false,
+    this.requiresSensitive = false,
+    this.language = '',
     this.grievance = '',
     this.links = const {},
   });
@@ -635,6 +646,8 @@ class PrivacyNotice {
       title: '${map['title'] ?? ''}',
       status: '${map['status'] ?? ''}',
       requiresAdult: map['requiresAdult'] == true,
+      requiresSensitive: map['sensitiveConsent'] is Map,
+      language: '${map['language'] ?? ''}',
       grievance: _grievanceLine(map['contact']),
       links: map['links'] is Map ? {for (final e in (map['links'] as Map).entries) '${e.key}': '${e.value}'} : const {},
       sections: [
@@ -645,6 +658,8 @@ class PrivacyNotice {
   }
 
   final bool requiresAdult;
+  final bool requiresSensitive;
+  final String language;
   final String document;
   final String version;
   final String title;
@@ -806,6 +821,7 @@ class CloudSession {
     } on Exception {
       throw const MycaApiException(
         'Cannot reach MyCA. Check your connection and try again.',
+        code: 'UNREACHABLE',
       );
     }
     Object? decoded;
@@ -815,10 +831,11 @@ class CloudSession {
       decoded = null;
     }
     final map = decoded is Map ? decoded.cast<String, dynamic>() : <String, dynamic>{};
-    if (response.statusCode >= 500 && map['error'] is! String && !map.containsKey('reply')) {
-      return (response.statusCode, {'ok': false, 'error': 'SERVER_BUSY'});
+    final status = response.statusCode;
+    if (status >= 400 && map['error'] is! String && !map.containsKey('reply')) {
+      return (status, {'ok': false, 'error': status >= 500 || status == 429 || status == 408 ? 'SERVER_BUSY' : 'HTTP_$status'});
     }
-    return (response.statusCode, map);
+    return (status, map);
   }
 
   Future<bool> _rotate() {
@@ -829,7 +846,7 @@ class CloudSession {
         final (status, body) = await _send('POST', '/v1/auth/refresh', {
           'refreshToken': refresh,
         }, authed: false);
-        if (status >= 500 || status == 429) throw MycaApiException(cloudMessage('SERVER_BUSY'));
+        if (status >= 500 || status == 429) throw MycaApiException(cloudMessage('SERVER_BUSY'), code: 'SERVER_BUSY');
         if (status != 200 || body['ok'] == false) return false;
         await _keep(body);
         return true;
@@ -1207,8 +1224,10 @@ class CloudSession {
     }
   }
 
-  Future<PrivacyNotice> privacyNotice({String region = ''}) async {
-    final (status, body) = await _send('GET', region == 'US' || region == 'MY' || region == 'AE' ? '/v1/privacy-notice?region=$region' : '/v1/privacy-notice', null, authed: false);
+  Future<PrivacyNotice> privacyNotice({String region = '', String lang = ''}) async {
+    final own = region == 'US' || region == 'MY' || region == 'AE';
+    final language = own && RegExp(r'^[a-z]{2}$').hasMatch(lang) ? '&lang=$lang' : '';
+    final (status, body) = await _send('GET', own ? '/v1/privacy-notice?region=$region$language' : '/v1/privacy-notice', null, authed: false);
     if (status != 200 || body['notice'] is! Map) {
       throw MycaApiException(cloudMessage('${body['error'] ?? 'UNKNOWN'}'));
     }
@@ -1230,8 +1249,8 @@ class CloudSession {
     return (PrivacyRequest.fromJson(body['request']), '${body['selfService'] ?? ''}');
   }
 
-  Future<void> acceptNotice(PrivacyNotice notice, {bool adult = false}) async {
-    await call('POST', '/v1/me/consent', {'document': notice.document, 'version': notice.version, if (notice.requiresAdult) 'adult': adult});
+  Future<void> acceptNotice(PrivacyNotice notice, {bool adult = false, bool sensitive = false}) async {
+    await call('POST', '/v1/me/consent', {'document': notice.document, 'version': notice.version, if (notice.requiresAdult) 'adult': adult, if (notice.requiresSensitive) 'sensitive': sensitive});
     needsConsent = false;
     if (_businessId == null) {
       final mine = await businesses();
@@ -1397,7 +1416,18 @@ class CloudSession {
     return '${body['sharedAsOf'] ?? ''}';
   }
 
-  Future<void> invite(String phone, String role) => call('POST', '$_books/invitations', {'phone': phone, 'role': role});
+  Future<void> invite(String phone, String role, {String? relationship, String? recipientName, Map<String, Object?>? consent}) async => _accepted(await call('POST', '$_books/invitations', {
+    'phone': phone,
+    'role': role,
+    'relationship': ?relationship,
+    'recipientName': ?recipientName,
+    'consent': ?consent,
+  }));
+
+  Future<Map<String, dynamic>> usShareConsent(String phone, String name) async {
+    final body = _accepted(await call('GET', '/v1/me/us-consents/share?phone=${Uri.encodeQueryComponent(phone)}&name=${Uri.encodeQueryComponent(name)}'));
+    return body['consent'] is Map ? (body['consent'] as Map).cast<String, dynamic>() : <String, dynamic>{};
+  }
 
   Future<void> revokeInvitation(String id) => call('DELETE', '$_books/invitations/$id');
 
@@ -1534,8 +1564,11 @@ class _CloudBooksApi implements MycaApi {
   Future<void> signOut() => _session.signOut();
 
   @override
-  Future<ChatReply> chat(String message) async => ChatReply.fromJson(
-    await _session.call('POST', '${_session._books}/ask', {'message': message}),
+  Future<ChatReply> chat(String message, {String lang = 'en'}) async => ChatReply.fromJson(
+    await _session.call('POST', '${_session._books}/ask', {
+      'message': message,
+      if (lang != 'en') 'lang': lang,
+    }),
   );
 
   @override

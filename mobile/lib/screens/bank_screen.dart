@@ -6,6 +6,7 @@ import '../api/myca_api.dart';
 import '../app_state.dart';
 import '../excel.dart';
 import '../format.dart';
+import '../india/india_strings.dart';
 import '../marks.dart';
 import '../proposal_flow.dart';
 import '../registers.dart';
@@ -43,6 +44,8 @@ class _BankScreenState extends State<BankScreen> with ProposalFlow {
   bool _older = false;
   String _note = '';
   bool _saving = false;
+  String _loadError = '';
+  bool _loadFailed = false;
 
   @override
   MycaApi get api => AppScope.of(context).api;
@@ -61,8 +64,13 @@ class _BankScreenState extends State<BankScreen> with ProposalFlow {
   Future<BankReconciliation?> _load() async {
     final args = <String, Object?>{'account': _account, if (_older) 'from': _twoYearsBack()};
     try {
-      return BankReconciliation.fromTool(await api.query('bank_reconciliation', args));
-    } on MycaApiException {
+      final recon = BankReconciliation.fromTool(loaded(await api.query('bank_reconciliation', args)));
+      _loadError = '';
+      _loadFailed = false;
+      return recon;
+    } on MycaApiException catch (err) {
+      _loadError = err.message;
+      _loadFailed = true;
       return null;
     }
   }
@@ -295,6 +303,8 @@ class _BankScreenState extends State<BankScreen> with ProposalFlow {
                     ],
                     if (loading)
                       const Center(child: CircularProgressIndicator())
+                    else if (recon == null && _loadFailed)
+                      LoadFailed(message: _loadError.isEmpty ? null : _loadError, onRetry: () => setState(() => _recon = _load()))
                     else if (recon == null || recon.empty)
                       Text(s.bankEmptyNote, style: text.bodyMedium)
                     else ...[
@@ -1012,7 +1022,7 @@ class _AccountSheetState extends State<_AccountSheet> {
               TextField(
                 controller: _ifsc,
                 textCapitalization: TextCapitalization.characters,
-                decoration: const InputDecoration(labelText: 'IFSC (optional)'),
+                decoration: InputDecoration(labelText: inText(context, 'IFSC (optional)')),
               ),
             ],
             if (_error.isNotEmpty) ...[

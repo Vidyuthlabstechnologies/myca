@@ -13,6 +13,7 @@ import '../../theme.dart';
 import '../../us/tin.dart';
 import '../../us/us_filing_fee.dart';
 import '../../us/us_return.dart';
+import '../../us/us_state.dart';
 import '../../widgets.dart';
 import '../plan_screen.dart' show buyInApp;
 import '../../us/us_consents.dart';
@@ -33,13 +34,14 @@ String deviceTypeName() => switch (defaultTargetPlatform) {
 };
 
 class _SignContext {
-  const _SignContext(this.status, this.review, this.efile, this.fee, {this.tins});
+  const _SignContext(this.status, this.review, this.efile, this.fee, {this.tins, this.states});
 
   final UsReturnStatus status;
   final UsReview review;
   final UsEfileStatus efile;
   final UsFilingFee fee;
   final UsConsentForm? tins;
+  final UsStateFilingPackage? states;
 }
 
 class UsSignScreen extends StatefulWidget {
@@ -108,8 +110,32 @@ class _UsSignScreenState extends State<UsSignScreen> {
     final efile = results[2] as UsEfileStatus;
     final consents = _consents;
     final tins = efile.partner && consents != null ? await consentFor(consents, usPartnerTinsConsent) : null;
-    return _SignContext(results[0] as UsReturnStatus, results[1] as UsReview, efile, results[3] as UsFilingFee, tins: tins);
+    final states = await loadStateFilingPackage(_api, year);
+    final status = results[0] as UsReturnStatus;
+    _prefillPriorYear(status);
+    return _SignContext(status, results[1] as UsReview, efile, results[3] as UsFilingFee, tins: tins, states: states);
   }
+
+  bool _agiImported = false;
+  bool _spouseAgiImported = false;
+
+  void _prefillPriorYear(UsReturnStatus status) {
+    final agi = status.priorYearAgi;
+    if (agi == null) return;
+    if (_agi.text.isEmpty) {
+      _agi.text = dollarsTyped(agi);
+      _agiImported = true;
+    }
+    if (status.filingStatus == 'mfj' && status.priorYearJoint && _spouseAgi.text.isEmpty) {
+      _spouseAgi.text = dollarsTyped(agi);
+      _spouseAgiImported = true;
+    }
+  }
+
+  String? _importedHelp(bool imported, TextEditingController controller, num? agi) =>
+      imported && agi != null && controller.text == dollarsTyped(agi) ? 'From your ${widget.taxYear - 1} return in MyCA. Check it against line 11.' : null;
+
+  bool get _typedSomething => [_pin, _spousePin, _ipPin, _spouseIpPin, _routing, _account, _phone, _payDate].any((c) => c.text.isNotEmpty);
 
   void _failed(MycaApiException err) {
     if (!mounted) return;
@@ -178,8 +204,8 @@ class _UsSignScreenState extends State<UsSignScreen> {
       if (spouse != null) _errors['spousePin'] = spouse;
     }
     if (_filedLastYear) {
-      if (parseDollars(_agi.text) == null) _errors['agi'] = 'Enter line 11 of last year\'s Form 1040. Use 0 if it was zero.';
-      if (joint && parseDollars(_spouseAgi.text) == null) _errors['spouseAgi'] = 'Enter your spouse\'s prior-year AGI. If you filed jointly last year it is the same number.';
+      if (parseSignedDollars(_agi.text) == null) _errors['agi'] = 'Enter line 11 of last year\'s Form 1040. Use 0 if it was zero.';
+      if (joint && parseSignedDollars(_spouseAgi.text) == null) _errors['spouseAgi'] = 'Enter your spouse\'s prior-year AGI. If you filed jointly last year it is the same number.';
     }
     final ip = ipPinProblem(_ipPin.text.trim());
     if (ip != null) _errors['ipPin'] = ip;
@@ -209,8 +235,8 @@ class _UsSignScreenState extends State<UsSignScreen> {
       _needsSecondStep = false;
     });
     try {
-      final agi = parseDollars(_agi.text)?.round() ?? 0;
-      final spouseAgi = parseDollars(_spouseAgi.text)?.round() ?? 0;
+      final agi = parseSignedDollars(_agi.text)?.round() ?? 0;
+      final spouseAgi = parseSignedDollars(_spouseAgi.text)?.round() ?? 0;
       final reply = await saveAndConfirm(_api, 'sign_us_return', {
         'taxYear': widget.taxYear,
         'taxpayerPin': _pin.text,
@@ -395,17 +421,18 @@ class _UsSignScreenState extends State<UsSignScreen> {
       children: [
         Text(wholeWords(resuming ? 'Finish e-filing' : 'Ready to e-file'), style: text.headlineMedium),
         const SizedBox(height: 8),
-        Text(owed ? 'You owe ${dollars(ctx.review.owed)}.' : 'Your refund is ${dollars(ctx.review.refund)}.', style: text.titleMedium),
+        Text(owed ? 'You owe ${dollars(ctx.review.owed)}.' : ctx.review.refund > 0 ? 'Your refund is ${dollars(ctx.review.refund)}.' : 'You break even with the IRS.', style: text.titleMedium),
         const SizedBox(height: 12),
         Text(
           ctx.tins?.signed == true
-              ? 'Your return is e-filed through our IRS-authorized e-file partner. We pass on your name, address, Social Security numbers, dependents and tax forms, '
+              ? 'Your return is e-filed through our e-file partner. We pass on your name, address, Social Security numbers, dependents and tax forms, '
                   'so there you check the return and sign Form 8879. The IRS answer shows up here.'
-              : 'Your return is e-filed through our IRS-authorized e-file partner. We pass on your name, address, dependents and tax forms, '
+              : 'Your return is e-filed through our e-file partner. We pass on your name, address, dependents and tax forms, '
                   'so there you only add your SSN, check the return and sign Form 8879. The IRS answer shows up here.',
           key: const Key('usSign.partnerIntro'),
           style: text.bodyLarge,
         ),
+        if (ctx.states?.worthShowing ?? false) _stateFiling(ctx.states!),
         if (ctx.tins != null && !resuming) ...[
           const SizedBox(height: 12),
           Material(
@@ -451,6 +478,51 @@ class _UsSignScreenState extends State<UsSignScreen> {
           TextButton(key: const Key('usSign.partnerRefresh'), onPressed: _busy ? null : () => setState(() { _context = _load(); }), child: const Text('I have finished. Check again')),
         _noteView(),
       ],
+    );
+  }
+
+  Widget _stateFiling(UsStateFilingPackage states) {
+    final text = Theme.of(context).textTheme;
+    final year = '${widget.taxYear}';
+    return Container(
+      key: const Key('usSign.states'),
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: context.myca.surface, borderRadius: BorderRadius.circular(radiusControl), border: Border.all(color: context.myca.line)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Your state returns', style: text.titleSmall),
+          if (states.direct && states.routeNote.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(states.routeNote, key: const Key('usSign.stateRoute'), style: text.bodyMedium),
+          ],
+          for (final p in states.packages.where((p) => !p.partner)) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Your ${usStateName(p.state)} return${p.form.isEmpty ? '' : ' (${p.form})'} is prepared in MyCA. File it yourself; it is not sent with your federal return.',
+              key: Key('usSign.stateDirect.${p.state}'),
+              style: text.bodyMedium,
+            ),
+          ],
+          for (final p in states.packages.where((p) => p.partner)) ...[
+            const SizedBox(height: 6),
+            Text(
+              p.provisional
+                  ? provisionalNote(usStateName(p.state), year)
+                  : p.ready
+                      ? 'Your ${usStateName(p.state)} return${p.form.isEmpty ? '' : ' (${p.form})'} goes to our e-file partner with your federal return.'
+                      : 'Your ${usStateName(p.state)} return${p.form.isEmpty ? '' : ' (${p.form})'} has something to fix before it can go with your federal return. Open it under State returns.',
+              key: Key('usSign.state.${p.state}'),
+              style: text.bodyMedium,
+            ),
+          ],
+          for (final code in states.missing) ...[
+            const SizedBox(height: 6),
+            Text('MyCA can\'t send your ${usStateName(code)} return. File it on ${usStateName(code)}\'s tax website.', key: Key('usSign.stateMissing.$code'), style: text.bodyMedium),
+          ],
+        ],
+      ),
     );
   }
 
@@ -543,7 +615,8 @@ class _UsSignScreenState extends State<UsSignScreen> {
                   const SizedBox(height: 8),
                   if (_signedSummary.isNotEmpty) Text(_signedSummary, style: text.bodyMedium),
                   const SizedBox(height: 8),
-                  Text(owed ? 'You owe ${dollars(ctx.review.owed)}.' : 'Your refund is ${dollars(ctx.review.refund)}.', style: text.titleMedium),
+                  Text(owed ? 'You owe ${dollars(ctx.review.owed)}.' : ctx.review.refund > 0 ? 'Your refund is ${dollars(ctx.review.refund)}.' : 'You break even with the IRS.', style: text.titleMedium),
+                  if (ctx.states?.worthShowing ?? false) _stateFiling(ctx.states!),
                   if (ctx.efile.sandbox) ...[
                     const SizedBox(height: 12),
                     StatusTag(text: 'IRS test system: nothing is really filed', color: context.myca.warn),
@@ -575,20 +648,24 @@ class _UsSignScreenState extends State<UsSignScreen> {
                 ],
               );
             }
-            return ListView(
+            return UsLeaveGuard(
+              dirty: () => _typedSomething && !_busy,
+              listenable: Listenable.merge([_pin, _spousePin, _ipPin, _spouseIpPin, _routing, _account, _phone, _payDate]),
+              child: ListView(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
               children: [
                 Text(
                   'You sign your return with a five-digit PIN. This is your signature on IRS Form 8879, which authorizes MyCA to e-file for you.',
                   style: text.bodyLarge,
                 ),
+                if (ctx.states?.worthShowing ?? false) _stateFiling(ctx.states!),
                 const SizedBox(height: 18),
                 const SectionLabel('Your signature'),
                 _pinField(_pin, 'pin', 'Signature PIN'),
                 if (joint) ...[const SizedBox(height: 12), _pinField(_spousePin, 'spousePin', 'Spouse\'s signature PIN')],
                 const SizedBox(height: 22),
-                const SectionLabel('Prove it is you'),
-                Text('The IRS checks last year\'s adjusted gross income (AGI) to confirm who is signing.', style: text.bodySmall),
+                const SectionLabel('Confirm it is you'),
+                Text('The IRS matches last year\'s adjusted gross income (AGI) to confirm who is signing. It is on line 11 of your ${widget.taxYear - 1} Form 1040.', style: text.bodySmall),
                 SwitchListTile(
                   key: const Key('usSign.filedLastYear'),
                   contentPadding: EdgeInsets.zero,
@@ -597,9 +674,20 @@ class _UsSignScreenState extends State<UsSignScreen> {
                   onChanged: (v) => setState(() => _filedLastYear = v),
                 ),
                 if (_filedLastYear) ...[
-                  MoneyField(key: const Key('usSign.agi'), controller: _agi, label: '${widget.taxYear - 1} AGI (Form 1040, line 11)', errorText: _errors['agi']),
-                  if (joint) ...[const SizedBox(height: 12), MoneyField(key: const Key('usSign.spouseAgi'), controller: _spouseAgi, label: 'Your spouse\'s ${widget.taxYear - 1} AGI', errorText: _errors['spouseAgi'])],
-                ],
+                  MoneyField(key: const Key('usSign.agi'), controller: _agi, label: '${widget.taxYear - 1} AGI (Form 1040, line 11)', helper: _importedHelp(_agiImported, _agi, ctx.status.priorYearAgi), errorText: _errors['agi'], signed: true),
+                  if (joint) ...[
+                    const SizedBox(height: 12),
+                    MoneyField(
+                      key: const Key('usSign.spouseAgi'),
+                      controller: _spouseAgi,
+                      label: 'Your spouse\'s ${widget.taxYear - 1} AGI',
+                      helper: _importedHelp(_spouseAgiImported, _spouseAgi, ctx.status.priorYearAgi) ?? 'If you filed jointly last year, it is the same number.',
+                      errorText: _errors['spouseAgi'],
+                      signed: true,
+                    ),
+                  ],
+                ] else
+                  Text('We send 0 for last year\'s AGI, which is what the IRS expects when you did not file.', key: const Key('usSign.noPriorYear'), style: text.bodySmall),
                 const SizedBox(height: 12),
                 TextField(
                   key: const Key('usSign.ipPin'),
@@ -629,7 +717,7 @@ class _UsSignScreenState extends State<UsSignScreen> {
                     child: const Column(
                       children: [
                         RadioListTile<String>(key: Key('usSign.pay.debit'), contentPadding: EdgeInsets.zero, value: 'direct_debit', title: Text('Take it from my bank account'), subtitle: Text('Free. Pick a date up to April 15.')),
-                        RadioListTile<String>(key: Key('usSign.pay.later'), contentPadding: EdgeInsets.zero, value: 'later', title: Text('I will pay the IRS myself'), subtitle: Text('With IRS Direct Pay or a check, by April 15.')),
+                        RadioListTile<String>(key: Key('usSign.pay.later'), contentPadding: EdgeInsets.zero, value: 'later', title: Text('I will pay the IRS myself'), subtitle: Text('With IRS Direct Pay or your IRS online account, by April 15. The IRS still takes checks but asks for electronic payment.')),
                       ],
                     ),
                   )
@@ -640,7 +728,7 @@ class _UsSignScreenState extends State<UsSignScreen> {
                     child: const Column(
                       children: [
                         RadioListTile<String>(key: Key('usSign.refund.deposit'), contentPadding: EdgeInsets.zero, value: 'direct_deposit', title: Text('Direct deposit'), subtitle: Text('Fastest. Usually within 21 days.')),
-                        RadioListTile<String>(key: Key('usSign.refund.check'), contentPadding: EdgeInsets.zero, value: 'check', title: Text('Paper check by mail'), subtitle: Text('Takes several weeks longer.')),
+                        RadioListTile<String>(key: Key('usSign.refund.check'), contentPadding: EdgeInsets.zero, value: 'check', title: Text('I have no bank account for a refund'), subtitle: Text('The IRS stopped mailing refund checks by default. It holds the refund and writes to you (notice CP53E) to ask for an account; a paper check comes only if you cannot give one, six weeks or more later.')),
                       ],
                     ),
                   ),
@@ -665,6 +753,7 @@ class _UsSignScreenState extends State<UsSignScreen> {
                 const SizedBox(height: 10),
                 Text('Signing does not send anything. You get one more look before your return goes to the IRS.', style: text.bodySmall?.copyWith(color: context.myca.muted)),
               ],
+            ),
             );
           },
         ),

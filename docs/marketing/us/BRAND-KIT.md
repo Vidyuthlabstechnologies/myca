@@ -32,7 +32,7 @@ legal lines.
 | MyCA Plus | $249 a year | "MyCA Plus, $249 a year": estimated payments, a withholding check, help with IRS letters |
 | Expert Review | $299 | "Expert Review is coming soon. Join the waitlist." Never sold, priced as available, or promised until a CPA or EA partner is signed |
 | Preparing and seeing your refund | Free | Always paired with "pay only when you file" |
-| State returns | Not offered | "MyCA files your federal return. State returns are not offered yet." |
+| State returns | Prepared for supported states, filed through the partner | "MyCA prepares your federal return and the state returns it supports." |
 
 "Free" never stands alone. Any line that says free also says, in the same view and at the same
 size or close to it, that filing costs money. This follows the FTC's position on "free" tax
@@ -44,7 +44,7 @@ preparation advertising, which it enforced against a large tax software maker in
 |---|---|
 | "Every line explained" | "IRS-approved", "IRS-certified", "endorsed by the IRS" |
 | "Checked before you sign" | "#1", "best", "most accurate", "fastest" |
-| "E-filed through our IRS-authorized e-file partner" | "MyCA is an IRS e-file provider" (not until MyCA's own EFIN) |
+| "E-filed through our e-file partner" | "MyCA is an IRS e-file provider" (not until MyCA's own EFIN); "IRS-authorized partner" (not until the partner signs and approves the wording) |
 | "If our error means your return needs fixing, we fix it and you refile free" | "Maximum refund guaranteed", "100% accuracy guarantee", "we pay penalties" |
 | "Tells you before you pay if your return needs something it can't handle" | "Handles every tax situation" |
 | "Encrypted, kept on US servers, never sold" | "Bank-level security", "unhackable" |
@@ -232,7 +232,7 @@ Use the footer that fits the space. Brackets are blanks only the owner can fill.
 **Full footer (website, email, press release):**
 
 > MyCA US is made by [US company name], [postal address]. MyCA prepares federal individual income
-> tax returns (Form 1040); returns are e-filed through our IRS-authorized e-file partner. MyCA is not
+> tax returns (Form 1040); returns are e-filed through our e-file partner. MyCA is not
 > affiliated with or endorsed by the Internal Revenue Service or any government agency. State
 > returns are not offered. Preparing your return and seeing your refund estimate are free; filing
 > costs $129 ($99 launch price through April 15, 2027). MyCA Plus is $249 a year and renews until
