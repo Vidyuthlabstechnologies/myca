@@ -9,5 +9,6 @@ String offMode(String mode) => switch (mode) {
   'cash' => off('cash'),
   'card' => off('card'),
   'bank' => off('bank'),
+  'upi' => 'UPI',
   _ => mode,
 };

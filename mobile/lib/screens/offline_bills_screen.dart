@@ -69,7 +69,7 @@ class _OfflineBillsScreenState extends State<OfflineBillsScreen> {
       setState(() => _message = outcome.message);
       if (outcome.synced > 0) await AppScope.of(context).refresh();
     } on MycaApiException catch (err) {
-      if (mounted) setState(() => _message = isUnreachable(err) ? 'No connection yet. Everything stays on this phone and syncs by itself when you are back online.' : err.message);
+      if (mounted) setState(() => _message = isUnreachable(err) ? off('No connection yet. Everything stays on this phone and syncs by itself when you are back online.') : err.message);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -79,14 +79,14 @@ class _OfflineBillsScreenState extends State<OfflineBillsScreen> {
     final printer = await widget.printer.remembered();
     if (!mounted) return;
     if (printer == null) {
-      setState(() => _message = 'Print one bill from Counter sale first to choose the receipt printer.');
+      setState(() => _message = off('Print one bill from Counter sale first to choose the receipt printer.'));
       return;
     }
     final kit = offline.kit;
     final bytes = receiptBytes(invoice: offline.documentOf(bill), businessName: kit?.businessName ?? '', gstin: kit?.gstin ?? '', paper: await widget.printer.paper());
     final problem = await widget.printer.print(printer, bytes);
     if (problem == null) await offline.markPrinted(bill.ref);
-    if (mounted) setState(() => _message = problem ?? 'Receipt for ${bill.id} sent to ${printer.name}.');
+    if (mounted) setState(() => _message = problem ?? off('Receipt sent to {printer}.', {'printer': printer.name}));
   }
 
   Future<String?> _ask(String title, String label, {String initial = '', TextInputType? keyboard}) {
@@ -135,23 +135,23 @@ class _OfflineBillsScreenState extends State<OfflineBillsScreen> {
     switch (choice) {
       case 'accept':
         await offline.acceptEngineFigures(bill.ref);
-        said = 'MyCA\'s figures will be used for ${bill.id}. Reprint the bill for the customer.';
+        said = off('MyCA\'s figures will be used for {id}. Reprint the bill for the customer.', {'id': bill.id});
       case 'renumber':
         await offline.renumber(bill.ref);
-        said = 'The bill has a new number. Reprint it for the customer.';
+        said = off('The bill has a new number. Reprint it for the customer.');
       case 'gstin':
-        final typed = await _ask('Customer GSTIN', 'GSTIN', initial: bill.partyGstin);
+        final typed = await _ask(off('Correct the customer\'s GSTIN'), 'GSTIN', initial: bill.partyGstin);
         if (typed == null) return;
-        said = await offline.fixGstin(bill.ref, typed) ?? 'GSTIN corrected. Reprint the bill for the customer.';
+        said = await offline.fixGstin(bill.ref, typed) ?? off('GSTIN corrected. Reprint the bill for the customer.');
       case 'retry':
         await offline.retry(bill.ref);
       case 'print':
         await _print(bill);
         return;
       case 'void':
-        final reason = await _ask('Why cancel ${bill.id}?', 'Reason');
+        final reason = await _ask(off('Why cancel {id}?', {'id': bill.id}), off('Reason'));
         if (reason == null) return;
-        said = await offline.voidBill(bill.ref, reason) ?? '${bill.id} is cancelled. It reaches your books with a credit note so the number series has no gap.';
+        said = await offline.voidBill(bill.ref, reason) ?? off('{id} is cancelled. It reaches your books with a credit note so the number series has no gap.', {'id': bill.id});
     }
     if (!mounted) return;
     setState(() => _message = said ?? '');
@@ -189,7 +189,7 @@ class _OfflineBillsScreenState extends State<OfflineBillsScreen> {
       for (final invoice in kit?.openInvoices ?? const <KitInvoice>[]) (invoice.id, invoice.partyName, invoice.due),
     ];
     if (options.isEmpty) {
-      setState(() => _message = 'Nothing on this phone has money due.');
+      setState(() => _message = off('Nothing on this phone has money due.'));
       return;
     }
     final picked = await showMycaSheet<(String, String, num)>(
@@ -206,11 +206,11 @@ class _OfflineBillsScreenState extends State<OfflineBillsScreen> {
       ),
     );
     if (picked == null || !mounted) return;
-    final typed = await _ask('Amount received', 'Amount', initial: picked.$3.toStringAsFixed(2), keyboard: const TextInputType.numberWithOptions(decimal: true));
+    final typed = await _ask(off('Amount received'), off('Amount'), initial: picked.$3.toStringAsFixed(2), keyboard: const TextInputType.numberWithOptions(decimal: true));
     if (typed == null || !mounted) return;
     final amount = parseAmount(typed);
     if (amount == null) {
-      setState(() => _message = 'Enter the amount received.');
+      setState(() => _message = off('Enter the amount received.'));
       return;
     }
     setState(() => _busy = true);
@@ -326,7 +326,7 @@ class _BillTile extends StatelessWidget {
         onTap: onTap,
         leading: Icon(problem ? Icons.error_outline : bill.status == EntryStatus.synced ? Icons.cloud_done_outlined : Icons.cloud_upload_outlined, color: problem ? Theme.of(context).colorScheme.error : null),
         title: Text('${bill.id} · ${rupees(bill.total)}'),
-        subtitle: Text([bill.partyName, humanDates(bill.date), if (bill.voided != null) 'cancelled', if (bill.payment != null) 'paid by ${bill.payment!['mode']}', if (bill.reprintNeeded) 'reprint needed', if (problem) offlineProblemWords(bill.error, '')].join(' · ')),
+        subtitle: Text([bill.partyName, humanDates(bill.date), if (bill.voided != null) off('cancelled'), if (bill.payment != null) off('paid by {mode}', {'mode': offMode('${bill.payment!['mode']}')}), if (bill.reprintNeeded) off('reprint needed'), if (problem) offlineProblemWords(bill.error, '')].join(' · ')),
       ),
     );
   }
@@ -343,8 +343,8 @@ class _ReceiptTile extends StatelessWidget {
     child: ListTile(
       onTap: onTap,
       leading: const Icon(Icons.payments_outlined),
-      title: Text('${rupees(receipt.amount)} received against ${receipt.invoiceId}'),
-      subtitle: Text([receipt.partyName, humanDates(receipt.date), receipt.mode, if (receipt.status != EntryStatus.waiting) offlineProblemWords(receipt.error, '')].join(' · ')),
+      title: Text(off('{amount} against {invoice}', {'amount': rupees(receipt.amount), 'invoice': receipt.invoiceId})),
+      subtitle: Text([receipt.partyName, humanDates(receipt.date), offMode(receipt.mode), if (receipt.status != EntryStatus.waiting) offlineProblemWords(receipt.error, '')].join(' · ')),
     ),
   );
 }
