@@ -6,6 +6,7 @@ import 'package:myca/app_state.dart';
 import 'package:myca/main.dart';
 import 'package:myca/screens/businesses_screen.dart';
 import 'package:myca/screens/people_screen.dart';
+import 'package:myca/screens/taxes_screen.dart';
 
 import 'cloud_test.dart' show signedIn;
 import 'fake_api.dart';
@@ -74,5 +75,38 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(AppGate), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  for (final (query, key) in const [
+    ('list_filings', 'taxes.filed.retry'),
+    ('tds_summary', 'taxes.tds.retry'),
+    ('registrations', 'taxes.registrations.retry'),
+  ]) {
+    testWidgets('Taxes says when $query did not load, and loads it on request', (tester) async {
+      tester.view.physicalSize = const Size(800, 4000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final api = FakeMycaApi(signedIn: true)..failingQueries.add(query);
+      await tester.pumpWidget(MaterialApp(home: AppScope(state: testState(api), child: const TaxesScreen())));
+      await tester.pumpAndSettle();
+      expect(find.byKey(Key(key)), findsOneWidget);
+      api.failingQueries.clear();
+      await tester.ensureVisible(find.byKey(Key(key)));
+      await tester.tap(find.byKey(Key(key)));
+      await tester.pumpAndSettle();
+      expect(find.byKey(Key(key)), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('pulling to refresh Taxes asks for the filed returns again', (tester) async {
+    final api = FakeMycaApi(signedIn: true)..failingQueries.add('list_filings');
+    await tester.pumpWidget(MaterialApp(home: AppScope(state: testState(api), child: const TaxesScreen())));
+    await tester.pumpAndSettle();
+    api.failingQueries.clear();
+    final before = api.queries.where((q) => q == 'list_filings').length;
+    await tester.widget<RefreshIndicator>(find.byType(RefreshIndicator)).onRefresh();
+    await tester.pumpAndSettle();
+    expect(api.queries.where((q) => q == 'list_filings').length, before + 1);
   });
 }
