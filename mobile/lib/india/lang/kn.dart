@@ -1646,6 +1646,7 @@ const kannada = <String, String>{
   'GST rate % (optional)': 'GST ದರ % (ಬೇಕಿದ್ದರೆ)',
   'Say which SKU.': 'ಯಾವ SKU ಎಂದು ಹೇಳಿ.',
   'The cost is the landed price per unit.': 'ವೆಚ್ಚ ಎಂದರೆ ಪ್ರತಿ ಯೂನಿಟ್‌ಗೆ ಎಲ್ಲಾ ಖರ್ಚು ಸೇರಿ ಬಿದ್ದ ಬೆಲೆ.',
+  'Enter the GST rate as a number, for example 18.': 'GST ದರವನ್ನು ಸಂಖ್ಯೆಯಾಗಿ ಹಾಕಿ, ಉದಾ 18.',
   'Cost of {sku} is ₹{cost}': '{sku} ವೆಚ್ಚ ₹{cost}',
   'GST registrations': 'GST ರಿಜಿಸ್ಟ್ರೇಶನ್‌ಗಳು',
   'no GSTIN': 'GSTIN ಇಲ್ಲ',

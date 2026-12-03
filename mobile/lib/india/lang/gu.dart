@@ -1646,6 +1646,7 @@ const gujarati = <String, String>{
   'GST rate % (optional)': 'GST દર % (જરૂરી નથી)',
   'Say which SKU.': 'કયો SKU એ લખો.',
   'The cost is the landed price per unit.': 'પડતર એટલે એક નંગનો પહોંચ ભાવ (બધો ખર્ચ ઉમેરીને).',
+  'Enter the GST rate as a number, for example 18.': 'GST દર આંકડામાં નાખો, જેમ કે 18.',
   'Cost of {sku} is ₹{cost}': '{sku} ની પડતર ₹{cost} છે',
   'GST registrations': 'GST રજિસ્ટ્રેશન',
   'no GSTIN': 'GSTIN નથી',

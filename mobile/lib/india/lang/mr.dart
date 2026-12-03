@@ -1683,6 +1683,7 @@ const marathi = <String, String>{
   'GST rate % (optional)': 'GST दर % (हवं असल्यास)',
   'Say which SKU.': 'कोणता SKU ते सांगा.',
   'The cost is the landed price per unit.': 'किंमत म्हणजे प्रति नग पडलेली किंमत.',
+  'Enter the GST rate as a number, for example 18.': 'GST दर आकड्यांत टाका, जसं 18.',
   'Cost of {sku} is ₹{cost}': '{sku} ची किंमत ₹{cost}',
   'GST registrations': 'GST नोंदण्या',
   'no GSTIN': 'GSTIN नाही',

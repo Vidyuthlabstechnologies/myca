@@ -1646,6 +1646,7 @@ const bengali = <String, String>{
   'GST rate % (optional)': 'GST রেট % (ঐচ্ছিক)',
   'Say which SKU.': 'কোন SKU বলুন।',
   'The cost is the landed price per unit.': 'খরচ মানে দোকানে পৌঁছনো প্রতি পিসের দাম।',
+  'Enter the GST rate as a number, for example 18.': 'GST হার সংখ্যায় লিখুন, যেমন 18।',
   'Cost of {sku} is ₹{cost}': '{sku}-এর খরচ ₹{cost}',
   'GST registrations': 'GST রেজিস্ট্রেশন',
   'no GSTIN': 'GSTIN নেই',

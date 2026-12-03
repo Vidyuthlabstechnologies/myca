@@ -1646,6 +1646,7 @@ const tamil = <String, String>{
   'GST rate % (optional)': 'GST விகிதம் % (விருப்பம்)',
   'Say which SKU.': 'எந்த SKU என்று சொல்லுங்கள்.',
   'The cost is the landed price per unit.': 'அடக்க விலை என்பது ஒரு யூனிட்டுக்கு வந்து சேர்ந்த விலை.',
+  'Enter the GST rate as a number, for example 18.': 'GST விகிதத்தை எண்ணாகப் போடுங்கள், எடுத்துக்காட்டாக 18.',
   'Cost of {sku} is ₹{cost}': '{sku}-ன் அடக்க விலை ₹{cost}',
   'GST registrations': 'GST பதிவுகள்',
   'no GSTIN': 'GSTIN இல்லை',

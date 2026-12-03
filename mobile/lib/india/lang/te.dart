@@ -1646,6 +1646,7 @@ const telugu = <String, String>{
   'GST rate % (optional)': 'GST రేటు % (తప్పనిసరి కాదు)',
   'Say which SKU.': 'ఏ SKUనో చెప్పండి.',
   'The cost is the landed price per unit.': 'ఖర్చు అంటే అన్ని ఖర్చులు కలిపి ఒక్కో పీస్ చేరిన ధర.',
+  'Enter the GST rate as a number, for example 18.': 'GST రేటును సంఖ్యగా వేయండి, ఉదా. 18.',
   'Cost of {sku} is ₹{cost}': '{sku} ఖర్చు ₹{cost}',
   'GST registrations': 'GST రిజిస్ట్రేషన్లు',
   'no GSTIN': 'GSTIN లేదు',
