@@ -1,10 +1,15 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:myca/app_state.dart';
 import 'package:myca/format.dart';
+import 'package:myca/main.dart';
 import 'package:myca/migration.dart';
 import 'package:myca/offline/offline_billing.dart';
 import 'package:myca/offline/offline_files.dart';
 import 'package:myca/screens/counter_draft.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'fake_api.dart';
 
 const _bill = CounterDraft(
   lines: [DraftLine(sku: 'PARLE-G', name: 'Parle-G 250g', price: 25, listPrice: 25, gstRate: 18, qty: 2, hsn: '1905', unit: 'PCS')],
@@ -102,5 +107,25 @@ void main() {
   test('India is not offered the import for American books', () {
     expect(migrationPathsFor('IN').map((path) => path.source), isNot(contains(BooksSource.usBooks)));
     expect(migrationPathsFor('US').map((path) => path.source), contains(BooksSource.usBooks));
+  });
+
+  testWidgets('on a Hindi phone the choices for bringing books across are in Hindi', (tester) async {
+    tester.platformDispatcher.localesTestValue = const [Locale('hi', 'IN')];
+    addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+    addTearDown(() => formatLanguage = 'en');
+    final state = AppState(api: FakeMycaApi(signedIn: true), store: MemoryOnboardingStore(isWelcomed: true), pickTextFile: (_) async => null, now: () => DateTime(2026, 10, 5, 22, 30));
+    await tester.pumpWidget(MycaApp(state: state));
+    await tester.pumpAndSettle();
+    expect(find.text('कोई दूसरा बिलिंग ऐप'), findsOneWidget);
+    expect(find.text('Another billing app'), findsNothing);
+    await tester.tap(find.text('Tally'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byType(FilledButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(FilledButton));
+    await tester.pumpAndSettle();
+    expect(find.text('डे बुक एक्सपोर्ट से अपने वाउचर लाएँ। दर्ज करने से पहले हर पंक्ति जाँची जाती है।'), findsOneWidget);
+    expect(find.text('Tally डे बुक (CSV)'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

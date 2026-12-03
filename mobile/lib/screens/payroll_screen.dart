@@ -25,6 +25,7 @@ class PayrollScreen extends StatefulWidget {
 class _PayrollScreenState extends State<PayrollScreen> with ProposalFlow {
   Future<PayrollRun?>? _run;
   bool _posted = false;
+  bool _adjusting = false;
   String _fileNote = '';
 
   @override
@@ -44,16 +45,19 @@ class _PayrollScreenState extends State<PayrollScreen> with ProposalFlow {
   Future<void> onPosted() async {
     HapticFeedback.mediumImpact();
     setState(() {
-      _posted = true;
+      _posted = !_adjusting;
       _run = _load();
     });
   }
 
-  Future<void> _approve(PayrollRun run) => propose(
-    inFormat(context, 'Approve payroll for {month}', {'month': run.month}),
-    'approve_payroll',
-    {'period': run.period, 'draftHash': run.draftHash},
-  );
+  Future<void> _approve(PayrollRun run) {
+    _adjusting = false;
+    return propose(
+      inFormat(context, 'Approve payroll for {month}', {'month': run.month}),
+      'approve_payroll',
+      {'period': run.period, 'draftHash': run.draftHash},
+    );
+  }
 
   Future<void> _adjust(PayrollRun run, PayrollRow row) async {
     final edit = await showMycaSheet<Map<String, num>>(
@@ -62,6 +66,7 @@ class _PayrollScreenState extends State<PayrollScreen> with ProposalFlow {
       builder: (_) => _AdjustSheet(row: row, month: run.month),
     );
     if (edit == null || !mounted) return;
+    _adjusting = true;
     await propose(inFormat(context, 'Pay changes for {name}', {'name': row.name}), 'set_payroll_adjustment', {
       'id': row.employeeId,
       'period': run.period,
@@ -189,11 +194,14 @@ class _PayrollScreenState extends State<PayrollScreen> with ProposalFlow {
     setState(() => _fileNote = note);
   }
 
-  Future<void> _paid(PayrollRun run) => propose(
-    inFormat(context, 'Salaries for {month} paid', {'month': run.month}),
-    'record_salary_payment',
-    {'period': run.period, 'date': isoDate(AppScope.of(context).now())},
-  );
+  Future<void> _paid(PayrollRun run) {
+    _adjusting = false;
+    return propose(
+      inFormat(context, 'Salaries for {month} paid', {'month': run.month}),
+      'record_salary_payment',
+      {'period': run.period, 'date': isoDate(AppScope.of(context).now())},
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -266,7 +274,7 @@ class _PayrollScreenState extends State<PayrollScreen> with ProposalFlow {
                     _Totals(totals: run.totals),
                     for (final note in run.notes) ...[
                       const SizedBox(height: 8),
-                      Text(note, style: text.bodySmall),
+                      Text(humanDates(note), style: text.bodySmall),
                     ],
                     if (run.status == 'approved' && !run.isUs) ...[
                       const SizedBox(height: 16),

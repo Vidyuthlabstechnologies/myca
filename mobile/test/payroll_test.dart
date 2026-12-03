@@ -94,6 +94,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(api.proposals.single.tool, 'set_payroll_adjustment');
     expect(api.proposals.single.args, {'id': 'EMP-0001', 'period': '2026-10', 'lopDays': 2, 'overtime': 0, 'bonus': 1500, 'arrears': 0});
+    await tester.tap(find.text('Post it'));
+    await tester.pumpAndSettle();
+    expect(find.text('Done'), findsNothing);
+    await tester.scrollUntilVisible(find.text('Approve payroll'), 200, scrollable: find.byType(Scrollable).last);
+    expect(find.text('Approve payroll'), findsOneWidget);
   });
 
   testWidgets('a month already approved cannot be changed, so tapping a row does nothing', (tester) async {

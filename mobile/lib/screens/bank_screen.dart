@@ -541,7 +541,7 @@ class _LineSheetState extends State<_LineSheet> {
                           contentPadding: EdgeInsets.zero,
                           leading: const TintTile(tint: Tint.sales, mark: Mark.confirm),
                           title: Text(s.bankSuggestionWords(suggestion)),
-                          subtitle: suggestion.why.isEmpty ? null : Text(suggestion.why),
+                          subtitle: suggestion.why.isEmpty ? null : Text(humanDates(suggestion.why)),
                           onTap: () => _pick(suggestion.kind, suggestion),
                         ),
                       const SizedBox(height: 10),

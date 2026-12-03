@@ -1,5 +1,7 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myca/api/myca_api.dart';
+import 'package:myca/app_state.dart';
 import 'package:myca/format.dart';
 import 'package:myca/offline/gstin.dart';
 import 'package:myca/offline/offline_billing.dart';
@@ -7,6 +9,8 @@ import 'package:myca/offline/offline_files.dart';
 import 'package:myca/offline/offline_first_api.dart';
 import 'package:myca/screens/offline_bills_screen.dart';
 
+import 'counter_sale_test.dart' show FakePrinter;
+import 'fake_api.dart' show MemoryOnboardingStore;
 import 'offline_support.dart';
 
 Map<String, Object?> sale({List<Map<String, Object?>>? lines}) => {
@@ -110,5 +114,23 @@ void main() {
     formatLanguage = 'mr';
     expect(books.draftSale(sale(lines: [{'description': 'x', 'qty': 1, 'rate': 10}])).problem, 'ओळ 1 साठी GST दर हवा.');
     expect(() => throw const MycaApiException('x'), throwsA(isA<MycaApiException>()));
+  });
+
+  testWidgets('the offline bills screen says its own messages in Hindi', (tester) async {
+    final server = OfflineServer();
+    final (books, _) = await ready(server: server);
+    final bill = await books.saveSale(sale(), payment: {'amount': 59, 'mode': 'cash'});
+    final state = AppState(api: server, store: MemoryOnboardingStore(isWelcomed: true, isMigrated: true), pickTextFile: (_) async => null, now: () => DateTime(2026, 11, 21, 10, 30), offline: books, offlineTimers: false);
+    formatLanguage = 'hi';
+    await tester.pumpWidget(AppScope(state: state, child: MaterialApp(home: OfflineBillsScreen(printer: FakePrinter()))));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('paid by'), findsNothing);
+    expect(find.textContaining('भुगतान: नकद'), findsOneWidget);
+    await tester.tap(find.byKey(Key('offline-bill-${bill.id}')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('offline-void')));
+    await tester.pumpAndSettle();
+    expect(find.text('${bill.id} क्यों रद्द कर रहे हैं?'), findsOneWidget);
+    expect(find.text('कारण'), findsOneWidget);
   });
 }

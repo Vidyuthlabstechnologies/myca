@@ -174,7 +174,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
   }
 
   Widget _loading(AsyncSnapshot<Object?> loaded) => loaded.hasError
-      ? Text(UaeStrings.of(context).cloudSaid('${loaded.error}'), style: TextStyle(color: paletteOf(context).danger, fontWeight: FontWeight.w500))
+      ? LoadFailed(message: UaeStrings.of(context).cloudSaid('${loaded.error}'), onRetry: _reload)
       : const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
 
   @override

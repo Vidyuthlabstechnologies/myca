@@ -100,7 +100,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
           final keys = loaded.data;
           if (keys == null) {
             return Center(
-              child: loaded.hasError ? Text(s.cloudSaid('${loaded.error}'), textAlign: TextAlign.center) : const CircularProgressIndicator(),
+              child: loaded.hasError ? LoadFailed(message: s.cloudSaid('${loaded.error}'), onRetry: _reload) : const CircularProgressIndicator(),
             );
           }
           final on = keys.where((k) => k.enabled).toList();

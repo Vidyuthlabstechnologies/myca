@@ -129,7 +129,7 @@ class _BillCaptureScreenState extends State<BillCaptureScreen> with ProposalFlow
   Widget _matchCard(Map<String, dynamic> match, TextTheme text) {
     final bill = match['kind'] == 'bill';
     final id = '${match['id']}';
-    final when = '${match['date'] ?? ''}';
+    final when = humanDates('${match['date'] ?? ''}');
     final party = '${match['party'] ?? ''}';
     final parts = {'id': id, 'amount': rupees(match['amount'] as num? ?? 0), 'party': party, 'date': when};
     final looks = switch ((bill, party.isEmpty, when.isEmpty)) {

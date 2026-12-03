@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:myca/migration.dart';
+
 class IndiaKeys {
   IndiaKeys(this.used, this.shared, this.badCalls);
 
@@ -50,6 +52,7 @@ IndiaKeys indiaKeys([String root = 'lib']) {
     if (!definitions && !path.contains('/uae/uae_')) collect('inLine', line, 1);
   }
   used.addAll(_serverLines('$root/cloud/cloud_session.dart'));
+  used.addAll(_migrationLines());
   final sharedSource = ['$root/uae/uae_strings.dart', '$root/uae/uae_cloud_strings.dart'].map((path) => File(path).readAsLinesSync().where((line) => !line.trimLeft().startsWith('//')).join('\n')).join('\n');
   final shared = RegExp('\\b_[tf]?\\(\\s*$_plain').allMatches(sharedSource).map((hit) => _unescape(hit.group(1)!)).toSet();
   return IndiaKeys(used, shared, bad);
@@ -62,6 +65,17 @@ const _notShownInIndia = {
   'CARD_CHECKOUT_NOT_CONFIGURED', 'UNKNOWN_CHECKOUT', 'ALREADY_SUBSCRIBED', 'NOT_SUBSCRIBED', 'ALREADY_PAID',
   'NOT_A_PERSONAL_RETURN', 'APPLE_SIGN_IN_UNAVAILABLE', 'INVALID_APPLE_TOKEN', 'APPLE_WRONG_AUDIENCE',
   'APPLE_TOKEN_EXPIRED', 'APPLE_UNREACHABLE', 'APPLE_NONCE_MISMATCH',
+};
+
+const _productNames = {'Tally', 'Zoho Books'};
+
+Set<String> _migrationLines() => {
+  for (final path in indiaMigrationPaths) ...[
+    if (!_productNames.contains(path.title)) path.title,
+    path.subtitle,
+    path.promise,
+    for (final option in path.imports) ...[option.title, option.howTo],
+  ],
 };
 
 String _joined(String literals) => RegExp(_plain).allMatches(literals).map((hit) => _unescape(hit.group(1)!)).join();

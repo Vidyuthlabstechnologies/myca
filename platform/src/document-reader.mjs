@@ -42,23 +42,26 @@ const US_BILL = {
 
 const GSTIN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const figure = (value) => (value === null || value === undefined || String(value).trim() === '' ? NaN : Number(value));
 
 function cleanLines(lines, country) {
   return (Array.isArray(lines) ? lines : [])
-    .filter((line) => line && typeof line === 'object' && Number.isFinite(Number(line.rate)))
+    .filter((line) => line && typeof line === 'object' && Number.isFinite(figure(line.rate)))
     .map((line) => ({
       description: String(line.description || 'Item').slice(0, 120),
       ...(country === 'IN' ? { hsn: String(line.hsn || '').replace(/\D/g, '').slice(0, 8) } : {}),
-      qty: Number.isFinite(Number(line.qty)) && Number(line.qty) > 0 ? Number(line.qty) : 1,
+      qty: figure(line.qty) > 0 && Number.isFinite(figure(line.qty)) ? figure(line.qty) : 1,
       rate: round2(line.rate),
-      ...(country === 'IN' && Number.isFinite(Number(line.gstRate)) ? { gstRate: Number(line.gstRate) } : {}),
+      ...(country === 'IN' && Number.isFinite(figure(line.gstRate)) ? { gstRate: figure(line.gstRate) } : {}),
     }));
 }
 
 export function proposalFromExtraction(extracted, country) {
   const warnings = [];
   const lines = cleanLines(extracted.lines, country);
+  const unpriced = (Array.isArray(extracted.lines) ? extracted.lines : []).filter((line) => line && typeof line === 'object' && !Number.isFinite(figure(line.rate))).length;
   if (!lines.length) warnings.push('No line with an amount was read; add the lines by hand.');
+  else if (unpriced) warnings.push(`${unpriced} line${unpriced === 1 ? ' had no readable price and was left out; add it' : 's had no readable price and were left out; add them'} by hand.`);
   const date = DATE.test(String(extracted.date || '')) ? extracted.date : '';
   if (!date) warnings.push('The date was not read; today will be used unless you set it.');
   const args = {
@@ -73,10 +76,10 @@ export function proposalFromExtraction(extracted, country) {
     else if (gstin) warnings.push(`The GSTIN read (${gstin}) is not valid; it was left out.`);
     const unrated = lines.filter((line) => line.gstRate == null).length;
     if (unrated) warnings.push(`${unrated} line${unrated === 1 ? ' has' : 's have'} no GST rate on the page; set the rate before posting.`);
-  } else if (Number.isFinite(Number(extracted.salesTax)) && Number(extracted.salesTax) > 0) {
+  } else if (Number.isFinite(figure(extracted.salesTax)) && figure(extracted.salesTax) > 0) {
     args.salesTaxPaid = round2(extracted.salesTax);
   }
-  const readTotal = Number.isFinite(Number(extracted.total)) ? round2(extracted.total) : null;
+  const readTotal = Number.isFinite(figure(extracted.total)) ? round2(extracted.total) : null;
   const lineTotal = round2(lines.reduce((sum, line) => sum + line.qty * line.rate, 0));
   if (readTotal != null && lines.length && Math.abs(readTotal - lineTotal) > Math.max(1, lineTotal * 0.2) + (country === 'IN' ? lineTotal * 0.28 : round2(extracted.salesTax || 0))) {
     warnings.push(`The printed total (${readTotal}) is far from the lines read (${lineTotal} before tax); check the lines.`);

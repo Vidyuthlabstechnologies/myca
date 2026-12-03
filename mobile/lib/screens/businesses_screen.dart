@@ -170,7 +170,7 @@ class _BusinessesScreenState extends State<BusinessesScreen> {
           final me = loaded.data;
           if (me == null) {
             return Center(
-              child: loaded.hasError ? Text(s.cloudSaid('${loaded.error}'), textAlign: TextAlign.center) : const CircularProgressIndicator(),
+              child: loaded.hasError ? LoadFailed(message: s.cloudSaid('${loaded.error}'), onRetry: () => setState(() { _me = AppScope.of(context).cloud!.me(); })) : const CircularProgressIndicator(),
             );
           }
           return ListView(

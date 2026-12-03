@@ -304,7 +304,7 @@ class _PeopleScreenState extends State<PeopleScreen> {
           final people = loaded.data;
           if (people == null) {
             return Center(
-              child: loaded.hasError ? Text(s.cloudSaid('${loaded.error}'), textAlign: TextAlign.center) : const CircularProgressIndicator(),
+              child: loaded.hasError ? LoadFailed(message: s.cloudSaid('${loaded.error}'), onRetry: () => setState(() { _people = AppScope.of(context).cloud!.people(); _sync = AppScope.of(context).cloud!.caSync(); })) : const CircularProgressIndicator(),
             );
           }
           return ListView(
