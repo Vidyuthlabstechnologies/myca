@@ -471,11 +471,14 @@ class Document {
 
   scan() {
     const text = this.buf.toString('latin1');
-    const pattern = /(\d+)\s+(\d+)\s+obj\b/g;
+    // Bounded on purpose: an object number is at most 10 digits, a generation 5, and the gaps a few spaces, so a long run of
+    // digits or blanks cannot make the scan quadratic. The lookbehind stops a match starting in the middle of a digit run.
+    const pattern = /(?<!\d)(\d{1,10})\s{1,32}(\d{1,5})\s{1,32}obj\b/g;
     const candidates = [];
     let match;
     while ((match = pattern.exec(text))) {
       this.budget.tick();
+      if (Date.now() > this.budget.deadline) throw new PdfStop('PDF_TIMEOUT');
       if (candidates.length > this.limits.maxObjects) throw new PdfStop('PDF_TOO_MANY_OBJECTS');
       const num = Number(match[1]);
       const gen = Number(match[2]);
@@ -1125,6 +1128,63 @@ export function pdfBytesOf(content) {
     if (bytes.subarray(0, 1024).includes('%PDF-')) return bytes;
   }
   return null;
+}
+
+// What the file says about its own length, taken three ways and the largest believed: every leaf reference in the page
+// tree (a page listed twice counts twice; only the ancestors of the node being walked guard against a loop), the /Count any
+// page-tree node declares, and the number of /Type /Page objects present. Stops early once the count is past `cap`.
+function pageEvidence(doc, cap) {
+  let leaves = 0;
+  let declared = 0;
+  const ancestors = new Set();
+  const walk = (node, depth) => {
+    if (leaves > cap) return;
+    doc.budget.tick();
+    if (!(node instanceof Dict)) {
+      leaves += 1; // a Kids entry that points at nothing is still an entry
+      return;
+    }
+    if (ancestors.has(node)) return;
+    if (depth > doc.limits.maxDepth) throw new PdfStop('PDF_TOO_DEEP');
+    const count = doc.get(node, 'Count');
+    if (typeof count === 'number' && Number.isFinite(count) && count > declared) declared = Math.floor(count);
+    const kids = doc.get(node, 'Kids');
+    const type = doc.get(node, 'Type');
+    if (Array.isArray(kids) && !(type instanceof Name && type.name === 'Page')) {
+      ancestors.add(node);
+      for (const kid of kids) walk(doc.resolve(kid), depth + 1);
+      ancestors.delete(node);
+    } else leaves += 1;
+  };
+  const root = doc.root();
+  const top = root ? doc.get(root, 'Pages') : null;
+  if (top instanceof Dict) walk(top, 0);
+  let objects = 0;
+  for (const entry of doc.objects.values()) {
+    const type = entry.value instanceof Dict ? entry.value.get('Type') : null;
+    if (type instanceof Name && type.name === 'Page') objects += 1;
+  }
+  return Math.max(leaves, declared, objects);
+}
+
+// Just the page count, without reading any text. Used to price and limit a PDF before it is sent anywhere.
+// { ok: false } when it cannot be counted (not a PDF, too big, malformed, too slow): callers refuse such a file.
+export function countPdfPages(content, options = {}) {
+  const limits = { ...PDF_LIMITS, maxMs: 2000, ...options };
+  try {
+    const buf = pdfBytesOf(content);
+    if (!buf || !buf.length) return { ok: false, error: 'NOT_A_PDF' };
+    if (buf.length > limits.maxBytes) return { ok: false, error: 'PDF_TOO_LARGE' };
+    const head = buf.indexOf('%PDF-');
+    if (head < 0 || head > 1024) return { ok: false, error: 'NOT_A_PDF' };
+    const doc = new Document(buf, limits);
+    doc.scan();
+    if (!doc.objects.size) return { ok: false, error: 'PDF_UNREADABLE' };
+    const pageCount = pageEvidence(doc, 1000);
+    return pageCount > 0 ? { ok: true, pageCount } : { ok: false, error: 'PDF_UNREADABLE' };
+  } catch (err) {
+    return { ok: false, error: err instanceof PdfStop ? err.code : 'PDF_UNREADABLE' };
+  }
 }
 
 export function readPdf(content, options = {}) {

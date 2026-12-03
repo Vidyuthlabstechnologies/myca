@@ -2,6 +2,7 @@ import { documentsOf, isSha256 } from './document-store.mjs';
 import { matchDocument, matchWords } from './receipt-match.mjs';
 import { countryOf } from './country.mjs';
 import { extractWithModel, modelConfigured } from './model-adapter.mjs';
+import { withModelBudget } from './model-budget.mjs';
 import { FORM_SPECS, coerceFields, US_RETURN_YEARS } from './us-return.mjs';
 import { FORM_KINDS } from './us-1040.mjs';
 
@@ -92,12 +93,12 @@ export async function readDocument(state, args = {}) {
   const stored = documentsOf(state).readVerified(sha);
   if (!stored.ok) return stored;
   const country = countryOf(state);
-  const read = await extractWithModel({
+  const read = await withModelBudget(state, () => extractWithModel({
     content: stored.content,
     schema: country === 'IN' ? INDIAN_BILL : US_BILL,
     name: 'supplier_bill',
     instructions: country === 'IN' ? 'The document is a supplier tax invoice from India: GSTIN, HSN and GST rate per line when printed.' : 'The document is a vendor invoice from the United States: sales tax as a separate figure when printed.',
-  });
+  }));
   if (!read.ok) return read;
   const proposal = proposalFromExtraction(read.extracted, country);
   return {
@@ -142,12 +143,12 @@ export async function readUsTaxDocument(state, args = {}) {
   if (!modelConfigured()) return { ok: false, error: 'MODEL_NOT_CONFIGURED', hint: 'Set MYCA_MODEL_API_KEY to let MyCA read tax forms; until then enter the boxes by hand.' };
   const stored = documentsOf(state).readVerified(sha);
   if (!stored.ok) return stored;
-  const read = await extractWithModel({
+  const read = await withModelBudget(state, () => extractWithModel({
     content: stored.content,
     schema: extractionSchema(),
     name: 'us_tax_form',
     instructions: `The document is a US tax information return: one of ${FORM_KINDS.join(', ')}. Give its kind, the tax year printed on it and each box amount under these keys. Never copy a Social Security number or other taxpayer identification number of the person the form is about.`,
-  });
+  }));
   if (!read.ok) return read;
   const extracted = read.extracted || {};
   const kind = FORM_KINDS.includes(extracted.kind) ? extracted.kind : null;
@@ -203,12 +204,12 @@ export async function readIrsLetter(state, args = {}) {
   if (!modelConfigured()) return { ok: false, error: 'MODEL_NOT_CONFIGURED', hint: 'Set MYCA_MODEL_API_KEY to let MyCA read IRS letters.' };
   const stored = documentsOf(state).readVerified(sha);
   if (!stored.ok) return stored;
-  const read = await extractWithModel({
+  const read = await withModelBudget(state, () => extractWithModel({
     content: stored.content,
     schema: letterSchema(),
     name: 'irs_letter',
     instructions: 'The document is a letter or notice from the IRS. Give the notice number printed on it (such as CP2000, CP14, CP501, LTR 4883C), its date and the response deadline as YYYY-MM-DD, the tax year, the amount the IRS says is due or proposed (negative for a refund), a short plain-English explanation of what it means and what to do, and for each income or payment item it lists, the form kind (W-2, 1099-INT and so on), payer, the amount the IRS has and the amount shown on the return. Never copy a Social Security number or any taxpayer identification number.',
-  });
+  }));
   if (!read.ok) return read;
   const x = read.extracted || {};
   const taxYear = /^20\d{2}$/.test(String(x.taxYear || '')) ? String(x.taxYear) : (/^20\d{2}$/.test(String(args.taxYear || '')) ? String(args.taxYear) : '');
