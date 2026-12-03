@@ -254,12 +254,13 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
                 future: _states,
                 builder: (context, loaded) {
                   final states = loaded.data ?? const <StateRef>[];
-                  return DropdownButtonFormField<String>(
+                  final failed = loaded.connectionState == ConnectionState.done && loaded.hasError;
+                  final choice = DropdownButtonFormField<String>(
                     initialValue: _state,
                     isExpanded: true,
                     decoration: InputDecoration(
                       labelText: inText(context, 'State'),
-                      helperText: loaded.hasError
+                      helperText: failed
                           ? inText(context, 'Could not load the list of states.')
                           : null,
                     ),
@@ -271,6 +272,20 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
                         ),
                     ],
                     onChanged: (value) => setState(() => _state = value),
+                  );
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      choice,
+                      if (failed)
+                        TextButton(
+                          key: const Key('setup.states.retry'),
+                          onPressed: () => setState(() {
+                            _states = AppScope.of(context).cloud!.states();
+                          }),
+                          child: Text(inText(context, 'Try again')),
+                        ),
+                    ],
                   );
                 },
               ),

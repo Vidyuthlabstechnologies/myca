@@ -10,6 +10,7 @@ import '../india/india_strings.dart';
 import '../theme.dart';
 import '../us/us_filing_fee.dart' show usFilingPriceUsd, usPriceLine;
 import '../us/us_plus.dart' show usPlusPriceUsd;
+import '../widgets.dart';
 
 bool get buyInApp => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
@@ -219,11 +220,9 @@ class _PlanScreenState extends State<PlanScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(inText(context, 'Plan and billing'))),
       body: plans == null || e == null
-          ? Center(
-              child: _error.isEmpty
-                  ? const CircularProgressIndicator()
-                  : Padding(padding: const EdgeInsets.all(24), child: Text(_error, textAlign: TextAlign.center, style: text.bodyMedium?.copyWith(color: paletteOf(context).danger))),
-            )
+          ? _error.isEmpty
+              ? const Center(child: CircularProgressIndicator())
+              : LoadFailed(message: _error, onRetry: _reload)
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
               children: [
@@ -299,11 +298,9 @@ class _PlanScreenState extends State<PlanScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Plan and billing')),
       body: e == null
-          ? Center(
-              child: _error.isEmpty
-                  ? const CircularProgressIndicator()
-                  : Padding(padding: const EdgeInsets.all(24), child: Text(_error, textAlign: TextAlign.center, style: text.bodyMedium?.copyWith(color: paletteOf(context).danger))),
-            )
+          ? _error.isEmpty
+              ? const Center(child: CircularProgressIndicator())
+              : LoadFailed(message: _error, onRetry: _reload)
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
               children: [
