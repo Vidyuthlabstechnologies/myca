@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import '../api/models.dart';
 import '../api/myca_api.dart';
-import '../format.dart' show isoDate, rupees;
+import '../format.dart' show isoDate, longDate, rupees;
 import 'sample_malaysia.dart';
 
 class SampleProposal {
@@ -100,7 +100,7 @@ class SampleBooksApi implements MycaApi {
       'total': 525000,
       'status': 'paid',
       'lines': [
-        {'gstRate': 5},
+        {'description': 'Cotton fabric', 'hsn': '5208', 'qty': 1, 'rate': 500000, 'gstRate': 5},
       ],
       'receipts': [
         {'amount': 525000, 'date': '2026-08-20', 'mode': 'bank'},
@@ -1051,7 +1051,7 @@ class SampleBooksApi implements MycaApi {
         quote['status'] = 'invoiced';
         final invoiceId = _nextInvoiceId();
         quote['invoiceId'] = invoiceId;
-        invoices.add({'id': invoiceId, 'date': '2026-10-05', 'partyName': quote['partyName'], 'total': quote['total'] ?? 0, 'status': 'posted', 'receipts': <Object?>[]});
+        invoices.add({'id': invoiceId, 'date': '2026-10-05', 'partyName': quote['partyName'], 'partyGstin': quote['partyGstin'], 'total': quote['total'] ?? 0, 'status': 'posted', 'lines': [{'description': 'Consulting', 'hsn': '998311', 'qty': 1, 'rate': 50000, 'gstRate': 18}], 'receipts': <Object?>[]});
         return ChatReply.fromJson({
           'reply': 'Posted $invoiceId from quote ${held.args['id']}.',
           'posted': true,
@@ -1412,6 +1412,7 @@ class SampleBooksApi implements MycaApi {
           'partyGstin': held.args['partyGstin'],
           'total': total,
           'status': 'posted',
+          'lines': held.args['lines'],
           'receipts': <Object?>[],
         });
         _countSale(held.args);
@@ -1580,13 +1581,179 @@ class SampleBooksApi implements MycaApi {
 
   num _receivedOn(Map<String, Object?> invoice) => (invoice['receipts'] as List<Object?>? ?? const <Object?>[]).fold<num>(0, (sum, receipt) => sum + ((receipt as Map)['amount'] as num));
 
+  num _creditedOn(Object? id) => creditNotes.where((note) => note['invoiceId'] == id).fold<num>(0, (sum, note) => sum + (note['total'] as num? ?? 0));
+
+  num _dueOn(Map<String, Object?> invoice) {
+    if (invoice['status'] == 'paid' || invoice['status'] == 'cancelled') return 0;
+    final due = (invoice['total'] as num? ?? 0) - _receivedOn(invoice) - _creditedOn(invoice['id']);
+    return due <= 0.01 ? 0 : due;
+  }
+
+  static String _dueDateOf(Map<String, Object?> invoice) =>
+      invoice['dueDate'] as String? ?? DateTime.parse('${invoice['date']}T00:00:00Z').add(const Duration(days: 30)).toIso8601String().substring(0, 10);
+
+  static int _daysBetween(String from, String to) => DateTime.parse('${to}T00:00:00Z').difference(DateTime.parse('${from}T00:00:00Z')).inDays;
+
+  List<({Map<String, Object?> invoice, num due, String dueDate, int daysLate})> _overdue() => [
+    for (final invoice in invoices)
+      if (_dueOn(invoice) > 0 && _daysBetween(_dueDateOf(invoice), _today) > 0)
+        (invoice: invoice, due: _dueOn(invoice), dueDate: _dueDateOf(invoice), daysLate: _daysBetween(_dueDateOf(invoice), _today)),
+  ];
+
+  static String _plain(num amount) => amount == amount.roundToDouble() ? '${amount.round()}' : '$amount';
+
+  Map<String, Object?> _seller() => {
+    'name': 'Nalanda Textiles LLP',
+    'gstin': '27AAACN1234F1Z5',
+    'address': '12 Market Road',
+    'city': 'Pune',
+    'pin': '411001',
+    'state': {'code': '27', 'name': 'Maharashtra'},
+  };
+
+  Map<String, Object?> _invoiceDocument(Map<String, Object?> invoice) {
+    final gstin = '${invoice['partyGstin'] ?? ''}';
+    final intra = gstin.startsWith('27');
+    final lines = [
+      for (final line in (invoice['lines'] as List<Object?>? ?? const <Object?>[]).whereType<Map<Object?, Object?>>())
+        () {
+          final taxable = (line['qty'] as num? ?? 1) * (line['rate'] as num? ?? 0);
+          final tax = taxable * (line['gstRate'] as num? ?? 0) / 100;
+          final description = '${line['description'] ?? ''}'.trim();
+          return <String, Object?>{
+            'description': description.isEmpty ? 'Goods' : description,
+            'hsn': '${line['hsn'] ?? ''}',
+            'qty': line['qty'] ?? 1,
+            'rate': line['rate'] ?? 0,
+            'gstRate': line['gstRate'] ?? 0,
+            'taxable': taxable,
+            'cgst': intra ? tax / 2 : 0,
+            'sgst': intra ? tax / 2 : 0,
+            'igst': intra ? 0 : tax,
+            'amount': taxable + tax,
+          };
+        }(),
+    ];
+    num sum(String key) => lines.fold<num>(0, (total, line) => total + (line[key] as num));
+    return {
+      'id': invoice['id'],
+      'date': invoice['date'],
+      'seller': _seller(),
+      'buyer': {'name': invoice['partyName'], 'gstin': gstin},
+      'placeOfSupply': intra ? {'code': '27', 'name': 'Maharashtra'} : gstin.startsWith('24') ? {'code': '24', 'name': 'Gujarat'} : {'code': '', 'name': ''},
+      'lines': lines,
+      'taxable': sum('taxable'),
+      'cgst': sum('cgst'),
+      'sgst': sum('sgst'),
+      'igst': sum('igst'),
+      'total': invoice['total'],
+      'receipts': invoice['receipts'] ?? const <Object?>[],
+      'received': _receivedOn(invoice),
+      'credited': _creditedOn(invoice['id']),
+      'creditNotes': creditNotes.where((note) => note['invoiceId'] == invoice['id']).toList(),
+      'status': invoice['status'],
+      'paymentTermsDays': 30,
+      'dueDate': _dueDateOf(invoice),
+      'balance': _dueOn(invoice),
+      'missing': [if (lines.any((line) => (line['gstRate'] as num) > 0 && '${line['hsn']}'.isEmpty)) 'HSN'],
+    };
+  }
+
+  Map<String, Object?> _customerStatement(Map<String, Object?> args) {
+    final wanted = '${args['party'] ?? ''}'.trim().toLowerCase();
+    final theirs = invoices.where((invoice) => '${invoice['partyName']}'.toLowerCase() == wanted).toList();
+    if (theirs.isEmpty) {
+      return {'ok': false, 'error': 'PARTY_NOT_FOUND', 'hint': 'No single customer matches. Customers include: ${{for (final invoice in invoices) '${invoice['partyName']}'}.join(', ')}.'};
+    }
+    final name = '${theirs.first['partyName']}';
+    final from = '${args['from'] ?? '2026-04-01'}';
+    final to = '${args['to'] ?? _today}';
+    final entries = <({String date, Object? reference, String entry, num charged, num paid})>[
+      for (final invoice in theirs) ...[
+        (date: '${invoice['date']}', reference: invoice['id'], entry: 'Invoice', charged: invoice['total'] as num? ?? 0, paid: 0),
+        for (final receipt in (invoice['receipts'] as List<Object?>? ?? const <Object?>[]).cast<Map>())
+          (date: '${receipt['date']}', reference: invoice['id'], entry: 'Payment received', charged: 0, paid: receipt['amount'] as num),
+        for (final note in creditNotes.where((note) => note['invoiceId'] == invoice['id']))
+          (date: '${note['date'] ?? _today}', reference: invoice['id'], entry: 'Credit note', charged: 0, paid: note['total'] as num? ?? 0),
+      ],
+    ]..sort((a, b) => a.date.compareTo(b.date));
+    var running = entries.where((e) => e.date.compareTo(from) < 0).fold<num>(0, (sum, e) => sum + e.charged - e.paid);
+    final opening = running;
+    final rows = <Map<String, Object?>>[];
+    for (final e in entries.where((e) => e.date.compareTo(from) >= 0 && e.date.compareTo(to) <= 0)) {
+      running += e.charged - e.paid;
+      rows.add({'date': e.date, 'reference': e.reference, 'entry': e.entry, 'charged': e.charged, 'paid': e.paid, 'balance': running});
+    }
+    final owes = running > 0 ? 'owes you ${rupees(running)}' : running < 0 ? 'has ${rupees(-running)} in credit with you' : 'owes you nothing';
+    return {
+      'ok': true,
+      'data': {
+        'customer': name,
+        'opening': opening,
+        'rows': rows,
+        'closing': running,
+        'fileName': 'statement_${name.replaceAll(RegExp('[^A-Za-z0-9]+'), '_')}_${from}_$to.csv',
+        'csv': 'date,reference,entry,charged,paid,balance\n${rows.map((r) => '${r['date']},${r['reference']},${r['entry']},${r['charged']},${r['paid']},${r['balance']}\n').join()}',
+        'text': '$name, ${longDate(from)} to ${longDate(to)}: ${rows.length} entries; $name $owes.',
+      },
+    };
+  }
+
+  Map<String, Object?> _collectionDrafts(Map<String, Object?> args) {
+    final wanted = '${args['customer'] ?? ''}'.trim().toLowerCase();
+    final overdue = _overdue().where((row) => wanted.isEmpty || '${row.invoice['partyName']}'.toLowerCase() == wanted).toList();
+    if (wanted.isNotEmpty && overdue.isEmpty) {
+      final known = invoices.any((invoice) => '${invoice['partyName']}'.toLowerCase() == wanted);
+      return {'ok': false, 'error': known ? 'NOTHING_OVERDUE' : 'CUSTOMER_NOT_FOUND', 'customer': args['customer']};
+    }
+    final customers = <Map<String, Object?>>[];
+    for (final name in {for (final row in overdue) '${row.invoice['partyName']}'}) {
+      final rows = overdue.where((row) => row.invoice['partyName'] == name).toList();
+      final total = rows.fold<num>(0, (sum, row) => sum + row.due);
+      final lines = rows.map((row) => '\u2022 ${row.invoice['id']} dated ${longDate('${row.invoice['date']}')}, ${rupees(row.due)} (${row.daysLate == 1 ? '1 day' : '${row.daysLate} days'} past ${longDate(row.dueDate)})');
+      customers.add({
+        'customer': name,
+        'gstin': rows.first.invoice['partyGstin'] ?? '',
+        'score': 'new',
+        'scoreWords': 'has not paid enough invoices yet to judge',
+        'tone': 'neutral',
+        'invoices': [
+          for (final row in rows) {'id': row.invoice['id'], 'date': row.invoice['date'], 'dueDate': row.dueDate, 'daysLate': row.daysLate, 'outstanding': row.due},
+        ],
+        'total': total,
+        'oldestDaysLate': rows.map((row) => row.daysLate).reduce((a, b) => a > b ? a : b),
+        'message': [
+          'Hello $name,',
+          '',
+          'This is $companyName. ${rows.length == 1 ? 'This invoice is' : 'These invoices are'} past due:',
+          ...lines,
+          '',
+          'Please pay ${rupees(total)} at your convenience, or let us know if anything on ${rows.length == 1 ? 'it' : 'them'} needs correcting.',
+          'Thank you.',
+        ].join('\n'),
+        'lastSent': collectionReminders.isEmpty ? '' : _today,
+        'timesSent': collectionReminders.length,
+      });
+    }
+    return {
+      'ok': true,
+      'data': {
+        'asOf': _today,
+        'customers': customers,
+        'possiblyPaid': <Object?>[],
+        'total': customers.fold<num>(0, (sum, row) => sum + (row['total'] as num)),
+        'channel': 'whatsapp',
+      },
+    };
+  }
+
+  static const _today = '2026-10-05';
+
   List<({String name, num due, int invoices})> _owedByCustomer() {
     final owed = <String, ({num due, int invoices})>{};
     for (final invoice in invoices) {
-      if (invoice['status'] == 'paid' || invoice['status'] == 'cancelled') continue;
-      final credited = creditNotes.where((note) => note['invoiceId'] == invoice['id']).fold<num>(0, (sum, note) => sum + (note['total'] as num? ?? 0));
-      final due = (invoice['total'] as num? ?? 0) - _receivedOn(invoice) - credited;
-      if (due <= 0.01) continue;
+      final due = _dueOn(invoice);
+      if (due <= 0) continue;
       final name = '${invoice['partyName']}';
       final before = owed[name] ?? (due: 0, invoices: 0);
       owed[name] = (due: before.due + due, invoices: before.invoices + 1);
@@ -1738,24 +1905,7 @@ class SampleBooksApi implements MycaApi {
           },
         };
       case 'customer_statement':
-        if ((args['party'] as String? ?? '').toLowerCase() != 'kiran stores') {
-          return {'ok': false, 'error': 'PARTY_NOT_FOUND', 'hint': 'No single customer matches. Customers include: Kiran Stores.'};
-        }
-        return {
-          'ok': true,
-          'data': {
-            'customer': 'Kiran Stores',
-            'opening': 0,
-            'rows': [
-              {'date': '2026-09-01', 'reference': 'INV-0001', 'entry': 'Invoice', 'charged': 11800, 'paid': 0, 'balance': 11800},
-              {'date': '2026-09-20', 'reference': 'INV-0001', 'entry': 'Payment received', 'charged': 0, 'paid': 5000, 'balance': 6800},
-            ],
-            'closing': 6800,
-            'fileName': 'statement_Kiran_Stores_2026-04-01_2026-10-14.csv',
-            'csv': 'date,reference,entry,charged,paid,balance\n',
-            'text': 'Kiran Stores, 1 April 2026 to 14 October 2026: 2 entries; Kiran Stores owes you ₹6,800.00.',
-          },
-        };
+        return _customerStatement(args);
       case 'gst_period_summary':
         periodsAsked.add(args['period'] as String?);
         final august = args['period'] == '2026-08';
@@ -2133,7 +2283,7 @@ class SampleBooksApi implements MycaApi {
             'purchases': {'today': 1, 'todayTotal': 1000, 'month': 6, 'monthTotal': 90000},
             'expenses': {'today': 0, 'todayTotal': 0, 'month': 3, 'monthTotal': 12000},
             'cash': {'bank': 184000, 'cash': 2000, 'source': 'reading', 'readingOn': '2026-09-28'},
-            'receivable': 277600,
+            'receivable': _owedTotal,
             'exceptions': {'count': 2, 'bySeverity': {'high': 0, 'medium': 2, 'low': 0}, 'moneyAtRisk': 1200},
             'settlements': {'imported': 3, 'unmatched': 1, 'short': 0, 'latest': '2026-10-01'},
             'credits': {'gaps': 0, 'tcsAvailable': 0},
@@ -2148,10 +2298,11 @@ class SampleBooksApi implements MycaApi {
             'until': '2026-10-12',
             'items': [
               {'kind': 'filing', 'when': '2026-10-11', 'overdue': false, 'title': 'GSTR-1 (monthly) for 2026-09', 'detail': 'Due 2026-10-11'},
-              {'kind': 'receivable', 'when': '2026-09-30', 'overdue': true, 'title': 'Gujarat Weaves owes 277600 on INV-0002', 'detail': 'Overdue since 2026-09-30', 'amount': 277600, 'invoiceId': 'INV-0002'},
+              for (final row in _overdue())
+                {'kind': 'receivable', 'when': row.dueDate, 'overdue': true, 'title': '${row.invoice['partyName']} owes ${_plain(row.due)} on ${row.invoice['id']}', 'detail': 'Overdue since ${row.dueDate}', 'amount': row.due, 'invoiceId': row.invoice['id']},
             ],
-            'overdue': 1,
-            'count': 2,
+            'overdue': _overdue().length,
+            'count': 1 + _overdue().length,
           },
         };
       case 'supplier_dues':
@@ -2249,6 +2400,10 @@ class SampleBooksApi implements MycaApi {
           },
         };
       case 'invoice_document':
+        final asked = invoices.where((invoice) => invoice['id'] == args['id']).firstOrNull;
+        if (country == 'IN' && asked != null && args['id'] != 'INV-0002') {
+          return {'ok': true, 'data': _invoiceDocument(asked)};
+        }
         if (args['id'] != 'INV-0002') {
           return {'ok': false, 'error': 'INVOICE_NOT_FOUND'};
         }
@@ -2344,14 +2499,9 @@ class SampleBooksApi implements MycaApi {
             'sgst': 0,
             'igst': 55123.81,
             'total': 377600,
-            'receipts': [
-              {'amount': 100000, 'date': '2026-08-20', 'mode': 'bank'},
-            ],
-            'received': 100000,
-            'credited': creditNotes.fold<num>(
-              0,
-              (sum, n) => sum + (n['total'] as num),
-            ),
+            'receipts': invoices[1]['receipts'],
+            'received': _receivedOn(invoices[1]),
+            'credited': _creditedOn('INV-0002'),
             'creditNotes': creditNotes,
             'debited': debitNotes.fold<num>(
               0,
@@ -2361,9 +2511,7 @@ class SampleBooksApi implements MycaApi {
             'status': invoices[1]['status'],
             'paymentTermsDays': 30,
             'dueDate': '2026-09-11',
-            'balance':
-                277600 -
-                creditNotes.fold<num>(0, (sum, n) => sum + (n['total'] as num)),
+            'balance': _dueOn(invoices[1]),
             'missing': ['HSN'],
           },
         };
@@ -3022,32 +3170,7 @@ class SampleBooksApi implements MycaApi {
           },
         };
       case 'collection_drafts':
-        return {
-          'ok': true,
-          'data': {
-            'asOf': '2026-10-05',
-            'customers': [
-              {
-                'customer': args['customer'] ?? 'Retail Mart',
-                'gstin': '',
-                'score': 'new',
-                'scoreWords': 'has not paid enough invoices yet to judge',
-                'tone': 'neutral',
-                'invoices': [
-                  {'id': 'INV-0001', 'date': '2026-08-01', 'dueDate': '2026-08-31', 'daysLate': 40, 'outstanding': 5900},
-                ],
-                'total': 5900,
-                'oldestDaysLate': 40,
-                'message': 'Hello ${args['customer'] ?? 'Retail Mart'},\n\nThis is Asha Traders. This invoice is past due:\n• INV-0001 dated 1 August 2026, ₹5,900.00 (40 days past 31 August 2026)\n\nPlease pay ₹5,900.00 at your convenience, or let us know if anything on it needs correcting.\nThank you.',
-                'lastSent': collectionReminders.isEmpty ? '' : '2026-10-05',
-                'timesSent': collectionReminders.length,
-              },
-            ],
-            'possiblyPaid': [],
-            'total': 5900,
-            'channel': 'whatsapp',
-          },
-        };
+        return _collectionDrafts(args);
       case 'supplier_reminder_draft':
         return {
           'ok': true,

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myca/app_state.dart';
 import 'package:myca/main.dart';
+import 'package:myca/api/models.dart';
 import 'package:myca/tour/sample_books_api.dart';
 import 'package:myca/tour/tour_coach.dart';
 import 'package:myca_design/myca_design.dart' show Bahi;
@@ -223,6 +224,68 @@ void main() {
 }
 
 void sampleBooksFigures() {
+  Future<void> postSale(SampleBooksApi api) async {
+    await api.propose('create_invoice', {
+      'partyName': 'Gujarat Weaves',
+      'partyGstin': '24AAACG1234F1Z5',
+      'lines': [
+        {'qty': 1, 'rate': 1000, 'gstRate': 18},
+      ],
+    });
+    await api.confirm(SampleBooksApi.token);
+  }
+
+  test('every invoice the sample shop lists opens and its parts add up', () async {
+    final api = SampleBooksApi();
+    await postSale(api);
+    await api.propose('convert_quote', {'id': 'QT-0001'});
+    await api.confirm(SampleBooksApi.token);
+    expect(api.invoices.map((invoice) => invoice['id']), ['INV-0001', 'INV-0002', 'INV-0003', 'INV-0004']);
+    for (final invoice in api.invoices) {
+      final id = '${invoice['id']}';
+      final doc = InvoiceDocument.fromTool(await api.query('invoice_document', {'id': id}));
+      expect(doc, isNotNull, reason: id);
+      expect(doc!.buyerName, invoice['partyName'], reason: id);
+      expect(doc.total, invoice['total'], reason: id);
+      expect(doc.lines, isNotEmpty, reason: id);
+      expect(doc.taxable + doc.cgst + doc.sgst + doc.igst, closeTo(doc.total, 0.01), reason: id);
+      expect(doc.lines.fold<num>(0, (sum, line) => sum + line.amount), closeTo(doc.total, 0.01), reason: id);
+      expect(doc.received + doc.balance, closeTo(doc.total, 0.01), reason: id);
+    }
+    final sale = InvoiceDocument.fromTool(await api.query('invoice_document', {'id': 'INV-0003'}))!;
+    expect([sale.taxable, sale.igst, sale.cgst, sale.total, sale.balance], [1000, 180, 0, 1180, 1180]);
+    final paid = InvoiceDocument.fromTool(await api.query('invoice_document', {'id': 'INV-0001'}))!;
+    expect([paid.cgst, paid.sgst, paid.igst, paid.received, paid.balance], [12500, 12500, 0, 525000, 0]);
+  });
+
+  test('the sample shop states the same amount owed on every screen', () async {
+    final api = SampleBooksApi();
+    Future<Map> data(String name, [Map<String, Object?> args = const {}]) async => (await api.query(name, args) as Map)['data'] as Map;
+
+    expect(InvoiceDocument.fromTool(await api.query('invoice_document', {'id': 'INV-0002'}))!.balance, 377600);
+    expect((await data('daily_close'))['receivable'], 377600);
+    final due = ((await data('week_ahead'))['items'] as List).cast<Map>().firstWhere((item) => item['kind'] == 'receivable');
+    expect(due['title'], 'Gujarat Weaves owes 377600 on INV-0002');
+    expect([due['amount'], due['when']], [377600, '2026-09-11']);
+
+    await postSale(api);
+    expect((await data('daily_close'))['receivable'], 378780);
+    final statement = await data('customer_statement', {'party': 'Gujarat Weaves'});
+    expect(statement['closing'], 378780);
+    expect((statement['rows'] as List).map((row) => (row as Map)['reference']), ['INV-0002', 'INV-0003']);
+    expect(statement['text'], contains('Gujarat Weaves owes you ₹3,78,780.00'));
+    final settled = await data('customer_statement', {'party': 'retail mart'});
+    expect(settled['closing'], 0);
+    expect((settled['rows'] as List).length, 2);
+    expect((await api.query('customer_statement', {'party': 'Nobody'}) as Map)['error'], 'PARTY_NOT_FOUND');
+
+    final draft = CollectionDraft.fromTool(await api.query('collection_drafts', {'customer': 'Gujarat Weaves'}))!;
+    expect([draft.customer, draft.total, draft.invoices, draft.oldestDaysLate], ['Gujarat Weaves', 377600, 1, 24]);
+    expect(draft.message, 'Hello Gujarat Weaves,\n\nThis is Nalanda Textiles LLP. This invoice is past due:\n• INV-0002 dated 12 August 2026, ₹3,77,600.00 (24 days past 11 September 2026)\n\nPlease pay ₹3,77,600.00 at your convenience, or let us know if anything on it needs correcting.\nThank you.');
+    expect((await api.query('collection_drafts', {'customer': 'Retail Mart'}) as Map)['error'], 'NOTHING_OVERDUE');
+    expect(((await data('collection_drafts'))['customers'] as List).map((row) => (row as Map)['customer']), ['Gujarat Weaves']);
+  });
+
   test('every invoice the sample shop warns about is one of its invoices', () async {
     final api = SampleBooksApi();
     final held = {for (final invoice in api.invoices) '${invoice['id']}'};
