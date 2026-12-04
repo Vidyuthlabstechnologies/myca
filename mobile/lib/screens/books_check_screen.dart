@@ -7,6 +7,7 @@ import '../registers.dart';
 import '../theme.dart';
 import '../uae/uae_strings.dart';
 import '../widgets.dart';
+import '../tour/tour_space.dart';
 import 'business_sheet.dart';
 import 'register_screen.dart';
 import 'taxes_screen.dart';
@@ -133,6 +134,7 @@ class _BooksCheckScreenState extends State<BooksCheckScreen> {
                       ),
                   ],
                 ),
+                const TourSpace(),
               ],
             ),
           );

@@ -23,6 +23,7 @@ import 'tds_credit_screen.dart';
 import 'tds_screen.dart';
 import 'review_screen.dart';
 import '../widgets/glass.dart';
+import '../tour/tour_space.dart';
 
 const _heldReasons = {
   'INVALID_GSTIN': 'the buyer GSTIN is not valid',
@@ -874,6 +875,7 @@ class _TaxesScreenState extends State<TaxesScreen> {
                           )
                         : RulesStatusNote(status: _rules!),
                   ),
+                const TourSpace(),
               ],
             ),
           );

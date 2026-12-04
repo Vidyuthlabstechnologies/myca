@@ -10,6 +10,7 @@ import '../registers.dart';
 import '../theme.dart';
 import '../uae/uae_strings.dart';
 import '../widgets.dart';
+import '../tour/tour_space.dart';
 import 'expense_screen.dart';
 import 'head_picker.dart';
 
@@ -63,6 +64,7 @@ class ExpensesScreen extends StatelessWidget {
               ),
             ),
           ),
+          const TourSpace(),
         ],
       ),
     );

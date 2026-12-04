@@ -1821,9 +1821,7 @@ class SampleBooksApi implements MycaApi {
                     'b2b': 0,
                     'b2cl': 0,
                     'b2cs': 1,
-                    'held': [
-                      {'inum': 'INV-0009', 'code': 'INVALID_GSTIN'},
-                    ],
+                    'held': const <Object?>[],
                     'warnings': const <Object?>[],
                     'caveat': 'x',
                   },
@@ -2531,11 +2529,11 @@ class SampleBooksApi implements MycaApi {
             'counts': {'act': 1, 'check': 1, 'ok': 1},
             'findings': [
               {
-                'id': 'held',
+                'id': 'bank',
                 'severity': 'act',
-                'title': '1 sale cannot go in the GST return as it stands',
-                'detail': 'Tax of ₹100.00 on INV-0009.',
-                'action': 'taxes',
+                'title': '1 bank receipt is waiting to be matched',
+                'detail': '₹3,77,600.00 from Gujarat Weaves on 1 October 2026 has no entry linked to it.',
+                'action': 'sales',
               },
               if (_owedByCustomer().isNotEmpty)
                 {
@@ -3121,10 +3119,10 @@ class SampleBooksApi implements MycaApi {
               },
               {
                 'id': 'EXC-000001',
-                'title': 'INV-0008 cannot be reported in GSTR-1',
-                'why': 'The buyer GSTIN fails validation.',
+                'title': 'A bank receipt from Gujarat Weaves is not matched',
+                'why': '₹3,77,600.00 came in on 2026-10-01 and no entry is linked to it.',
                 'severity': 'high',
-                'moneyAtRisk': 590,
+                'moneyAtRisk': 0,
                 'status': 'open',
               },
               {

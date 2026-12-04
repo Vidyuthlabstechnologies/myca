@@ -9,6 +9,7 @@ import '../api/myca_api.dart';
 import '../app_state.dart';
 import 'offline_banner.dart';
 import '../india/india_language_picker.dart';
+import '../india/close_detail.dart';
 import '../india/india_strings.dart';
 import '../attention.dart';
 import '../brand.dart';
@@ -1090,7 +1091,7 @@ class _ClosePanel extends StatelessWidget {
               RowCard(
                 leading: TintTile(tint: row['ok'] == true ? Tint.ask : Tint.urgent, mark: row['ok'] == true ? Mark.comingUp : Mark.urgent),
                 title: _closeTitle(context, '${(row['ok'] == true ? null : (data['problems'] as Map?)?[row['item']]) ?? row['item']}'),
-                subtitle: humanDates('${row['detail'] ?? ''}'),
+                subtitle: humanDates(closeDetail(context, '${row['detail'] ?? ''}')),
               ),
             RowCard(
               leading: const TintTile(tint: Tint.taxes, mark: Mark.sales),
