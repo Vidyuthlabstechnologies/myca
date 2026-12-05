@@ -1,0 +1,160 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:myca/main.dart' as app;
+
+void main() {
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  Future<void> settle(WidgetTester tester, [int seconds = 3]) async {
+    for (var i = 0; i < seconds * 4; i++) {
+      await tester.pump(const Duration(milliseconds: 250));
+    }
+  }
+
+  final clock = Stopwatch()..start();
+  var shotNumber = 0;
+  var converted = false;
+  Future<void> shot(WidgetTester tester, String name) async {
+    await settle(tester, 1);
+    if (!converted) {
+      await binding.convertFlutterSurfaceToImage();
+      converted = true;
+    }
+    await tester.pump();
+    shotNumber++;
+    await binding.takeScreenshot('${shotNumber.toString().padLeft(2, '0')}-$name');
+  }
+
+  Future<bool> tapText(WidgetTester tester, String text) async {
+    final found = find.text(text);
+    if (found.evaluate().isEmpty) return false;
+    await tester.tap(found.first, warnIfMissed: false);
+    await settle(tester, 2);
+    return true;
+  }
+
+  Future<void> back(WidgetTester tester) async {
+    final scaffolds = find.byType(Scaffold);
+    if (scaffolds.evaluate().isEmpty) return;
+    final navigator = Navigator.of(tester.element(scaffolds.last), rootNavigator: true);
+    if (navigator.canPop()) {
+      await navigator.maybePop();
+      await settle(tester, 2);
+    }
+  }
+
+  String slug(String label) => label.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-');
+
+  Future<void> visit(WidgetTester tester, String label) async {
+    if (clock.elapsed > const Duration(minutes: 14)) return;
+    final target = find.text(label);
+    for (var i = 0; i < 6 && target.evaluate().isEmpty; i++) {
+      if (find.byType(Scrollable).evaluate().isEmpty) break;
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -500));
+      await settle(tester, 1);
+    }
+    if (target.evaluate().isEmpty) return;
+    await tester.ensureVisible(target.first);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(target.first, warnIfMissed: false);
+    await settle(tester, 3);
+    await shot(tester, slug(label));
+    await back(tester);
+    for (var i = 0; i < 6; i++) {
+      if (find.byType(Scrollable).evaluate().isEmpty) break;
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, 500));
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await settle(tester, 1);
+  }
+
+  testWidgets('India app walk: first run, setup, home and the main screens', (tester) async {
+    app.main();
+    await settle(tester, 4);
+    await shot(tester, 'first-screen');
+
+    const phone = String.fromEnvironment('MYCA_WALK_PHONE', defaultValue: '+919000000001');
+    const code = String.fromEnvironment('MYCA_WALK_CODE', defaultValue: '246810');
+
+    Future<bool> fill(String label, String value) async {
+      final field = find.widgetWithText(TextField, label);
+      if (field.evaluate().isEmpty) return false;
+      await tester.enterText(field.first, value);
+      FocusManager.instance.primaryFocus?.unfocus();
+      await settle(tester, 1);
+      return true;
+    }
+
+    for (var step = 0; step < 30; step++) {
+      if (find.text('New entry').evaluate().isNotEmpty) break;
+      await shot(tester, 'onboarding-$step');
+      if (await tapText(tester, 'Get started')) continue;
+      if (await fill('Mobile number', phone)) {
+        await tapText(tester, 'Send code');
+        continue;
+      }
+      if (await fill('Code', code)) {
+        await tapText(tester, 'Sign in');
+        continue;
+      }
+      if (find.text('I agree').evaluate().isNotEmpty) {
+        for (final box in find.byType(CheckboxListTile).evaluate().toList()) {
+          final tile = find.byWidget(box.widget).first;
+          await tester.ensureVisible(tile);
+          await tester.tap(tile, warnIfMissed: false);
+          await settle(tester, 1);
+        }
+        await tester.ensureVisible(find.text('I agree'));
+        await tapText(tester, 'I agree');
+        continue;
+      }
+      if (await fill('Your name', 'Asha')) {
+        await tapText(tester, 'Continue');
+        continue;
+      }
+      if (find.text('Try a demo business first').evaluate().isNotEmpty) {
+        await fill('Business name', 'Emulator Traders');
+        await shot(tester, 'business-setup-filled');
+        await tapText(tester, 'Try a demo business first');
+        await settle(tester, 8);
+        continue;
+      }
+      if (await tapText(tester, 'Starting fresh')) continue;
+      if (await tapText(tester, 'Skip for now')) continue;
+      if (await tapText(tester, 'Continue')) continue;
+      await settle(tester, 3);
+    }
+    expect(find.text('New entry'), findsWidgets, reason: 'the walk should reach the home screen');
+    await shot(tester, 'home');
+
+    for (final label in ['I sold something', 'I bought something', 'I paid an expense', 'Counter sale', 'Just ask']) {
+      if (await tapText(tester, 'New entry')) {
+        if (await tapText(tester, label)) {
+          await shot(tester, slug(label));
+          await back(tester);
+        }
+        await back(tester);
+        await settle(tester, 1);
+      }
+    }
+
+    for (final label in ['Sales', 'Purchases', 'Owed to you', 'You owe suppliers', 'GSTR-1 (monthly) for October 2026', 'Pune Office Supplies']) {
+      await visit(tester, label);
+    }
+
+    final avatar = find.text('D');
+    if (avatar.evaluate().isNotEmpty) {
+      await tester.tap(avatar.first);
+      await settle(tester, 2);
+      await shot(tester, 'business-menu');
+      for (final label in ['Plan and billing', 'Security', 'People', 'Language', 'Connections', 'Your privacy', 'Your businesses']) {
+        await visit(tester, label);
+        if (find.text('Sign out').evaluate().isEmpty && find.text(label).evaluate().isEmpty) {
+          await tester.tap(avatar.first);
+          await settle(tester, 2);
+        }
+      }
+    }
+  });
+}
