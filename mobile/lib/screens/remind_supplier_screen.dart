@@ -89,6 +89,11 @@ class _RemindSupplierScreenState extends State<RemindSupplierScreen>
           if (snap.connectionState != ConnectionState.done) {
             return const Center(child: CircularProgressIndicator());
           }
+          if (snap.hasError) {
+            return LoadFailed(onRetry: () => setState(() {
+              _draft = _load();
+            }));
+          }
           final draft = snap.data;
           if (draft == null) {
             return EmptyNote(

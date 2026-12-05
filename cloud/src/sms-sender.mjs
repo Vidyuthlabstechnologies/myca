@@ -45,12 +45,15 @@ export function createMsg91Sender({ authKey, templateId, fetchImpl = fetch, log 
     provider: 'msg91',
     async send(phone, code) {
       const mobile = String(phone).replace(/^\+/, '');
-      const url = `https://control.msg91.com/api/v5/otp?template_id=${encodeURIComponent(templateId)}&mobile=${encodeURIComponent(mobile)}&otp_expiry=5`;
-      await post(fetchImpl, url, {
+      const url = `https://control.msg91.com/api/v5/otp?template_id=${encodeURIComponent(templateId)}&mobile=${encodeURIComponent(mobile)}&otp=${encodeURIComponent(code)}&otp_expiry=5`;
+      const answer = await post(fetchImpl, url, {
         method: 'POST',
         headers: { authkey: authKey, 'content-type': 'application/json' },
-        body: JSON.stringify({ OTP: code }),
+        body: '{}',
       });
+      let parsed = null;
+      try { parsed = JSON.parse(answer); } catch { parsed = null; }
+      if (!parsed || String(parsed.type).toLowerCase() !== 'success') throw new Error(`sms provider refused the code: ${withoutNumbers(String(parsed && parsed.message || answer).slice(0, 200))}`);
       log({ sms: 'sent', provider: 'msg91', to: masked(phone) });
     },
   };

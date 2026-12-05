@@ -50,7 +50,9 @@ class _MigrationFlowState extends State<MigrationFlow> {
     final state = AppScope.of(context);
     if (!widget.bringMore) return state.finishMigration();
     final navigator = Navigator.of(context);
+    final route = ModalRoute.of(context);
     await state.refresh();
+    if (!(route?.isCurrent ?? false)) return;
     navigator.pop();
     navigator.push(
       MaterialPageRoute<void>(builder: (_) => const BooksCheckScreen()),
@@ -137,6 +139,8 @@ class _StepHeader extends StatelessWidget {
   }
 }
 
+String _said(BuildContext context, String english) => inDynamic(indiaLang(context), english);
+
 class _SourceStep extends StatelessWidget {
   const _SourceStep({required this.onChoose, required this.bringMore});
 
@@ -165,8 +169,8 @@ class _SourceStep extends StatelessWidget {
             ))
               RowCard(
                 leading: TintTile(tint: path.tint, mark: path.mark),
-                title: path.title,
-                subtitle: path.subtitle,
+                title: _said(context, path.title),
+                subtitle: _said(context, path.subtitle),
                 trailing: const Chevron(),
                 onTap: () => onChoose(path),
               ),
@@ -358,7 +362,7 @@ class _ImportStepState extends State<_ImportStep> with ProposalFlow {
                 title: options.isEmpty
                     ? s.allSet
                     : s.bringAcross,
-                subtitle: path.promise,
+                subtitle: _said(context, path.promise),
               ),
               if (options.isNotEmpty)
                 Padding(
@@ -371,8 +375,8 @@ class _ImportStepState extends State<_ImportStep> with ProposalFlow {
                             tint: path.tint,
                             mark: Mark.bringIn,
                           ),
-                          title: option.title,
-                          subtitle: option.howTo,
+                          title: _said(context, option.title),
+                          subtitle: _said(context, option.howTo),
                           trailing: const Chevron(),
                           onTap: busy ? null : () => _pick(option),
                         ),

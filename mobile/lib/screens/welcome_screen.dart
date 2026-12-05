@@ -9,6 +9,9 @@ import '../marks.dart';
 import '../theme.dart';
 import '../tour/tour.dart';
 import '../uae/uae_strings.dart';
+import '../widgets.dart';
+import '../widgets/glass.dart';
+import '../widgets/motion.dart';
 
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
@@ -87,6 +90,28 @@ class WelcomeScreen extends StatelessWidget {
                           style: text.bodyLarge?.copyWith(color: paletteOf(context).muted),
                         ),
                         const SizedBox(height: 28),
+                        if (glassLook(context))
+                          GlassSurface(
+                            padding: const EdgeInsets.symmetric(horizontal: 18),
+                            child: Column(
+                              children: [
+                                for (var i = 0; i < points.length; i++) ...[
+                                  if (i > 0) const Divider(),
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(vertical: 14),
+                                    child: Row(
+                                      children: [
+                                        TintTile(tint: i == 1 ? Tint.taxes : Tint.sales, mark: points[i].$1, size: 36),
+                                        const SizedBox(width: 14),
+                                        Expanded(child: Text(points[i].$2, style: text.bodyLarge)),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          )
+                        else ...[
                         const Divider(),
                         for (final (mark, line) in points) ...[
                           Padding(
@@ -101,21 +126,27 @@ class WelcomeScreen extends StatelessWidget {
                           ),
                           const Divider(),
                         ],
+                        ],
+                        const SizedBox(height: 22),
                         const Spacer(flex: 2),
                         SizedBox(
                           width: double.infinity,
-                          child: FilledButton(
-                            onPressed: state.finishWelcome,
-                            child: Text(ae?.getStarted ?? inText(context, 'Get started')),
+                          child: PressScale(
+                            child: FilledButton(
+                              onPressed: state.finishWelcome,
+                              child: Text(ae?.getStarted ?? inText(context, 'Get started')),
+                            ),
                           ),
                         ),
                         if (tour != null) ...[
                           const SizedBox(height: 10),
                           SizedBox(
                             width: double.infinity,
-                            child: OutlinedButton(
-                              onPressed: tour.start,
-                              child: Text(inText(context, 'Take a 2-minute tour first')),
+                            child: PressScale(
+                              child: OutlinedButton(
+                                onPressed: tour.start,
+                                child: Text(inText(context, 'Take a 2-minute tour first')),
+                              ),
                             ),
                           ),
                         ],

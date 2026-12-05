@@ -47,3 +47,12 @@ test('the daily close lists what was posted, whether the bank is current, settle
   const said = await chat(state, 'daily checks status');
   assert.match(said.reply, /Close: \d+ items? needs? you: /, said.reply);
 });
+
+test('a check that failed is titled with what is wrong, and a check that passed keeps its name', async () => {
+  const state = books();
+  const close = await runTool(state, 'daily_close', { asOf: '2026-09-15' });
+  assert.equal(close.data.problems['Bank statement current'], 'No recent bank balance');
+  assert.equal(Object.hasOwn(close.data.problems, 'Sales posted'), false);
+  assert.deepEqual(Object.keys(close.data.problems), close.data.needsYou);
+  for (const item of close.data.needsYou) assert.equal(typeof close.data.problems[item], 'string', item);
+});

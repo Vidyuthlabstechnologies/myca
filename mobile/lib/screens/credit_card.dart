@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'ims_screen.dart';
 import 'remind_supplier_screen.dart';
+import '../widgets/glass.dart';
 
 class CreditCard extends StatefulWidget {
   const CreditCard({super.key, required this.period});
@@ -40,6 +41,14 @@ class _CreditCardState extends State<CreditCard> {
         _note = '';
       });
     }
+  }
+
+  void _retry() {
+    final next = _load();
+    setState(() {
+      _check = next;
+      _note = '';
+    });
   }
 
   Future<CreditCheck?> _load() async => CreditCheck.fromTool(
@@ -118,7 +127,7 @@ class _CreditCardState extends State<CreditCard> {
               (supplier.gstin.isEmpty ? supplier.supplier : supplier.gstin),
         )
         .toList();
-    showModalBottomSheet<void>(
+    showMycaSheet<void>(
       context: context,
       isScrollControlled: true,
       builder: (sheet) {
@@ -204,14 +213,7 @@ class _CreditCardState extends State<CreditCard> {
       future: _check,
       builder: (context, state) {
         final check = state.data;
-        return Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: Palette.surface,
-            borderRadius: BorderRadius.circular(radiusCard),
-            border: Border.all(color: Palette.line),
-          ),
-          child: Column(
+        return GlassSurface(padding: const EdgeInsets.all(18), child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
@@ -219,14 +221,20 @@ class _CreditCardState extends State<CreditCard> {
                 style: text.labelSmall,
               ),
               const SizedBox(height: 8),
-              if (check == null)
+              if (check == null) ...[
                 Text(
                   state.connectionState == ConnectionState.done
                       ? inText(context, 'Could not check.')
                       : inText(context, 'Checking…'),
                   style: text.bodyMedium,
-                )
-              else if (check.bills == 0)
+                ),
+                if (state.connectionState == ConnectionState.done)
+                  TextButton(
+                    key: const Key('credit.retry'),
+                    onPressed: _retry,
+                    child: Text(inText(context, 'Try again')),
+                  ),
+              ] else if (check.bills == 0)
                 Text(
                   inText(context, 'No purchase bills with GST in this month.'),
                   style: text.bodyLarge,
@@ -345,8 +353,7 @@ class _CreditCardState extends State<CreditCard> {
                   child: Text(_note, style: text.bodyMedium),
                 ),
             ],
-          ),
-        );
+          ));
       },
     );
   }

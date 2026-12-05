@@ -7,6 +7,7 @@ import '../registers.dart';
 import '../theme.dart';
 import '../uae/uae_strings.dart';
 import '../widgets.dart';
+import '../tour/tour_space.dart';
 import 'business_sheet.dart';
 import 'register_screen.dart';
 import 'taxes_screen.dart';
@@ -36,7 +37,7 @@ class _BooksCheckScreenState extends State<BooksCheckScreen> {
     setState(() {
       _check = next;
     });
-    await next;
+    await next.then((_) {}, onError: (_) {});
   }
 
   void _open(CheckFinding finding) {
@@ -119,6 +120,7 @@ class _BooksCheckScreenState extends State<BooksCheckScreen> {
                         ),
                         title: finding.title,
                         subtitle: finding.detail,
+                        whole: true,
                         trailing:
                             finding.action.isEmpty ||
                                 finding.action == 'migrate'
@@ -132,6 +134,7 @@ class _BooksCheckScreenState extends State<BooksCheckScreen> {
                       ),
                   ],
                 ),
+                const TourSpace(),
               ],
             ),
           );

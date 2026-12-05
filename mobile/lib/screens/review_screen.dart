@@ -8,6 +8,7 @@ import '../india/india_strings.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'ca_screen.dart';
+import '../widgets/glass.dart';
 
 class ReviewScreen extends StatefulWidget {
   const ReviewScreen({
@@ -91,7 +92,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
   }
 
   Future<void> _wrong(GstReview review, ReviewStep step) async {
-    final note = await showModalBottomSheet<String>(
+    final note = await showMycaSheet<String>(
       context: context,
       isScrollControlled: true,
       builder: (sheet) => const _WrongSheet(),
@@ -213,11 +214,15 @@ class _ReviewBody extends StatelessWidget {
           child: OutlinedButton(
             onPressed: busy
                 ? null
-                : () => askMyCa(
-                    context,
-                    subject: {'kind': 'period', 'period': review.period},
-                    about: inFormat(context, 'the {month} return', {'month': review.month}),
-                  ),
+                : () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    final reply = await askMyCa(
+                      context,
+                      subject: {'kind': 'period', 'period': review.period},
+                      about: inFormat(context, 'the {month} return', {'month': review.month}),
+                    );
+                    if (reply.isNotEmpty) messenger.showSnackBar(SnackBar(content: Text(reply)));
+                  },
             child: Text(inFormat(context, 'Ask my CA about {month}', {'month': review.month})),
           ),
         ),
@@ -260,14 +265,7 @@ class _StepCard extends StatelessWidget {
         : step.waitingFor != null
         ? inText(context, 'Waiting for the step above')
         : '';
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Palette.surface,
-        borderRadius: BorderRadius.circular(radiusCard),
-        border: Border.all(color: current ? Palette.ink : Palette.line),
-      ),
-      child: Column(
+    return GlassSurface(padding: const EdgeInsets.all(18), child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
@@ -295,11 +293,11 @@ class _StepCard extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 2),
                 child: line.amount == null
-                    ? Text(line.label, style: line.strong ? text.titleMedium : text.bodyMedium)
+                    ? Text(humanDates(line.label), style: line.strong ? text.titleMedium : text.bodyMedium)
                     : AmountRow(
                         align: CrossAxisAlignment.start,
                         start: Text(
-                          line.label,
+                          humanDates(line.label),
                           style: line.strong ? text.titleMedium : text.bodyMedium,
                         ),
                         amount: rupees(line.amount!),
@@ -310,7 +308,7 @@ class _StepCard extends StatelessWidget {
           ],
           if (open) ...[
             const SizedBox(height: 10),
-            Text(step.explain, style: text.bodySmall),
+            Text(humanDates(step.explain), style: text.bodySmall),
             const SizedBox(height: 14),
             Text(step.question, style: text.titleMedium),
             const SizedBox(height: 10),
@@ -333,8 +331,7 @@ class _StepCard extends StatelessWidget {
             ),
           ],
         ],
-      ),
-    );
+      ));
   }
 }
 

@@ -1,0 +1,75 @@
+# Production plan inputs for the India stack (project myca-prod-in).
+#
+# Copy to production.tfvars (git-ignored by the *.tfvars rule; never commit the copy) and replace every REPLACE_ME. Plan with:
+#
+#   terraform plan -var-file=production.tfvars -lock-timeout=5m -out=prod.plan
+#
+# Read docs/release/TERRAFORM-PROD.md before running it.
+#
+# ============================================================================
+# WARNING: a plan or apply WITHOUT these values is destructive.
+#
+# The defaults in variables.tf are for a fresh, empty project. Applying with the
+# defaults against production DESTROYS:
+#   - the deployer IAM (deployer_service_account = "" removes gh-deployer's push,
+#     run.developer and actAs grants, so CI can no longer roll out the API or site),
+#   - the uptime and job alerts and their notification channel (alert_email = ""),
+#   - gh-deployer's access to the release secrets (same empty deployer variable),
+# and the empty google_client_ids makes the server refuse Google sign-in. A plan made
+# with defaults must never be applied. Always pass this file, and read every line of
+# the plan.
+# ============================================================================
+
+# --- Where it runs -----------------------------------------------------------
+project_id  = "myca-prod-in"
+environment = "production"
+country     = "IN"
+region      = "asia-south1"
+
+# The container image is ignored after creation (CI rolls the image out), but the
+# variable is required. Use the image the live service runs:
+#   gcloud run services describe myca-api --project myca-prod-in --region asia-south1 \
+#     --format='value(spec.template.spec.containers[0].image)'
+image = "asia-south1-docker.pkg.dev/myca-prod-in/myca-api/myca-api:REPLACE_ME_LIVE_TAG"
+
+# --- Sign-in -----------------------------------------------------------------
+# BOTH Google Web client ids. The app is built with one and the server must accept
+# both. Dropping either signs those users out. Do not reorder-and-trim: keep both.
+google_client_ids = [
+  "541813254937-c1c2l129lhl3d7924613sur5r0dmkath.apps.googleusercontent.com",
+  "645603112925-c1083jmk9hsiact66t2hott02ff75c3r.apps.googleusercontent.com",
+]
+
+# --- CI and alerting (see the warning above) ---------------------------------
+deployer_service_account    = "gh-deployer@myca-prod-in.iam.gserviceaccount.com"
+alert_email                 = "REPLACE_ME@example.com"
+site_service_account_exists = true # the myca-site account was created by hand in this project
+
+# --- Capacity (must match the live service; the rollout workflow pins the same) -
+min_instances = 1
+max_instances = 4
+
+# --- Data safety (keep these as live; live mode refuses anything weaker) -----
+deletion_protection   = true
+sql_availability_type = "ZONAL"       # REPLACE_ME: the live value (REGIONAL once live mode is on)
+db_tier               = "db-g1-small" # REPLACE_ME: the live tier
+
+# --- Public settings that differ from the defaults in production -------------
+provider_mode        = "test"                          # REPLACE_ME: the live mode (test, live, ...)
+public_url           = "https://REPLACE_ME.example.com"
+inbound_email_domain = ""                              # REPLACE_ME if inbound mail is on
+sms_provider         = ""                              # REPLACE_ME: "twilio" or "msg91" if phone sign-in is on
+play_package_name    = "com.mldynamic.myca"
+
+# --- Secrets: NEVER put these in this file ------------------------------------
+# Pass each as an environment variable so a plan keeps the live value instead of
+# replacing it with the placeholder "unset" (which would rotate the secret):
+#   TF_VAR_carried_secrets, TF_VAR_sms_secret, TF_VAR_model_api_key,
+#   TF_VAR_gsp_test_api_key / _secret, TF_VAR_gsp_live_api_key / _secret,
+#   TF_VAR_stripe_test_secret_key / _webhook_secret,
+#   TF_VAR_stripe_live_secret_key / _webhook_secret,
+#   TF_VAR_whatsapp_app_secret / _access_token, TF_VAR_play_service_account_json,
+#   TF_VAR_email_relay_token, TF_VAR_reviewer_code, TF_VAR_us_filer_api_key
+# Variables not listed here (play_product_*, plan_prices, admin_user_ids, waha_*,
+# model_*, oidc_*, apple_client_ids, us_filer*, ...) must also be set to their live
+# values if the live service uses them; compare the plan against the live service.

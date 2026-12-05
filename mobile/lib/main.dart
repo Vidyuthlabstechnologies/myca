@@ -50,7 +50,9 @@ import 'shared_file.dart';
 import 'theme.dart';
 import 'us/us_text_scaler.dart';
 import 'tour/tour.dart';
+import 'widgets/wallpaper.dart';
 import 'tour/tour_coach.dart';
+import 'tour/tour_voice.dart';
 import 'uae/uae_cloud_strings.dart';
 import 'uae/uae_format.dart';
 import 'uae/uae_strings.dart';
@@ -141,9 +143,10 @@ const _myDelegates = [MyStrings.delegate, ...MycaDesign.localizationsDelegates];
 Locale? _myLocale(String language) => MyStrings.supportedLanguages.contains(language) ? Locale(language, 'MY') : null;
 
 class MycaApp extends StatefulWidget {
-  const MycaApp({super.key, required this.state});
+  const MycaApp({super.key, required this.state, this.voice});
 
   final AppState state;
+  final TourVoice? voice;
 
   @override
   State<MycaApp> createState() => _MycaAppState();
@@ -151,7 +154,7 @@ class MycaApp extends StatefulWidget {
 
 class _MycaAppState extends State<MycaApp> with WidgetsBindingObserver {
   final _navigator = GlobalKey<NavigatorState>();
-  late final _tour = TourController(navigator: _navigator, onFinished: _tourFinished, shareText: widget.state.shareText);
+  late final _tour = TourController(navigator: _navigator, onFinished: _tourFinished, languageChoice: widget.state.languageChoice, voice: widget.voice, shareText: widget.state.shareText);
   final _messenger = GlobalKey<ScaffoldMessengerState>();
   bool _openingShared = false;
 
@@ -238,23 +241,9 @@ class _MycaAppState extends State<MycaApp> with WidgetsBindingObserver {
                 formatLanguage = indiaLang(context);
                 return Stack(
                 children: [
-                  if (widget.state.testServer)
-                    Column(
-                      children: [
-                        TestServerBanner(sandbox: widget.state.sandboxServer),
-                        Expanded(
-                          child: MediaQuery.removePadding(
-                            context: context,
-                            removeTop: true,
-                            child: _Readable(us: widget.state.edition == 'US', child: child ?? const SizedBox.shrink()),
-                          ),
-                        ),
-                      ],
-                    )
-                  else if (child != null)
-                    _Readable(us: widget.state.edition == 'US', child: child),
+                  if (child != null) _Readable(us: widget.state.edition == 'US', child: child),
                   if (_tour.coaching && !widget.state.locked) TourCoach(tour: _tour),
-                  if (widget.state.locked) AppScope(state: widget.state, child: const LockScreen()),
+                  if (widget.state.locked) AppScope(state: widget.state, child: const MycaWallpaper(child: LockScreen())),
                 ],
                 );
               },
@@ -336,35 +325,6 @@ class _Readable extends StatelessWidget {
           child: MediaQuery(
             data: media.copyWith(size: Size(widest, media.size.height)),
             child: child,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class TestServerBanner extends StatelessWidget {
-  const TestServerBanner({super.key, this.sandbox = false});
-
-  final bool sandbox;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      key: const Key('test-server-banner'),
-      color: Palette.warn,
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          child: Text(
-            indiaLang(context) != 'en'
-                ? (sandbox ? inText(context, 'Sandbox mode: nothing is filed with the government yet') : inText(context, 'Test environment: nothing is filed, paid or sent'))
-                : sandbox
-                ? myMalayOr(context, UaeStrings.of(context).serverBanner(true), 'Mod kotak pasir: belum ada apa-apa difailkan kepada kerajaan')
-                : myMalayOr(context, UaeStrings.of(context).serverBanner(false), 'Persekitaran ujian: tiada apa difailkan, dibayar atau dihantar'),
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(color: Palette.onInk, fontWeight: FontWeight.w600),
           ),
         ),
       ),

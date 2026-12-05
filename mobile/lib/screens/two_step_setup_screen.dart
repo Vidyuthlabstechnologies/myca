@@ -8,6 +8,7 @@ import '../secure_window.dart';
 import '../theme.dart';
 import '../uae/uae_cloud_strings.dart';
 import '../uae/uae_strings.dart';
+import '../widgets.dart';
 import '../widgets/qr_image.dart';
 import 'recovery_codes_screen.dart';
 
@@ -98,7 +99,7 @@ class _TwoStepSetupScreenState extends State<TwoStepSetupScreen> with SecureWind
           if (setup == null) {
             return Center(
               child: loaded.hasError
-                  ? Padding(padding: const EdgeInsets.all(24), child: Text(s.cloudSaid('${loaded.error}'), textAlign: TextAlign.center))
+                  ? LoadFailed(message: s.cloudSaid('${loaded.error}'), onRetry: () => setState(() { _setup = AppScope.of(context).cloud!.beginSecondStep(); }))
                   : const CircularProgressIndicator(),
             );
           }

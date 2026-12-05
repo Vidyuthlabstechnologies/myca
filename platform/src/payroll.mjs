@@ -6,6 +6,8 @@ import { isPeriodLocked } from './period-lock.mjs';
 import { isReturnPeriod } from './return-period.mjs';
 import { salaryOn, salaryPrivate } from './employees.mjs';
 import { recordTdsEntry, tdsPayableAccountId } from './tds-deduction.mjs';
+import { daysIn, daysWorked, lastDay } from './payroll-days.mjs';
+import { adjustmentOf } from './payroll-adjustments.mjs';
 
 const { computeIncomeTax } = incomeTax;
 
@@ -43,31 +45,61 @@ function monthName(period) {
   return `${MONTHS[m - 1]} ${y}`;
 }
 
-function daysIn(period) {
-  const [y, m] = period.split('-').map(Number);
-  return new Date(Date.UTC(y, m, 0)).getUTCDate();
-}
-
-function lastDay(period) {
-  return `${period}-${String(daysIn(period)).padStart(2, '0')}`;
-}
-
 function ruleOn(id, date, used, unreviewed) {
   const found = rules.rule(id, date);
   if (!found.ok) return { error: 'PAYROLL_RULE_MISSING', ruleId: id };
   const key = `${found.record.id}@${found.record.effectiveFrom}`;
   if (!used.includes(key)) used.push(key);
   if (!(found.record.attestations || []).length) unreviewed.add(key);
-  return { value: found.record.value };
+  return { value: found.record.value, from: found.record.effectiveFrom };
 }
 
-function daysWorked(employee, period) {
+function pfCeilingSpans(period, used, unreviewed) {
   const start = `${period}-01`;
-  const end = lastDay(period);
-  const from = employee.joinedOn > start ? employee.joinedOn : start;
-  const to = employee.leftOn && employee.leftOn < end ? employee.leftOn : end;
-  if (to < from) return 0;
-  return Number(to.slice(8, 10)) - Number(from.slice(8, 10)) + 1;
+  const late = ruleOn('payroll.epf.wage-ceiling', lastDay(period), used, unreviewed);
+  if (late.error) return late;
+  const days = daysIn(period);
+  if (late.from <= start) return { spans: [{ first: 1, last: days, ceilingPaise: late.value.monthlyWagesPaise }] };
+  const early = ruleOn('payroll.epf.wage-ceiling', start, used, unreviewed);
+  if (early.error) return early;
+  const change = Number(late.from.slice(8, 10));
+  return { spans: [{ first: 1, last: change - 1, ceilingPaise: early.value.monthlyWagesPaise }, { first: change, last: days, ceilingPaise: late.value.monthlyWagesPaise }] };
+}
+
+function pfWagesWithin(employee, period, wagesPaise, spans) {
+  if (spans.length === 1) return Math.min(wagesPaise, spans[0].ceilingPaise);
+  const days = daysIn(period);
+  const dayOf = (date, otherwise) => (date && date.slice(0, 7) === period ? Number(date.slice(8, 10)) : otherwise);
+  const joined = dayOf(employee.joinedOn, 1);
+  const left = dayOf(employee.leftOn, days);
+  const worked = daysWorked(employee, period);
+  const total = spans.reduce((sum, span) => {
+    const here = Math.max(0, Math.min(span.last, left) - Math.max(span.first, joined) + 1);
+    return sum + Math.min((wagesPaise * here) / worked, (span.ceilingPaise * (span.last - span.first + 1)) / days);
+  }, 0);
+  return Math.round(total);
+}
+
+function splitWords(name, period, spans) {
+  const month = monthName(period);
+  const [before, after] = spans;
+  return `The provident fund wage ceiling changed during ${month}, so days ${before.first} to ${before.last} and ${after.first} to ${after.last} are worked out separately and added. This takes ${name} to have been in the provident fund before day ${after.first}; if they joined it only from then, nothing is due for the earlier days.`;
+}
+
+export function lawNotices(period, withPf) {
+  if (!withPf) return [];
+  return rules.pendingFor('payroll.epf.wage-ceiling', lastDay(period)).map((change) => change.notice);
+}
+
+function changedSinceApproval(run) {
+  const asOf = lastDay(run.period);
+  const moved = (run.rulesUsed || []).some((key) => {
+    const [id, from] = String(key).split('@');
+    if (!id.startsWith('payroll.')) return false;
+    const now = rules.rule(id, asOf);
+    return !now.ok || now.record.effectiveFrom !== from;
+  });
+  return moved ? ['A payroll rule used for this month has changed since it was approved, so the approved figures may now be short or over. Ask your CA what to do about the difference.'] : [];
 }
 
 function pfWagesOf(components) {
@@ -209,12 +241,18 @@ export function computePayroll(state, requested) {
     if (worked <= 0) continue;
     const structure = salaryOn(employee, asOf) || salaryOn(employee, employee.joinedOn);
     if (!structure) continue;
-    const fraction = worked / days;
+    const adjustment = adjustmentOf(state, period, employee.id);
+    const lopDays = Math.min(adjustment.lopDays, worked);
+    const paidDays = worked - lopDays;
+    const fraction = paidDays / days;
     const components = structure.components.map((item) => ({ name: item.name, paise: Math.round(paise(item.amount) * fraction) }));
+    for (const [name, rupees] of [['Overtime', adjustment.overtime], ['Bonus', adjustment.bonus], ['Arrears', adjustment.arrears]]) {
+      if (rupees > 0) components.push({ name, paise: paise(rupees) });
+    }
     const grossPaise = components.reduce((sum, item) => sum + item.paise, 0);
-    const row = { employeeId: employee.id, name: employee.name, designation: employee.designation || '', daysWorked: worked, daysInMonth: days, components, grossPaise, pfEmployeePaise: 0, pfEmployerPaise: 0, epsPaise: 0, edliPaise: 0, esiEmployeePaise: 0, esiEmployerPaise: 0, ptPaise: 0, tdsPaise: 0, notes: [] };
+    const row = { employeeId: employee.id, name: employee.name, designation: employee.designation || '', daysWorked: worked, paidDays, lopDays, daysInMonth: days, components, grossPaise, pfEmployeePaise: 0, pfEmployerPaise: 0, epsPaise: 0, edliPaise: 0, esiEmployeePaise: 0, esiEmployerPaise: 0, ptPaise: 0, tdsPaise: 0, notes: [] };
     if (employee.pfMember) {
-      const ceiling = ruleOn('payroll.epf.wage-ceiling', asOf, used, unreviewed);
+      const ceiling = pfCeilingSpans(period, used, unreviewed);
       const employeeRate = ruleOn('payroll.epf.employee-rate', asOf, used, unreviewed);
       const employerRate = ruleOn('payroll.epf.employer-rate', asOf, used, unreviewed);
       const edli = ruleOn('payroll.edli.employer-rate', asOf, used, unreviewed);
@@ -222,7 +260,8 @@ export function computePayroll(state, requested) {
       if (missing) return fail(missing.error, { ruleId: missing.ruleId });
       const wages = pfWagesOf(components);
       if (wages.assumed) row.notes.push('No Basic or DA part in the salary, so the whole pay is taken as provident fund wages.');
-      const pfWages = Math.min(wages.paise, ceiling.value.monthlyWagesPaise);
+      const pfWages = pfWagesWithin(employee, period, wages.paise, ceiling.spans);
+      if (ceiling.spans.length > 1 && daysWorked(employee, period) > 0 && employee.joinedOn < `${period}-${String(ceiling.spans[1].first).padStart(2, '0')}`) row.notes.push(splitWords(employee.name, period, ceiling.spans));
       row.pfWagesPaise = pfWages;
       row.pfEmployeePaise = nearestRupee(pfWages, employeeRate.value.basisPoints);
       row.epsPaise = nearestRupee(pfWages, employerRate.value.pensionBasisPoints);
@@ -253,15 +292,30 @@ export function computePayroll(state, requested) {
         if (!used.includes(key)) used.push(key);
         if (!(pt.record.attestations || []).length) unreviewed.add(key);
         const fullMonthGross = structure.components.reduce((sum, item) => sum + paise(item.amount), 0);
-        row.ptPaise = professionalTax(pt.record, employee, fullMonthGross, period);
+        row.ptPaise = professionalTax(pt.record, employee, lopDays > 0 ? grossPaise : fullMonthGross, period);
+        const room = Math.max(0, grossPaise - row.pfEmployeePaise - row.esiEmployeePaise);
+        if (row.ptPaise > room) {
+          row.ptPaise = room;
+          row.notes.push('Pay this month is too low to deduct the full professional tax, so only what the pay can bear is deducted.');
+        }
         row.ptState = pt.record.value.state;
         if (!employee.sex && !pt.record.value.slabs.all) row.notes.push('No sex recorded, so the professional tax slab for men is used.');
         if (pt.record.value.basis === 'half-yearly') row.notes.push(`Professional tax in ${pt.record.value.state} is half-yearly; it is deducted in the months the rule names.`);
       }
     }
+    if (!employee.ptState) {
+      const home = String(state.company?.state || '').trim();
+      const homeRule = /^[0-9]{2}$/.test(home) ? rules.rule(`payroll.pt.${home}`, asOf) : null;
+      if (homeRule && homeRule.ok && homeRule.record.value.levied !== false) row.notes.push(`No professional tax state is recorded for ${employee.name}, but the business state charges professional tax, so none is deducted. Set the employee's state so it is.`);
+    }
     const tds = salaryTds(state, employee, period, grossPaise, used, unreviewed, notes);
     if (tds.error) return fail(tds.error, { ruleId: tds.ruleId });
     row.tdsPaise = tds.paise;
+    const tdsRoom = Math.max(0, grossPaise - row.pfEmployeePaise - row.esiEmployeePaise - row.ptPaise);
+    if (row.tdsPaise > tdsRoom) {
+      row.tdsPaise = Math.floor(tdsRoom / 100) * 100;
+      row.notes.push('Pay this month is too low to deduct all the TDS due, so only what the pay can bear is deducted; the rest is picked up in the coming months.');
+    }
     row.tdsBasis = { annualTaxPaise: tds.annualTaxPaise, projectedSalaryPaise: tds.projectedSalaryPaise, regime: tds.regime, noPan: tds.noPan };
     if (tds.noPan) row.notes.push('No PAN recorded, so TDS is at the higher rate the law sets for a payee without PAN.');
     row.deductionsPaise = row.pfEmployeePaise + row.esiEmployeePaise + row.ptPaise + row.tdsPaise;
@@ -296,7 +350,10 @@ export function computePayroll(state, requested) {
   totals.pfPayablePaise = totals.pfEmployeePaise + totals.pfEmployerPaise + totals.epsPaise + totals.edliPaise + totals.pfAdminPaise;
   totals.esiPayablePaise = totals.esiEmployeePaise + totals.esiEmployerPaise;
   if (unreviewed.size) notes.add('The contribution rates, limits and slabs come from MyCA\'s dated rules, which your CA has not reviewed yet.');
-  const flags = payrollFlags(state, period, rows, totals);
+  const withPf = Boolean(state.company?.pf) || rows.some((row) => row.pfWagesPaise);
+  const waiting = lawNotices(period, withPf);
+  if (withPf) for (const name of unenrolledWithinCeiling(state, period, rows)) notes.add(`${name}'s provident fund wages are within the wage ceiling and they are not marked as a provident fund member. Check whether they must be enrolled.`);
+  const flags = [...waiting.map((text) => ({ kind: 'law', text })), ...payrollFlags(state, period, rows, totals)];
   const draftHash = createHash('sha256').update(JSON.stringify({ period, rows: rows.map((row) => [row.employeeId, row.grossPaise, row.deductionsPaise, row.netPaise]), totals })).digest('hex');
   return {
     ok: true,
@@ -308,12 +365,23 @@ export function computePayroll(state, requested) {
       employees: rows.length,
       rulesUsed: used,
       unreviewed: unreviewed.size > 0,
-      notes: [...notes],
+      notes: [...waiting, ...notes],
       flags,
       draftHash,
       _paise: { rows, totals },
     },
   };
+}
+
+function unenrolledWithinCeiling(state, period, rows) {
+  const ceiling = rules.rule('payroll.epf.wage-ceiling', lastDay(period));
+  if (!ceiling.ok) return [];
+  return rows.map((row) => (state.employees || []).find((item) => item.id === row.employeeId)).filter((employee) => {
+    if (!employee || employee.pfMember) return false;
+    const structure = salaryOn(employee, lastDay(period)) || salaryOn(employee, employee.joinedOn);
+    const full = pfWagesOf(structure.components.map((item) => ({ name: item.name, paise: paise(item.amount) })));
+    return full.paise > 0 && full.paise <= ceiling.value.monthlyWagesPaise;
+  }).map((employee) => employee.name);
 }
 
 function inRupees(row) {
@@ -345,7 +413,8 @@ export function payrollFor(state, requested) {
   if (existing) {
     if (salaryPrivate(state)) return fail('SALARIES_PRIVATE');
     const { _paise, ...stored } = existing;
-    return { ok: true, data: { ...stored, rows: existing.rows.map(inRupees), totals: totalsInRupees(existing.totals), frozen: true } };
+    const law = [...lawNotices(existing.period, existing.rows.some((row) => row.pfWagesPaise)), ...changedSinceApproval(existing)];
+    return { ok: true, data: { ...stored, notes: [...law, ...(stored.notes || []).filter((note) => !law.includes(note))], rows: existing.rows.map(inRupees), totals: totalsInRupees(existing.totals), frozen: true } };
   }
   const computed = computePayroll(state, period);
   if (!computed.ok) return computed;
@@ -360,6 +429,8 @@ export function planApproval(state, args = {}) {
   if (runRecord(state, data.period)) return fail('ALREADY_APPROVED', { period: data.period });
   if (!data.rows.length) return fail('NO_EMPLOYEES', { period: data.period });
   if (isPeriodLocked(state, lastDay(data.period))) return fail('PERIOD_LOCKED', { date: lastDay(data.period), lockThrough: state.lockThrough });
+  const negative = data.rows.filter((row) => row.net < 0).map((row) => row.name);
+  if (negative.length) return fail('NEGATIVE_NET', { period: data.period, names: negative, hint: `Deductions are more than the pay for ${negative.join(', ')}. Check the month's changes before approving.` });
   if (args.draftHash && args.draftHash !== data.draftHash) return fail('DRAFT_CHANGED', { period: data.period });
   return { ok: true, data };
 }
@@ -513,7 +584,8 @@ export function payrollWords(data, money) {
   for (const row of data.rows) lines.push(`· ${row.name}: gross ${money(row.gross)}, net ${money(row.net)}${row.daysWorked < row.daysInMonth ? ` (${row.daysWorked} of ${row.daysInMonth} days)` : ''}`);
   if (data.status === 'approved') lines.push(`Approved on ${data.approvedOn}.${data.paidOn ? ` Paid on ${data.paidOn}.` : ' Say "paid salaries" once the salaries are paid.'}`);
   else lines.push('Nothing is posted until you approve it.');
+  const flagged = new Set((data.flags || []).map((flag) => flag.text));
   for (const flag of data.flags || []) lines.push(`Check: ${flag.text}`);
-  for (const note of data.notes || []) lines.push(note);
+  for (const note of data.notes || []) if (!flagged.has(note)) lines.push(note);
   return lines.join('\n');
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../open_link.dart';
 import '../api/myca_api.dart';
 import '../app_state.dart';
 import '../billing/store_billing.dart';
@@ -10,6 +11,7 @@ import '../india/india_strings.dart';
 import '../theme.dart';
 import '../us/us_filing_fee.dart' show usFilingPriceUsd, usPriceLine;
 import '../us/us_plus.dart' show usPlusPriceUsd;
+import '../widgets.dart';
 
 bool get buyInApp => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
@@ -219,11 +221,9 @@ class _PlanScreenState extends State<PlanScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(inText(context, 'Plan and billing'))),
       body: plans == null || e == null
-          ? Center(
-              child: _error.isEmpty
-                  ? const CircularProgressIndicator()
-                  : Padding(padding: const EdgeInsets.all(24), child: Text(_error, textAlign: TextAlign.center, style: text.bodyMedium?.copyWith(color: paletteOf(context).danger))),
-            )
+          ? _error.isEmpty
+              ? const Center(child: CircularProgressIndicator())
+              : LoadFailed(message: _error, onRetry: _reload)
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
               children: [
@@ -272,7 +272,7 @@ class _PlanScreenState extends State<PlanScreen> {
                 ],
                 if (owner && e.paying && e.manageUrl.isNotEmpty && buyInApp) ...[
                   const SizedBox(height: 16),
-                  OutlinedButton(onPressed: () => state.openLink(Uri.parse(e.manageUrl)), child: Text(inText(context, 'Manage or cancel in Google Play'))),
+                  OutlinedButton(onPressed: () => openOrSay(context, Uri.parse(e.manageUrl)), child: Text(inText(context, 'Manage or cancel in Google Play'))),
                   const SizedBox(height: 6),
                   Text(inText(context, 'To switch plans, cancel in Google Play and subscribe to the other plan when this one ends.'), style: text.bodySmall),
                 ],
@@ -299,11 +299,9 @@ class _PlanScreenState extends State<PlanScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Plan and billing')),
       body: e == null
-          ? Center(
-              child: _error.isEmpty
-                  ? const CircularProgressIndicator()
-                  : Padding(padding: const EdgeInsets.all(24), child: Text(_error, textAlign: TextAlign.center, style: text.bodyMedium?.copyWith(color: paletteOf(context).danger))),
-            )
+          ? _error.isEmpty
+              ? const Center(child: CircularProgressIndicator())
+              : LoadFailed(message: _error, onRetry: _reload)
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
               children: [

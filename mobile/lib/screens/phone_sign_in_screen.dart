@@ -43,6 +43,10 @@ class _PhoneSignInScreenState extends State<PhoneSignInScreen> with SecureWindow
     super.didChangeDependencies();
     if (_asked) return;
     _asked = true;
+    _askMethods();
+  }
+
+  void _askMethods() {
     AppScope.of(context).cloud!.methods().then((methods) {
       if (mounted) setState(() => _methods = methods);
     });
@@ -67,7 +71,10 @@ class _PhoneSignInScreenState extends State<PhoneSignInScreen> with SecureWindow
     } on MycaApiException catch (err) {
       if (mounted) setState(() => _error = err.message);
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+        if (_methods?.known == false) _askMethods();
+      }
     }
   }
 

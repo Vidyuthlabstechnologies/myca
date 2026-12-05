@@ -7,6 +7,7 @@ import '../format.dart';
 import '../india/india_strings.dart';
 import '../india/loyalty_points.dart';
 import '../widgets.dart';
+import '../widgets/glass.dart';
 
 String _plain(num value) => value == value.roundToDouble() ? value.toInt().toString() : value.toString();
 
@@ -107,7 +108,28 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
     }
   }
 
+  String? _unread() {
+    for (final (controller, label, whole) in [
+      (_earnPoints, inText(context, 'Points earned'), true),
+      (_earnPer, inText(context, 'For every ₹'), false),
+      (_pointValue, inText(context, 'Value of one point (₹)'), false),
+      (_minimum, inText(context, 'Fewest points used at a time'), true),
+      (_maxShare, inText(context, 'Most of a bill points can pay (%)'), false),
+      (_expiry, inText(context, 'Points expire after (months)'), true),
+    ]) {
+      final text = controller.text.trim().replaceAll(',', '');
+      if (text.isEmpty) continue;
+      final value = whole ? int.tryParse(text) : num.tryParse(text);
+      if (value == null || !value.isFinite) return label;
+    }
+    return null;
+  }
+
   Future<void> _propose() async {
+    final unread = _unread();
+    if (unread != null) {
+      return setState(() => _blockers = [inFormat(context, 'Check the number in “{field}”.', {'field': unread})]);
+    }
     setState(() {
       _busy = true;
       _message = '';
@@ -156,7 +178,7 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
   }
 
   Future<void> _openCustomer(LoyaltyCustomer row) async {
-    await showModalBottomSheet<void>(
+    await showMycaSheet<void>(
       context: context,
       isScrollControlled: true,
       builder: (_) => AppScope(state: AppScope.of(context), child: _CustomerSheet(partyName: row.partyName)),

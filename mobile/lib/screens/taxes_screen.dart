@@ -22,6 +22,8 @@ import 'quicko_screen.dart';
 import 'tds_credit_screen.dart';
 import 'tds_screen.dart';
 import 'review_screen.dart';
+import '../widgets/glass.dart';
+import '../tour/tour_space.dart';
 
 const _heldReasons = {
   'INVALID_GSTIN': 'the buyer GSTIN is not valid',
@@ -63,20 +65,16 @@ class _TaxesScreenState extends State<TaxesScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _today ??= loadToday(AppScope.of(context).api);
-    _registrations ??= _loadRegistrations();
-    _filed ??= _loadFiled();
-    _tds ??= _loadTds();
-    _rules ??= _loadRules();
+    _registrations ??= _loadRegistrations()..ignore();
+    _filed ??= _loadFiled()..ignore();
+    _tds ??= _loadTds()..ignore();
+    _rules ??= _loadRules()..ignore();
   }
 
   Future<List<Map<String, dynamic>>> _loadRegistrations() async {
-    try {
-      final data = toolData(await AppScope.of(context).api.query('registrations'));
-      final rows = [for (final row in (data['registrations'] as List? ?? const [])) if (row is Map) Map<String, dynamic>.from(row)];
-      return rows.where((row) => '${row['effectiveTo'] ?? ''}'.isEmpty && '${row['gstin'] ?? ''}'.isNotEmpty).toList();
-    } on MycaApiException {
-      return const [];
-    }
+    final data = toolData(await AppScope.of(context).api.query('registrations'));
+    final rows = [for (final row in (data['registrations'] as List? ?? const [])) if (row is Map) Map<String, dynamic>.from(row)];
+    return rows.where((row) => '${row['effectiveTo'] ?? ''}'.isEmpty && '${row['gstin'] ?? ''}'.isNotEmpty).toList();
   }
 
   bool get _portalAllowed {
@@ -88,23 +86,13 @@ class _TaxesScreenState extends State<TaxesScreen> {
 
   Map<String, Object?> get _regArgs => _gstin.isEmpty ? const {} : {'gstin': _gstin};
 
-  Future<RulesStatus?> _loadRules() async {
-    try {
-      return RulesStatus.fromTool(await AppScope.of(context).api.query('rules_status'));
-    } on MycaApiException {
-      return null;
-    }
-  }
+  Future<RulesStatus?> _loadRules() async => RulesStatus.fromTool(
+    await AppScope.of(context).api.query('rules_status'),
+  );
 
-  Future<TdsSummary?> _loadTds() async {
-    try {
-      return TdsSummary.fromTool(
-        await AppScope.of(context).api.query('tds_summary'),
-      );
-    } on MycaApiException {
-      return null;
-    }
-  }
+  Future<TdsSummary?> _loadTds() async => TdsSummary.fromTool(
+    await AppScope.of(context).api.query('tds_summary'),
+  );
 
   Future<void> _openTdsReview(TdsQuarter quarter) async {
     await Navigator.of(context).push(
@@ -120,7 +108,7 @@ class _TaxesScreenState extends State<TaxesScreen> {
     );
     if (!mounted) return;
     setState(() {
-      _tds = _loadTds();
+      _tds = _loadTds()..ignore();
     });
   }
 
@@ -131,7 +119,7 @@ class _TaxesScreenState extends State<TaxesScreen> {
     );
     if (done != true || !mounted) return;
     setState(() {
-      _tds = _loadTds();
+      _tds = _loadTds()..ignore();
     });
     await state.refresh();
     await _reload();
@@ -192,6 +180,14 @@ class _TaxesScreenState extends State<TaxesScreen> {
     final start = m >= 4 ? y : y - 1;
     return '$start-${((start + 1) % 100).toString().padLeft(2, '0')}';
   }
+
+  Widget _fileRow(Mark mark, String title, VoidCallback onTap, {bool opens = false}) => RowCard(
+    leading: TintTile(tint: Tint.taxes, mark: mark),
+    title: title,
+    subtitle: '',
+    trailing: opens ? const Chevron() : null,
+    onTap: onTap,
+  );
 
   Future<void> _closeYear() async {
     final state = AppScope.of(context);
@@ -289,14 +285,26 @@ class _TaxesScreenState extends State<TaxesScreen> {
     setState(() => _tdsNote = note);
   }
 
-  Future<List<FiledReturn>> _loadFiled() async {
-    try {
-      return filedReturnsFrom(
-        await AppScope.of(context).api.query('list_filings'),
-      );
-    } on MycaApiException {
-      return const [];
-    }
+  Future<List<FiledReturn>> _loadFiled() async => filedReturnsFrom(
+    await AppScope.of(context).api.query('list_filings'),
+  );
+
+  Widget _missed(String key, String title, VoidCallback retry) => RowCard(
+    key: Key(key),
+    leading: const TintTile(tint: Tint.urgent, mark: Mark.urgent),
+    title: title,
+    subtitle: inText(context, 'Try again'),
+    onTap: retry,
+  );
+
+  Future<void> _refresh() {
+    setState(() {
+      _registrations = _loadRegistrations()..ignore();
+      _filed = _loadFiled()..ignore();
+      _tds = _loadTds()..ignore();
+      _rules = _loadRules()..ignore();
+    });
+    return _reload();
   }
 
   Future<void> _recordFiling(List<Deadline> deadlines) async {
@@ -314,7 +322,7 @@ class _TaxesScreenState extends State<TaxesScreen> {
     );
     if (done != true || !mounted) return;
     setState(() {
-      _filed = _loadFiled();
+      _filed = _loadFiled()..ignore();
     });
     await _reload();
   }
@@ -421,7 +429,7 @@ class _TaxesScreenState extends State<TaxesScreen> {
   }
 
   void _explain(ExceptionItem item) {
-    showModalBottomSheet<void>(
+    showMycaSheet<void>(
       context: context,
       isScrollControlled: true,
       builder: (sheet) {
@@ -440,9 +448,9 @@ class _TaxesScreenState extends State<TaxesScreen> {
                   size: 28,
                 ),
                 const SizedBox(height: 14),
-                Text(item.title, style: text.headlineSmall),
+                Text(humanDates(item.title), style: text.headlineSmall),
                 const SizedBox(height: 10),
-                Text(item.why, style: text.bodyLarge),
+                Text(humanDates(item.why), style: text.bodyLarge),
                 if (item.moneyAtRisk > 0) ...[
                   const SizedBox(height: 16),
                   Text(inText(context, 'AT RISK'), style: text.labelSmall),
@@ -521,7 +529,7 @@ class _TaxesScreenState extends State<TaxesScreen> {
           final upcoming = comingUp(today);
           final gst = today.gst;
           return RefreshIndicator(
-            onRefresh: _reload,
+            onRefresh: _refresh,
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
               children: [
@@ -539,10 +547,10 @@ class _TaxesScreenState extends State<TaxesScreen> {
                             tint: isUrgent(item) ? Tint.urgent : Tint.taxes,
                             mark: isUrgent(item) ? Mark.urgent : Mark.dueSoon,
                           ),
-                          title: item.title,
+                          title: humanDates(item.title),
                           subtitle: item.moneyAtRisk > 0
                               ? inFormat(context, 'At risk: {amount}', {'amount': rupees(item.moneyAtRisk)})
-                              : item.why,
+                              : humanDates(item.why),
                           trailing: const Chevron(),
                           onTap: () => _explain(item),
                         ),
@@ -553,6 +561,20 @@ class _TaxesScreenState extends State<TaxesScreen> {
                   FutureBuilder<List<Map<String, dynamic>>>(
                     future: _registrations,
                     builder: (context, regs) {
+                      if (regs.connectionState == ConnectionState.done && regs.hasError) {
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Panel(
+                            children: [
+                              _missed('taxes.registrations.retry', 'GSTIN: ${inText(context, 'Could not load.')}', () {
+                                setState(() {
+                                  _registrations = _loadRegistrations()..ignore();
+                                });
+                              }),
+                            ],
+                          ),
+                        );
+                      }
                       final rows = regs.data ?? const <Map<String, dynamic>>[];
                       if (rows.length < 2) return const SizedBox.shrink();
                       return Padding(
@@ -634,87 +656,22 @@ class _TaxesScreenState extends State<TaxesScreen> {
                       child: Text(inText(context, 'Record the GST payment')),
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton(
-                      onPressed: () => _saveEntries(gst.period),
-                      child: Text(inText(context, 'Save entries for your CA')),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton(
-                      onPressed: () => _saveExcel('entries', {'period': gst.period}),
-                      child: Text(inText(context, 'Save entries as Excel')),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton(
-                      onPressed: _saveGstr9,
-                      child: Text(inText(context, 'Save the GSTR-9 draft')),
-                    ),
-                  ),
-                  if (AppScope.of(context).snapshot?.company.quarterlyGst ?? false) ...[
-                    const SizedBox(height: 8),
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton(
-                        onPressed: () => _saveQuarterly(iff: false, shown: gst.period),
-                        child: Text(inText(context, 'Save the quarterly GSTR-1')),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton(
-                        onPressed: () => _saveQuarterly(iff: true, shown: gst.period),
-                        child: Text(inText(context, 'Save the IFF for this month')),
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton(
-                      onPressed: _closeYear,
-                      child: Text(inText(context, 'Close the year')),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton(
-                      onPressed: () => _saveEntries(gst.period, tally: true),
-                      child: Text(inText(context, 'Save a Tally file')),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton(
-                      onPressed: () => _saveFilingPack(gst.period),
-                      child: Text(inText(context, 'Save the filing pack for your CA')),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton(
-                      onPressed: () => _saveEntries(gst.period, trialBalance: true),
-                      child: Text(inText(context, 'Save the trial balance')),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton(
-                      onPressed: () => _saveExcel('trial_balance'),
-                      child: Text(inText(context, 'Save as Excel')),
-                    ),
+                  const SizedBox(height: 14),
+                  Panel(
+                    children: [
+                      _fileRow(Mark.people, inText(context, 'Save entries for your CA'), () => _saveEntries(gst.period)),
+                      _fileRow(Mark.spreadsheet, inText(context, 'Save entries as Excel'), () => _saveExcel('entries', {'period': gst.period})),
+                      _fileRow(Mark.taxes, inText(context, 'Save the GSTR-9 draft'), _saveGstr9),
+                      if (AppScope.of(context).snapshot?.company.quarterlyGst ?? false) ...[
+                        _fileRow(Mark.taxes, inText(context, 'Save the quarterly GSTR-1'), () => _saveQuarterly(iff: false, shown: gst.period)),
+                        _fileRow(Mark.taxes, inText(context, 'Save the IFF for this month'), () => _saveQuarterly(iff: true, shown: gst.period)),
+                      ],
+                      _fileRow(Mark.tally, inText(context, 'Save a Tally file'), () => _saveEntries(gst.period, tally: true)),
+                      _fileRow(Mark.paper, inText(context, 'Save the filing pack for your CA'), () => _saveFilingPack(gst.period)),
+                      _fileRow(Mark.paper, inText(context, 'Save the trial balance'), () => _saveEntries(gst.period, trialBalance: true)),
+                      _fileRow(Mark.spreadsheet, inText(context, 'Save as Excel'), () => _saveExcel('trial_balance')),
+                      _fileRow(Mark.confirm, inText(context, 'Close the year'), _closeYear, opens: true),
+                    ],
                   ),
                   if (_entriesNote.isNotEmpty)
                     Padding(
@@ -730,6 +687,26 @@ class _TaxesScreenState extends State<TaxesScreen> {
                 FutureBuilder<TdsSummary?>(
                   future: _tds,
                   builder: (context, snap) {
+                    if (snap.connectionState == ConnectionState.done && snap.hasError) {
+                      return Padding(
+                        padding: const EdgeInsets.only(top: 26),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const SectionLabel('TDS'),
+                            Panel(
+                              children: [
+                                _missed('taxes.tds.retry', inText(context, 'Could not load.'), () {
+                                  setState(() {
+                                    _tds = _loadTds()..ignore();
+                                  });
+                                }),
+                              ],
+                            ),
+                          ],
+                        ),
+                      );
+                    }
                     final tds = snap.data;
                     if (tds == null) return const SizedBox.shrink();
                     return Padding(
@@ -830,6 +807,12 @@ class _TaxesScreenState extends State<TaxesScreen> {
                     final filed = snap.data ?? const <FiledReturn>[];
                     return Panel(
                       children: [
+                        if (snap.connectionState == ConnectionState.done && snap.hasError)
+                          _missed('taxes.filed.retry', inText(context, 'Could not load.'), () {
+                            setState(() {
+                              _filed = _loadFiled()..ignore();
+                            });
+                          }),
                         for (final item in filed.take(4))
                           RowCard(
                             leading: const TintTile(
@@ -869,13 +852,30 @@ class _TaxesScreenState extends State<TaxesScreen> {
                             mark: Mark.comingUp,
                           ),
                           title: inFormat(context, '{form} for {month}', {'form': deadline.label, 'month': monthLabel(deadline.period)}),
-                          subtitle:
-                              '${dueLabel(deadline.daysUntil)}, ${longDate(deadline.dueDate)}',
+                          subtitle: [
+                            '${dueLabel(deadline.daysUntil)}, ${longDate(deadline.dueDate)}',
+                            if (deadline.lawNote.isNotEmpty) deadline.lawNote,
+                          ].join('\n'),
+                          whole: deadline.lawNote.isNotEmpty,
                         ),
                     ],
                   ),
                 ],
-                if (_rules != null) RulesStatusNote(status: _rules!),
+                if (_rules != null)
+                  FutureBuilder<RulesStatus?>(
+                    future: _rules,
+                    builder: (context, rules) => rules.connectionState == ConnectionState.done && rules.hasError
+                        ? Padding(
+                            padding: const EdgeInsets.only(top: 26),
+                            child: _missed('taxes.rules.retry', '${inText(context, 'Statutory rules')}: ${inText(context, 'Could not load.')}', () {
+                              setState(() {
+                                _rules = _loadRules()..ignore();
+                              });
+                            }),
+                          )
+                        : RulesStatusNote(status: _rules!),
+                  ),
+                const TourSpace(),
               ],
             ),
           );
@@ -892,18 +892,10 @@ class _Card extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Palette.surface,
-        borderRadius: BorderRadius.circular(radiusCard),
-        border: Border.all(color: Palette.line),
-      ),
-      child: Column(
+    return GlassSurface(padding: const EdgeInsets.all(18), child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: children,
-      ),
-    );
+      ));
   }
 }
 

@@ -43,7 +43,7 @@ void main() {
         expect(placeholders(entry.value), placeholders(entry.key), reason: '${entry.key} => ${entry.value}');
       }
     });
-    if (language.code != 'hi') {
+    if (language.code != 'hi' && !language.tourOnly) {
       test('${language.englishName} is either not started or keeps up with Hindi, and has no line Hindi lacks', () {
         if (language.table.isEmpty) return;
         final missing = hindi.keys.toSet().difference(language.table.keys.toSet());
@@ -105,6 +105,21 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final language in indiaOfferedLanguages.where((language) => language.code != 'en')) {
+    testWidgets('on a ${language.englishName} phone the daily close titles are in ${language.englishName}', (tester) async {
+      tester.platformDispatcher.localesTestValue = [language.locale];
+      addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+      await tester.pumpWidget(MycaApp(state: testState(FakeMycaApi(signedIn: true))));
+      await tester.pumpAndSettle();
+      for (final title in ['No recent bank balance', 'Settlements do not match the bank']) {
+        expect(language.table[title], isNotNull, reason: title);
+        await tester.dragUntilVisible(find.text(language.table[title]!), find.byType(Scrollable).first, const Offset(0, -200));
+        expect(find.text(title), findsNothing);
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('an English phone keeps English', (tester) async {
     await tester.pumpWidget(MycaApp(state: testState(FakeMycaApi(signedIn: true))));
     await tester.pumpAndSettle();
@@ -144,9 +159,10 @@ void main() {
     });
   }
 
-  test('India launches with English and Hindi, and a regional language is offered only once it is marked reviewed', () {
-    expect([for (final language in indiaOfferedLanguages) language.code], ['en', 'hi']);
-    for (final language in indiaLanguages.where((language) => !['en', 'hi'].contains(language.code))) {
+  test('India launches with English, Hindi, Marathi, Tamil, Telugu and Kannada; any other language is offered only once it is marked reviewed, and Malayalam is for the tour only', () {
+    expect([for (final language in indiaOfferedLanguages) language.code], ['en', 'hi', 'mr', 'ta', 'te', 'kn']);
+    expect([for (final language in indiaTourLanguages) language.code], ['en', 'hi', 'mr', 'ta', 'te', 'kn', 'ml']);
+    for (final language in indiaLanguages.where((language) => !['en', 'hi', 'mr', 'ta', 'te', 'kn'].contains(language.code))) {
       expect(language.table, isNotEmpty, reason: language.englishName);
       expect(language.offered, language.reviewed, reason: language.englishName);
       expect(indiaChosenLocale(language.code), language.reviewed ? language.locale : isNull, reason: language.englishName);
@@ -157,8 +173,15 @@ void main() {
     expect(unreviewedTamil.offered, isFalse);
   });
 
-  testWidgets('a Tamil phone opens the India app in English until Tamil is reviewed', (tester) async {
-    tester.platformDispatcher.localesTestValue = const [Locale('ta', 'IN')];
+  test('a Marathi phone gets Marathi, and Marathi has every line Hindi has', () {
+    final supported = [for (final language in indiaOfferedLanguages) language.locale];
+    expect(indiaResolveLocale(const Locale('mr', 'IN'), supported), const Locale('mr', 'IN'));
+    expect(indiaChosenLocale('mr'), const Locale('mr', 'IN'));
+    expect(hindi.keys.toSet().difference(indiaLanguage('mr').table.keys.toSet()), isEmpty);
+  });
+
+  testWidgets('the language list offers the launch languages and not the ones still unreviewed', (tester) async {
+    tester.platformDispatcher.localesTestValue = const [Locale('fr', 'FR')];
     addTearDown(tester.platformDispatcher.clearLocalesTestValue);
     await tester.pumpWidget(MycaApp(state: testState(FakeMycaApi(signedIn: true))));
     await tester.pumpAndSettle();
@@ -166,7 +189,11 @@ void main() {
     await tester.tap(find.byKey(const Key('in.language')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('in.language.hi')), findsOneWidget);
-    for (final code in ['mr', 'gu', 'ta', 'te', 'kn', 'bn']) {
+    expect(find.byKey(const Key('in.language.mr')), findsOneWidget);
+    for (final code in ['ta', 'te', 'kn']) {
+      expect(find.byKey(Key('in.language.$code')), findsOneWidget);
+    }
+    for (final code in ['gu', 'bn', 'ml']) {
       expect(find.byKey(Key('in.language.$code')), findsNothing);
     }
     expect(tester.takeException(), isNull);

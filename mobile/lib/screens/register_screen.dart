@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import '../widgets/glass.dart';
 
 import '../api/models.dart';
 import '../app_state.dart';
+import '../format.dart' show humanDates;
 import '../registers.dart';
 import '../theme.dart';
 import '../uae/uae_edition.dart';
@@ -64,7 +66,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(_sales ? s.sales : s.purchases)),
       floatingActionButton: FloatingActionButton.extended(onPressed: _newParty, icon: const Icon(Icons.add), label: Text(s.newParty(_sales))),
-      body: RefreshIndicator(
+      body: FabFade(child: RefreshIndicator(
         onRefresh: state.refresh,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 110),
@@ -87,7 +89,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       leading: TintTile(tint: tint, letter: party.initial),
                       title: party.name,
                       subtitle: bigText
-                          ? '${s.lastEntryLine(party.latest!, widget.kind)} · ${s.ar ? s.longDate(party.latest!.date) : party.latest!.date}'
+                          ? '${s.lastEntryLine(party.latest!, widget.kind)} · ${s.ar ? s.longDate(party.latest!.date) : humanDates(party.latest!.date)}'
                           : s.lastEntryLine(party.latest!, widget.kind),
                       badge: bigText && _sales && party.unpaid.isNotEmpty
                           ? StatusTag(text: s.unpaidCount(party.unpaid.length), color: Palette.warn)
@@ -100,7 +102,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.end,
                                 children: [
                                   Text(
-                                    s.ar ? s.longDate(party.latest!.date) : party.latest!.date,
+                                    s.ar ? s.longDate(party.latest!.date) : humanDates(party.latest!.date),
                                     textAlign: TextAlign.end,
                                     style: text.bodySmall?.copyWith(color: Palette.muted),
                                   ),
@@ -114,7 +116,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
           ],
         ),
-      ),
+      )),
     );
   }
 }

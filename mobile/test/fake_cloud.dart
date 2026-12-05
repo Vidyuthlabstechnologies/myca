@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -20,6 +21,7 @@ class FakeCloud {
   final imports = <String>[];
   final myInvitations = <Map<String, Object?>>[];
   final members = <Map<String, Object?>>[];
+  String gstPortalMode = 'test';
   final openInvites = <Map<String, Object?>>[];
   final invited = <String>[];
   final inviteBodies = <Map<String, Object?>>[];
@@ -48,10 +50,13 @@ class FakeCloud {
   final taxjarLookups = <Map<String, dynamic>>[];
   int connectorSyncs = 0;
   bool gstPortalAvailable = true;
+  bool gstPortalSessionEnds = false;
   final gstPortalSessions = <String, Map<String, Object?>>{};
   final gstr1Steps = <Map<String, dynamic>>[];
   final gstr3bSteps = <Map<String, dynamic>>[];
   bool filingNeedsApproval = false;
+  bool einvoiceNeedsApproval = false;
+  final einvoicesIssued = <String>[];
   bool approverIsSomeoneElse = false;
   bool filingSimulated = false;
   String serverEnvironment = '';
@@ -103,8 +108,12 @@ class FakeCloud {
   final claimedCodes = <String>[];
   int referralInvited = 0;
   bool crashServerDown = false;
+  int membersFailures = 0;
+  final downPaths = <String>{};
+  Completer<void>? hold;
   bool noticeAccepted = true;
   bool phoneOn = true;
+  bool methodsDown = false;
   bool googleOn = true;
   bool oidcOn = false;
   bool appleOn = false;
@@ -177,6 +186,8 @@ class FakeCloud {
 
   Future<http.Response> _handle(http.Request request) async {
     final path = request.url.path;
+    if (hold != null) await hold!.future;
+    if (request.method == 'GET' && downPaths.any(path.endsWith)) return _json(503, {'ok': false, 'error': 'UNAVAILABLE'});
     requests.add('${request.method} $path');
     final body = request.body.isEmpty ? <String, dynamic>{} : (jsonDecode(request.body) as Map).cast<String, dynamic>();
 
@@ -238,6 +249,7 @@ class FakeCloud {
       });
     }
     if (path == '/v1/auth/methods') {
+      if (methodsDown) throw http.ClientException('offline');
       return _json(200, {'ok': true, 'phone': phoneOn, 'google': googleOn, 'apple': appleOn, 'oidc': oidcOn, if (oidcOn) 'oidcIssuer': oidcIssuer});
     }
     if (path == '/v1/auth/apple') {
@@ -495,9 +507,11 @@ class FakeCloud {
       if (body['kind'] == 'household') return _json(400, {'ok': false, 'error': 'HOUSEHOLD_US_ONLY'});
       if (gstin.isEmpty && body['state'] == null) return _json(400, {'ok': false, 'error': 'STATE_REQUIRED'});
       if (gstin == '27AABCU9603R1ZX') return _json(400, {'ok': false, 'error': 'INVALID_GSTIN'});
-      company = {'name': body['name'], 'gstin': gstin, 'state': body['state'] ?? gstin.substring(0, 2)};
+      if (body['composition'] == true && gstin.isEmpty) return _json(400, {'ok': false, 'error': 'COMPOSITION_NEEDS_GSTIN'});
+      company = {'name': body['name'], 'gstin': gstin, 'state': body['state'] ?? gstin.substring(0, 2), if (body['composition'] == true) 'composition': true};
       final created = {'id': businessId, 'name': body['name'], 'gstin': gstin, 'role': 'owner'};
       businesses.add(created);
+      createdBodies.add(Map<String, Object?>.from(body));
       return _json(200, {'ok': true, 'business': created});
     }
     if (path == '/v1/reference/states') {
@@ -524,6 +538,10 @@ class FakeCloud {
       return _json(200, {'ok': true, 'plan': 'trial', 'planTitle': 'Pro', 'enforced': false, 'trial': {'daysLeft': 12}});
     }
     if (path == '$books/members' && request.method == 'GET') {
+      if (membersFailures > 0) {
+        membersFailures -= 1;
+        return _json(503, {'ok': false, 'error': 'UNAVAILABLE', 'hint': 'Try again.'});
+      }
       return _json(200, {
         'ok': true,
         'members': [
@@ -574,7 +592,7 @@ class FakeCloud {
       if (!connectorSpecs.containsKey(channel)) return _json(200, {'ok': false, 'error': 'UNKNOWN_CHANNEL', 'hint': 'Choose a listed channel.'});
       final values = connectorValues.putIfAbsent(channel, () => {});
       for (final field in (connectorSpecs[channel]!['fields'] as List).cast<String>()) {
-        if (body[field] is String && '${body[field]}'.isNotEmpty) values[field] = '${body[field]}';
+        if (body[field] is String) values[field] = '${body[field]}';
       }
       if (body['enabled'] is bool) connectorEnabled[channel] = body['enabled'] as bool;
       return _json(200, {'ok': true, ..._connectorView(channel)});
@@ -585,7 +603,7 @@ class FakeCloud {
         'ok': true,
         'available': gstPortalAvailable,
         if (!gstPortalAvailable) 'reason': 'GSP_KEYS_MISSING',
-        'mode': 'test',
+        'mode': gstPortalMode,
         'simulated': false,
         'sessions': [for (final row in gstPortalSessions.values) row],
       });
@@ -658,9 +676,16 @@ class FakeCloud {
         found.first['status'] = 'approved';
         return _json(200, {'ok': true, 'approval': found.first});
       }
-      final approval = <String, Object?>{'approvalId': 'APR-${filingApprovals.length + 1}', 'operation': body['operation'], 'params': {'period': body['period'], 'gstin': body['gstin']}, 'status': 'pending'};
+      final params = body['operation'] == 'einvoice' ? {'invoiceId': body['invoiceId']} : {'period': body['period'], 'gstin': body['gstin']};
+      final approval = <String, Object?>{'approvalId': 'APR-${filingApprovals.length + 1}', 'operation': body['operation'], 'params': params, 'status': 'pending', 'requestedBy': 'u1'};
       filingApprovals.add(approval);
       return _json(200, {'ok': true, 'approval': approval});
+    }
+    if (path == '$books/einvoice' && request.method == 'POST') {
+      final approved = filingApprovals.any((a) => a['operation'] == 'einvoice' && (a['params'] as Map)['invoiceId'] == body['invoiceId'] && a['status'] == 'approved');
+      if (einvoiceNeedsApproval && !approved) return _json(200, {'ok': false, 'error': 'APPROVAL_REQUIRED'});
+      einvoicesIssued.add('${body['invoiceId']}');
+      return _json(200, {'ok': true, 'irn': 'c' * 64, 'mode': 'live'});
     }
     if ((path == '$books/gst-gstr1' || path == '$books/gst-gstr3b') && request.method == 'POST' && filingNeedsApproval && body['step'] != 'check' && body['step'] != 'summary' && body['step'] != 'liability') {
       final operation = '${path.endsWith('gstr3b') ? 'gstr3b' : 'gstr1'}_${body['step']}';
@@ -669,6 +694,11 @@ class FakeCloud {
         (path.endsWith('gstr3b') ? gstr3bSteps : gstr1Steps).add({...body, 'refused': true});
         return _json(200, {'ok': false, 'error': 'CA_APPROVAL_REQUIRED'});
       }
+    }
+    if (path == '$books/gst-gstr1' && request.method == 'POST' && gstPortalSessionEnds) {
+      final gstin = '${body['gstin']}';
+      gstPortalSessions[gstin] = {...gstPortalSessions[gstin]!, 'connected': false, 'needsReconnect': true};
+      return _json(200, {'ok': false, 'error': 'GST_PORTAL_SESSION_ENDED'});
     }
     if (path == '$books/gst-gstr1' && request.method == 'POST') {
       gstr1Steps.add(body);

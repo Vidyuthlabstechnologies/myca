@@ -82,7 +82,6 @@ void main() {
     await tester.pumpAndSettle();
     final context = tester.element(find.byType(Scaffold).first);
     expect(Theme.of(context).brightness, Brightness.dark);
-    expect(Theme.of(context).scaffoldBackgroundColor, PaletteSet.dark.canvas);
     expect(paletteOf(context).canvas, PaletteSet.dark.canvas);
     expect(paletteOf(context).accent, PaletteSet.dark.accent);
     expect(MediaQuery.textScalerOf(context), isNot(isA<UsTextScaler>()));

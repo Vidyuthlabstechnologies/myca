@@ -46,17 +46,19 @@ class _BusinessesScreenState extends State<BusinessesScreen> {
   Future<void> _open(String businessId) async {
     final state = AppScope.of(context);
     final navigator = Navigator.of(context);
+    final route = ModalRoute.of(context);
     await state.cloud!.switchBusiness(businessId);
     await state.refresh();
-    navigator.pop();
+    if (route?.isCurrent ?? false) navigator.pop();
   }
 
   Future<void> _answered({required bool joined}) async {
     final state = AppScope.of(context);
     final navigator = Navigator.of(context);
+    final route = ModalRoute.of(context);
     if (joined) {
       await state.refresh();
-      navigator.pop();
+      if (route?.isCurrent ?? false) navigator.pop();
       return;
     }
     setState(() {
@@ -170,7 +172,7 @@ class _BusinessesScreenState extends State<BusinessesScreen> {
           final me = loaded.data;
           if (me == null) {
             return Center(
-              child: loaded.hasError ? Text(s.cloudSaid('${loaded.error}'), textAlign: TextAlign.center) : const CircularProgressIndicator(),
+              child: loaded.hasError ? LoadFailed(message: s.cloudSaid('${loaded.error}'), onRetry: () => setState(() { _me = AppScope.of(context).cloud!.me(); })) : const CircularProgressIndicator(),
             );
           }
           return ListView(

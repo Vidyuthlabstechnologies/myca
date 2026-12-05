@@ -12,8 +12,8 @@ void main() {
   setUp(() => Palette.brightness = Brightness.light);
 
   Color panelColor(WidgetTester tester) {
-    final box = tester.widget<Container>(find.descendant(of: find.byType(Panel).first, matching: find.byType(Container)).first);
-    return (box.decoration! as BoxDecoration).color!;
+    final box = tester.widget<DecoratedBox>(find.descendant(of: find.byType(Panel).first, matching: find.byType(DecoratedBox)).first);
+    return (box.decoration as BoxDecoration).color!;
   }
 
   testWidgets('the app follows the phone into dark mode and back', (tester) async {
@@ -21,7 +21,7 @@ void main() {
     await open(tester);
     final page = find.byType(Scaffold).first;
     expect(Theme.of(tester.element(page)).brightness, Brightness.dark);
-    expect(Theme.of(tester.element(page)).scaffoldBackgroundColor, PaletteSet.dark.canvas);
+    expect(paletteOf(tester.element(page)).canvas, PaletteSet.dark.canvas);
     expect(panelColor(tester), PaletteSet.dark.surface);
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
     await tester.pumpAndSettle();

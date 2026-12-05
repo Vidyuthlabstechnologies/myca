@@ -195,6 +195,7 @@ String shortFileName(String name, [int limit = 120]) {
 }
 
 String dueLabel(int daysUntil) {
+  if (daysUntil == -1) return inFill(inLine(formatLanguage, 'Overdue by {n} day'), {'n': 1});
   if (daysUntil < 0) return inFill(inLine(formatLanguage, '{n} days overdue'), {'n': -daysUntil});
   if (daysUntil == 0) return inLine(formatLanguage, 'Due today');
   if (daysUntil == 1) return inLine(formatLanguage, 'Due tomorrow');
@@ -227,14 +228,24 @@ String termsLabel(int? days) =>
 String dueWords(String dueDate, DateTime today, {required bool open}) {
   if (dueDate.isEmpty || !open) return '';
   final parts = dueDate.split('-').map(int.parse).toList();
-  final due = DateTime(parts[0], parts[1], parts[2]);
+  final due = DateTime.utc(parts[0], parts[1], parts[2]);
   final days = due
-      .difference(DateTime(today.year, today.month, today.day))
+      .difference(DateTime.utc(today.year, today.month, today.day))
       .inDays;
   if (days == -1) return inFill(inLine(formatLanguage, 'Overdue by {n} day'), {'n': 1});
   if (days < 0) return inFill(inLine(formatLanguage, 'Overdue by {n} days'), {'n': -days});
   if (days == 0) return inLine(formatLanguage, 'Due today');
   return inFill(inLine(formatLanguage, 'Due {date}'), {'date': longDate(dueDate)});
+}
+
+final _isoInLine = RegExp(r'(?<![\w/.-])(20\d{2})-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01]))?(?![\w/-]|\.\w)');
+
+String humanDates(String line) {
+  if (moneyCountry != 'IN') return line;
+  return line.replaceAllMapped(_isoInLine, (hit) {
+    final month = '${hit.group(1)}-${hit.group(2)}';
+    return hit.group(3) == null ? monthLabel(month) : readableDay('$month-${hit.group(3)}');
+  });
 }
 
 final _isoDay = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$');

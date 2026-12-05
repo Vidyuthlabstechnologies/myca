@@ -586,9 +586,13 @@ test('#207: Dependabot covers every package that has a lockfile', () => {
 test('#207: hosted images roll out by digest, with a bill of materials and build provenance for the API', () => {
   const rollout = workflow('cloud-run-rollout.yml').jobs.rollout;
   assert.equal(rollout.permissions.attestations, 'write');
-  const build = rollout.steps.find((s) => /docker push "\$IMAGE"/.test(s.run || ''));
-  assert.match(build.run, /RepoDigests/);
-  assert.match(build.run, /IMAGE_PINNED=/);
+  const build = rollout.steps.find((s) => /^docker\/build-push-action@/.test(s.uses || ''));
+  assert.equal(String(build.with.push), 'true');
+  assert.match(build.with['cache-from'], /^type=registry,/);
+  assert.match(build.with['cache-to'], /^type=registry,/);
+  const pin = rollout.steps.find((s) => /IMAGE_PINNED=/.test(s.run || ''));
+  assert.equal(pin.env.DIGEST, `\${{ steps.${build.id}.outputs.digest }}`);
+  assert.match(pin.run, /\[\[ "\$DIGEST" == sha256:\* \]\]/);
   assert.ok(rollout.steps.some((s) => /^anchore\/sbom-action@/.test(s.uses || '') && s.with.format === 'cyclonedx-json'));
   const attest = rollout.steps.find((s) => /^actions\/attest-build-provenance@/.test(s.uses || ''));
   assert.equal(attest.with['subject-digest'], '${{ env.IMAGE_DIGEST }}');

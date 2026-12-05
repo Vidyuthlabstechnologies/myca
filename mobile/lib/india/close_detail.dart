@@ -1,0 +1,58 @@
+import 'package:flutter/widgets.dart';
+
+import 'india_strings.dart';
+
+typedef _Say = String Function(BuildContext context, List<String?> found);
+
+final _rules = <(RegExp, _Say)>[
+  (RegExp(r'^(\d+) today, (\d+) this month$'), (c, f) => inFormat(c, '{today} today, {month} this month', {'today': f[1], 'month': f[2]})),
+  (RegExp(r'^last balance (\S+), today$'), (c, f) => inFormat(c, 'last balance {date}, today', {'date': f[1]})),
+  (RegExp(r'^last balance (\S+), 1 day ago$'), (c, f) => inFormat(c, 'last balance {date}, 1 day ago', {'date': f[1]})),
+  (RegExp(r'^last balance (\S+), (-?\d+) days ago$'), (c, f) => inFormat(c, 'last balance {date}, {days} days ago', {'date': f[1], 'days': f[2]})),
+  (RegExp(r'^no bank balance recorded yet$'), (c, f) => inText(c, 'no bank balance recorded yet')),
+  (
+    RegExp(r'^(\d+) imported(?:, (\d+) not in the bank)?(?:, (\d+) short)?$'),
+    (c, f) => [
+      inFormat(c, '{count} imported', {'count': f[1]}),
+      if (f[2] != null) inFormat(c, '{count} not in the bank', {'count': f[2]}),
+      if (f[3] != null) inFormat(c, '{count} short', {'count': f[3]}),
+    ].join(', '),
+  ),
+  (RegExp(r'^none imported$'), (c, f) => inText(c, 'none imported')),
+  (
+    RegExp(r'^(\d+) not matched yet(?:, (\d+) older than (\d+) days)?$'),
+    (c, f) => [
+      inFormat(c, '{count} not matched yet', {'count': f[1]}),
+      if (f[2] != null) inFormat(c, '{count} older than {days} days', {'count': f[2], 'days': f[3]}),
+    ].join(', '),
+  ),
+  (RegExp(r'^all matched$'), (c, f) => inText(c, 'all matched')),
+  (RegExp(r'^no statement lines yet$'), (c, f) => inText(c, 'no statement lines yet')),
+  (RegExp(r'^(\d+) open, (\d+) past the limit$'), (c, f) => inFormat(c, '{count} open, {late} past the limit', {'count': f[1], 'late': f[2]})),
+  (RegExp(r'^none open$'), (c, f) => inText(c, 'none open')),
+  (RegExp(r'^1 gap against the statements$'), (c, f) => inText(c, '1 gap against the statements')),
+  (RegExp(r'^(\d+) gaps against the statements$'), (c, f) => inFormat(c, '{count} gaps against the statements', {'count': f[1]})),
+  (RegExp(r'^no gaps$'), (c, f) => inText(c, 'no gaps')),
+  (RegExp(r'^nothing deducted yet$'), (c, f) => inText(c, 'nothing deducted yet')),
+  (RegExp(r'^1 SKU losing money in (\S+)$'), (c, f) => inFormat(c, '1 SKU losing money in {month}', {'month': f[1]})),
+  (RegExp(r'^(\d+) SKUs losing money in (\S+)$'), (c, f) => inFormat(c, '{count} SKUs losing money in {month}', {'count': f[1], 'month': f[2]})),
+  (RegExp(r'^no marketplace orders$'), (c, f) => inText(c, 'no marketplace orders')),
+  (
+    RegExp(r'^last valued (\S+) at (\S+?)(?:, (\S+) (more|less) on hand now)?$'),
+    (c, f) => [
+      inFormat(c, 'last valued {date} at {value}', {'date': f[1], 'value': f[2]}),
+      if (f[4] == 'more') inFormat(c, '{amount} more on hand now', {'amount': f[3]}),
+      if (f[4] == 'less') inFormat(c, '{amount} less on hand now', {'amount': f[3]}),
+    ].join(', '),
+  ),
+  (RegExp(r'^never valued; say "value inventory"$'), (c, f) => inText(c, 'never valued; say "value inventory"')),
+  (RegExp(r'^(\d+) open, (\d+) high$'), (c, f) => inFormat(c, '{count} open, {high} high', {'count': f[1], 'high': f[2]})),
+];
+
+String closeDetail(BuildContext context, String english) {
+  for (final (pattern, say) in _rules) {
+    final match = pattern.firstMatch(english);
+    if (match != null) return say(context, [for (var group = 0; group <= match.groupCount; group++) match.group(group)]);
+  }
+  return english;
+}

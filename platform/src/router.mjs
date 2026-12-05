@@ -45,6 +45,7 @@ import { usBrokerageCsvWords } from './us-brokerage-import.mjs';
 import { cpaPackWords } from './us-cpa-pack.mjs';
 import { payrollFileWords } from './us-payroll-files.mjs';
 import { chooseTool, modelConfigured } from './model-adapter.mjs';
+import { withModelBudget } from './model-budget.mjs';
 import { rememberTurn, recentTurns } from './chat-memory.mjs';
 import { logEvalEvent } from './practice.mjs';
 import { modelTools } from './assistant-contract.mjs';
@@ -113,6 +114,8 @@ function money(n) {
 }
 
 const FAILURES = {
+  PDF_UNREADABLE: (r) => r.hint || 'MyCA could not read the pages of that PDF; upload it again or enter the figures by hand.',
+  PDF_TOO_MANY_PAGES: (r) => r.hint || 'That PDF has too many pages to read; upload just the pages you need, or enter the figures by hand.',
   LIVE_CALLS_DISABLED: (r) => r.hint || 'Nothing was sent: government and provider calls are switched off here.',
   TEST_MODE_HELD: (r) => r.hint || 'Test mode: this action has no sandbox, so nothing was sent.',
   INVOICES_HELD: (r) => `${(r.held || []).length === 1 ? '1 invoice is' : `${(r.held || []).length} invoices are`} held back (${(r.held || []).slice(0, 5).join(', ')}); fix them before saving to the portal.`,
@@ -803,6 +806,9 @@ function fmtToolResultCore(name, result, args) {
   if (name === 'change_salary' && result.salary) {
     return `${result.employee.name} is at ${money(result.salary.monthly)} a month from ${result.salary.from}.`;
   }
+  if (name === 'set_payroll_adjustment' && result.employee) {
+    return result.cleared ? `Cleared this month's pay changes for ${result.employee.name} (${result.period}).` : `Saved the pay changes for ${result.employee.name} for ${result.period}. Open the payroll to see the new figures; nothing is posted until you approve it.`;
+  }
   if (name === 'end_employment' && result.employee) {
     return `Recorded that ${result.employee.name} left on ${result.employee.leftOn}.`;
   }
@@ -892,7 +898,8 @@ function fmtToolResultCore(name, result, args) {
   }
   if (name === 'deadlines') {
     const next = (d.deadlines || []).slice().sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate))).slice(0, 8);
-    return next.map((x) => `${x.returnType} ${x.period} due ${x.dueDate} (${x.level || x.escalation || ''})`).join('\n') || 'No deadlines.';
+    const law = [...new Set((d.deadlines || []).map((x) => x.lawNote).filter(Boolean))].map((text) => `Check: ${text}`);
+    return [...next.map((x) => `${x.returnType} ${x.period} due ${x.dueDate} (${x.level || x.escalation || ''})`), ...law].join('\n') || 'No deadlines.';
   }
   if (name === 'audit_books') {
     if (!d.summary) return result.error || JSON.stringify(d);
@@ -1220,6 +1227,9 @@ async function chatCore(state, message, how = {}) {
         const chosenResult = await runTool(state, modelPlan.name, { ...modelPlan.args, actorId: 'assistant' });
         return { reply: fmtToolResult(modelPlan.name, chosenResult, modelPlan.args), tools: [{ name: modelPlan.name, result: chosenResult }], viaModel: true };
       }
+      if (chosen.error === 'MODEL_BUDGET_EXCEEDED') {
+        return { reply: 'The assistant has used its allowance for today, so it cannot work out free-form requests until tomorrow. Everything else still works: the screens, and plain commands like "invoice Kiran Stores 50000 GST 18%", "paid 12000 rent" or "who owes me?".', tools: [], blocked: true };
+      }
       if (chosen.error === 'MODEL_UNOFFERED_TOOL') {
         return { reply: 'I did not match that to anything I can do from a message, so nothing was recorded.', tools: [], blocked: true, viaModel: true };
       }
@@ -1252,7 +1262,7 @@ export function discardPending(state) {
 
 export async function chat(state, said, { lang } = {}) {
   const message = redactTinsFor(setCurrentCountry(state), said);
-  const out = await throughLanguage(message, async (english, how) => spoken(await chatCore(state, english, how)), { lang });
+  const out = await withModelBudget(state, () => throughLanguage(message, async (english, how) => spoken(await chatCore(state, english, how)), { lang }));
   rememberTurn(state, message, out.reply);
   logEvalEvent(state, { input: message, toolName: out.tools?.[0]?.name || out.preview?.tool || out.pending?.name || out.pending?.tool || '', outcome: out.blocked ? 'blocked' : out.awaitingConfirmation || out.pending ? 'held' : out.tools?.length ? 'ran' : 'answered', viaModel: Boolean(out.viaModel), blocked: Boolean(out.blocked), reply: out.reply });
   return out;

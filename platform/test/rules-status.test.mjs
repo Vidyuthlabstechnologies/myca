@@ -4,6 +4,9 @@ import { createState } from '../src/store.mjs';
 import { runTool } from '../src/tools.mjs';
 import { chat } from '../src/router.mjs';
 import { rulesStatus, rulesStatusWords } from '../src/rules-status.mjs';
+import { rules } from '../src/sprint-load.mjs';
+
+const approvedInIndia = () => rules.RULES.filter((record) => !/^(us|gb|my|ae)\./.test(record.id) && record.attestations.some((a) => a.verdict === 'verified')).length;
 
 test('the rules status lists every Indian family with what is in force, what ends soon, and that nothing is attested yet', async () => {
   const state = createState();
@@ -15,7 +18,7 @@ test('the rules status lists every Indian family with what is in force, what end
   assert.deepEqual(d.families.map((f) => f.key), ['gst', 'tds', 'income-tax', 'audit-threshold', 'msme', 'due-date', 'holiday', 'payroll', 'professional-tax']);
   assert.equal(d.totals.records, d.families.reduce((sum, f) => sum + f.records, 0));
   assert.ok(d.totals.records >= 160, `${d.totals.records} records`);
-  assert.equal(d.totals.attested, 0);
+  assert.equal(d.totals.attested, approvedInIndia());
   const holidays = d.families.find((f) => f.key === 'holiday');
   assert.equal(holidays.coveredUntil, '2026-12-31');
   assert.deepEqual(holidays.ending, [], 'the 2027 calendar follows on 2027-01-01');
@@ -26,10 +29,10 @@ test('the rules status lists every Indian family with what is in force, what end
   assert.ok(gst.watch.length >= 1);
   const pt = d.families.find((f) => f.key === 'professional-tax');
   assert.ok(pt.ids >= 14, `${pt.ids} states`);
-  assert.match(d.notes[0], /No rule has been reviewed by your CA yet/);
+  if (!approvedInIndia()) assert.match(d.notes.join(' '), /No rule has been reviewed by your CA yet/);
   assert.doesNotMatch(d.notes.join(' '), /Gazetted holiday calendar/);
   const words = rulesStatusWords(d);
-  assert.match(words, /dated statutory records for India as of 2026-10-13; 0 reviewed by your CA\./);
+  assert.match(words, new RegExp(`dated statutory records for India as of 2026-10-13; ${approvedInIndia()} reviewed by your CA\\.`));
   assert.doesNotMatch(words, /Gazetted holiday calendar[^.]*needs attention/);
   const october2027 = rulesStatus(state, { asOf: '2027-10-13' }).data;
   const ending2027 = october2027.families.find((f) => f.key === 'holiday');

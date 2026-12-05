@@ -1,6 +1,7 @@
 import { csvRows } from './text-safe.mjs';
 import { isReturnPeriod } from './return-period.mjs';
 import { salaryPrivate } from './employees.mjs';
+import { lawNotices } from './payroll.mjs';
 
 const rupee = (p) => Math.round(Number(p || 0) / 100);
 const toRupees = (p) => Number(p || 0) / 100;
@@ -29,8 +30,8 @@ export function pfEcr(state, requested) {
   const rows = [];
   const missing = [];
   for (const row of run.rows) {
-    if (!row.pfWagesPaise) continue;
     const employee = employeeOf(state, row.employeeId);
+    if (!row.pfWagesPaise && !(employee.pfMember && (row.paidDays ?? row.daysWorked) === 0)) continue;
     if (!employee.uan) missing.push(row.name);
     rows.push({
       uan: employee.uan || '',
@@ -42,7 +43,7 @@ export function pfEcr(state, requested) {
       epfContribution: rupee(row.pfEmployeePaise),
       epsContribution: rupee(row.epsPaise),
       epfEpsDifference: rupee(row.pfEmployerPaise + row.epsPaise) - rupee(row.epsPaise),
-      ncpDays: row.daysInMonth - row.daysWorked,
+      ncpDays: row.daysInMonth - (row.paidDays ?? row.daysWorked),
       refundOfAdvances: 0,
     });
   }
@@ -61,7 +62,7 @@ export function pfEcr(state, requested) {
       missingUan: missing,
       fileName: `ECR_${gstin || 'books'}_${period}.txt`,
       text,
-      caveat: 'ECR 2.0 layout: UAN, member name, gross wages, EPF wages, EPS wages, EDLI wages, EPF contribution, EPS contribution, EPF-EPS difference, NCP days, refund of advances, separated by #~#. Amounts are whole rupees as the portal expects; the books keep paise. A member without a UAN cannot be uploaded; add it on the employee.',
+      caveat: [...lawNotices(period, true), 'ECR 2.0 layout: UAN, member name, gross wages, EPF wages, EPS wages, EDLI wages, EPF contribution, EPS contribution, EPF-EPS difference, NCP days, refund of advances, separated by #~#. Amounts are whole rupees as the portal expects; the books keep paise. A member without a UAN cannot be uploaded; add it on the employee.'].join(' '),
     },
   };
 }
@@ -116,11 +117,11 @@ export function esiReturn(state, requested) {
     rows.push({
       ipNumber: employee.esiNumber || '',
       name: row.name,
-      daysWorked: row.daysWorked,
+      daysWorked: row.paidDays ?? row.daysWorked,
       wages: rupee(row.grossPaise),
       employeeContribution: toRupees(row.esiEmployeePaise),
       employerContribution: toRupees(row.esiEmployerPaise),
-      reasonCode: row.daysWorked === 0 ? '0' : '',
+      reasonCode: (row.paidDays ?? row.daysWorked) === 0 ? '0' : '',
       lastWorkingDay: employee.leftOn && employee.leftOn.startsWith(period) ? employee.leftOn : '',
     });
   }

@@ -40,7 +40,17 @@ class _ExpenseScreenState extends State<ExpenseScreen> with ProposalFlow {
   MycaApi get api => AppScope.of(context).api;
 
   @override
-  Future<void> onPosted() => AppScope.of(context).refresh();
+  Future<void> onPosted() {
+    setState(() {
+      for (final field in [_what, _payee, _amount, _rate]) {
+        field.clear();
+      }
+      _tds.reset();
+      _head = widget.head;
+      _lastArgs = null;
+    });
+    return AppScope.of(context).refresh();
+  }
 
   @override
   void onThreadChanged() {

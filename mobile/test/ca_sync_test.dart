@@ -109,4 +109,19 @@ void main() {
       expect(find.text('WHAT YOUR ACCOUNTANT SEES'), findsNothing);
     },
   );
+
+  testWidgets('a People list that could not load can be tried again on the same screen', (tester) async {
+    final cloud = FakeCloud();
+    final state = await hostedAs(cloud, 'owner');
+    await tester.pumpWidget(MycaApp(state: state));
+    await tester.pumpAndSettle();
+    cloud.membersFailures = 1;
+    await openPeople(tester);
+    expect(find.byKey(const Key('load-failed')), findsOneWidget);
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('load-failed')), findsNothing);
+    expect(find.text('IN THIS BUSINESS'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }
