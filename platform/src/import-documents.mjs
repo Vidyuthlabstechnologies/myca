@@ -30,11 +30,26 @@ export function referenceImportContent(state, name, args = {}) {
   return { ...rest, documentSha256: documentsOf(state).put(content).sha256 };
 }
 
+export const HOSTED_IMPORT_ROWS = 5000;
+export const HOSTED_IMPORT_XML_LINES = 60000;
+
+function linesIn(text) {
+  let count = 1;
+  for (let at = text.indexOf('\n'); at !== -1; at = text.indexOf('\n', at + 1)) count += 1;
+  return count;
+}
+
+export function importTooLong(name, content) {
+  if (process.env.MYCA_HOSTED !== '1' || typeof content !== 'string') return false;
+  return linesIn(content) > (IMPORT_CONTENT_ARG[name] === 'xml' ? HOSTED_IMPORT_XML_LINES : HOSTED_IMPORT_ROWS);
+}
+
 export function resolveImportContent(state, name, args = {}) {
   if (!isImport(name) || args.documentSha256 == null) return { ok: true, args };
   if (!isSha256(args.documentSha256)) return { ok: false, error: 'INVALID_SHA256' };
   const read = documentsOf(state).readVerified(args.documentSha256);
   if (!read.ok) return { ok: false, error: read.error };
+  if (importTooLong(name, read.content)) return { ok: false, error: 'FILE_TOO_LONG_SPLIT_BY_MONTH' };
   const { documentSha256, ...rest } = args;
   return { ok: true, args: { ...rest, [IMPORT_CONTENT_ARG[name]]: read.content } };
 }
