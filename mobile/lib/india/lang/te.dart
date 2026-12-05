@@ -2409,4 +2409,10 @@ const telugu = <String, String>{
   'Say "paid salaries" once they are': 'జీతాలు చెల్లించాక "జీతాలు ఇచ్చాను" అని చెప్పండి',
   '1 employee': '1 ఉద్యోగి',
   '{n} employees': '{n} ఉద్యోగులు',
+  'Input credit of {amount} on {inum} cannot be claimed': '{inum} పై {amount} ఇన్‌పుట్ క్రెడిట్ క్లెయిమ్ చేయలేరు',
+  'Reverse {amount} of credit on {inum}': '{inum} పై {amount} క్రెడిట్‌ను రివర్స్ చేయండి',
+  '{inum} is booked but absent from GSTR-2B': '{inum} బుక్ అయింది కానీ GSTR-2Bలో లేదు',
+  '{inum} differs from GSTR-2B': '{inum} GSTR-2Bతో సరిపోలడం లేదు',
+  '{supplier} {bill} is past the MSMED pay-by date': '{supplier} {bill} MSMED చెల్లింపు తేదీ దాటిపోయింది',
+  'The ledger checksum chain is broken': 'లెడ్జర్ చెక్‌సమ్ గొలుసు తెగిపోయింది',
 };

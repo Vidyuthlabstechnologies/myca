@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:myca/main.dart' as app;
+import 'package:myca/widgets.dart' show RowCard;
 
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -153,6 +154,49 @@ void main() {
     }
     expect(find.text('New entry'), findsWidgets, reason: 'the walk should reach the home screen');
     await shot(tester, 'home');
+
+    if (mode == 'tools' || mode == 'tools-small') {
+      Future<void> top() async {
+        for (var i = 0; i < 8; i++) {
+          if (find.byType(Scrollable).evaluate().isEmpty) break;
+          await tester.drag(find.byType(Scrollable).first, const Offset(0, 800));
+          await tester.pump(const Duration(milliseconds: 150));
+        }
+        await settle(tester, 1);
+      }
+
+      Future<void> openAndShoot(Finder target, String name) async {
+        await tester.ensureVisible(target);
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(target, warnIfMissed: false);
+        await settle(tester, 3);
+        await shot(tester, name);
+        final inner = find.byType(ListTile).evaluate().isNotEmpty
+            ? find.byType(ListTile).first
+            : (find.byType(RowCard).evaluate().isNotEmpty ? find.byType(RowCard).first : null);
+        if (inner != null) {
+          await tester.ensureVisible(inner);
+          await tester.tap(inner, warnIfMissed: false);
+          await settle(tester, 3);
+          await shot(tester, '$name-sub');
+          await back(tester);
+        }
+        await back(tester);
+        await settle(tester, 1);
+      }
+
+      final taxes = find.byWidgetPredicate((w) => w is Text && RegExp(r'\d+ .*waiting', caseSensitive: false).hasMatch(w.data ?? ''));
+      if (taxes.evaluate().isNotEmpty) await openAndShoot(taxes.first, 'tools-taxes');
+      await top();
+      final count = find.byType(RowCard).evaluate().length;
+      for (var i = 0; i < count && clock.elapsed < const Duration(minutes: 20); i++) {
+        final rows = find.byType(RowCard);
+        if (rows.evaluate().length <= i) break;
+        await openAndShoot(rows.at(i), 'tools-row-$i');
+        await top();
+      }
+      return;
+    }
 
     if (mode == 'hindi-dark') {
       await switchToHindi(tester);

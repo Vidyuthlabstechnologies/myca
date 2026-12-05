@@ -370,4 +370,10 @@ const hiTaxes = <String, String>{
   'Say "paid salaries" once they are': 'चुकाने के बाद "सैलरी दे दी" कहें',
   '1 employee': '1 कर्मचारी',
   '{n} employees': '{n} कर्मचारी',
+  'Input credit of {amount} on {inum} cannot be claimed': '{inum} पर {amount} का इनपुट क्रेडिट क्लेम नहीं किया जा सकता',
+  'Reverse {amount} of credit on {inum}': '{inum} पर {amount} का क्रेडिट रिवर्स करें',
+  '{inum} is booked but absent from GSTR-2B': '{inum} बुक है पर GSTR-2B में नहीं है',
+  '{inum} differs from GSTR-2B': '{inum} GSTR-2B से मेल नहीं खाता',
+  '{supplier} {bill} is past the MSMED pay-by date': '{supplier} {bill} MSMED की भुगतान तारीख़ से आगे निकल गया',
+  'The ledger checksum chain is broken': 'लेजर की चेकसम श्रृंखला टूटी हुई है',
 };

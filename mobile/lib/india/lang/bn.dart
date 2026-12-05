@@ -2185,4 +2185,10 @@ const bengali = <String, String>{
   'Say "paid salaries" once they are': 'বেতন দেওয়ার পর "বেতন দিয়েছি" বলুন',
   '1 employee': '1 কর্মচারী',
   '{n} employees': '{n} জন কর্মচারী',
+  'Input credit of {amount} on {inum} cannot be claimed': '{inum}-এর {amount} ইনপুট ক্রেডিট দাবি করা যাবে না',
+  'Reverse {amount} of credit on {inum}': '{inum}-এর {amount} ক্রেডিট রিভার্স করুন',
+  '{inum} is booked but absent from GSTR-2B': '{inum} বুক করা আছে কিন্তু GSTR-2B-তে নেই',
+  '{inum} differs from GSTR-2B': '{inum} GSTR-2B-র সঙ্গে মেলে না',
+  '{supplier} {bill} is past the MSMED pay-by date': '{supplier} {bill} MSMED-এর পরিশোধের তারিখ পেরিয়ে গেছে',
+  'The ledger checksum chain is broken': 'লেজারের চেকসাম শৃঙ্খল ভাঙা',
 };

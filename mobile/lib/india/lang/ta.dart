@@ -2409,4 +2409,10 @@ const tamil = <String, String>{
   'Say "paid salaries" once they are': 'சம்பளம் கொடுத்ததும் "சம்பளம் கொடுத்தேன்" என்று சொல்லுங்கள்',
   '1 employee': '1 ஊழியர்',
   '{n} employees': '{n} ஊழியர்கள்',
+  'Input credit of {amount} on {inum} cannot be claimed': '{inum} மீதான {amount} உள்ளீட்டு வரிக் கடன் கோர முடியாது',
+  'Reverse {amount} of credit on {inum}': '{inum} மீதான {amount} கடனை ரிவர்ஸ் செய்யுங்கள்',
+  '{inum} is booked but absent from GSTR-2B': '{inum} பதிவாகியுள்ளது, ஆனால் GSTR-2B-ல் இல்லை',
+  '{inum} differs from GSTR-2B': '{inum} GSTR-2B உடன் பொருந்தவில்லை',
+  '{supplier} {bill} is past the MSMED pay-by date': '{supplier} {bill} MSMED செலுத்த வேண்டிய தேதியைத் தாண்டிவிட்டது',
+  'The ledger checksum chain is broken': 'லெட்ஜரின் செக்சம் சங்கிலி உடைந்துள்ளது',
 };
