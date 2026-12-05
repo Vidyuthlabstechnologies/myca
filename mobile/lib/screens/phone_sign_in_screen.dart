@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../api/myca_api.dart';
+import '../app_config.dart';
 import '../app_state.dart';
 import '../brand.dart';
 import '../cloud/cloud_session.dart';
@@ -104,6 +105,14 @@ class _PhoneSignInScreenState extends State<PhoneSignInScreen> with SecureWindow
     return _run(() async {
       await state.cloud!.requestCode(phone);
       _code.clear();
+    });
+  }
+
+  Future<void> _guest() {
+    final state = AppScope.of(context);
+    return _run(() async {
+      await state.cloud!.signInAsGuest();
+      await state.refresh();
     });
   }
 
@@ -336,6 +345,14 @@ class _PhoneSignInScreenState extends State<PhoneSignInScreen> with SecureWindow
                       ),
                       onSubmitted: (_) => _verify(),
                     ),
+                  if (guestTestBuild && state.edition == 'IN' && !awaitingCode && !secondStep) ...[
+                    const SizedBox(height: 16),
+                    TextButton(
+                      key: const Key('signIn.guest'),
+                      onPressed: _busy ? null : _guest,
+                      child: const Text('Continue without signing in (test build)'),
+                    ),
+                  ],
                   if (_error.isNotEmpty) ...[
                     const SizedBox(height: 12),
                     Text(
