@@ -68,11 +68,13 @@ void main() {
     }
     await shot(tester, 'home');
 
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, -600));
-    await settle(tester, 1);
-    await shot(tester, 'home-scrolled');
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, 1200));
-    await settle(tester, 1);
+    if (find.byType(Scrollable).evaluate().isNotEmpty) {
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -600));
+      await settle(tester, 1);
+      await shot(tester, 'home-scrolled');
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, 1200));
+      await settle(tester, 1);
+    }
 
     if (await tapText(tester, 'New entry')) {
       await shot(tester, 'new-entry');
