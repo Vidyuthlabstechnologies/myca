@@ -107,6 +107,7 @@ export const REMOTE_QUERY_TOOLS = new Set([
   'gst_payable',
   'list_gst_payments',
   'gstr9_draft',
+  'composition_return',
   'export_gstr1_quarter',
   'export_iff',
   'list_year_closings',

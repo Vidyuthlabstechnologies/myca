@@ -1,3 +1,4 @@
+import { compositionReturn } from './composition.mjs';
 import { usBrokerageCsv } from './us-brokerage-import.mjs';
 import { usRefundBoost } from './us-refund-boost.mjs';
 import { usStateTax } from './us-state-tax.mjs';
@@ -1252,6 +1253,13 @@ export const TOOLS = [
     description: 'A draft of the annual return for a financial year from the twelve monthly figures: outward supplies and tax by head (table 4 and 5 where known), credit and debit notes, input credit availed by head (table 6), reversals (table 7), GSTR-2B against credit availed (table 8 where 2B was added), tax paid in cash and by credit (table 9), and the HSN summary (table 17). One draft per GSTIN: give gstin for a registration other than the principal one. Read-only; files nothing.',
     args: ['fy', 'gstin'],
     run: (state, args = {}) => gstr9Draft(state, args),
+  },
+  {
+    name: 'composition_return',
+    title: 'Composition dealer CMP-08',
+    description: 'For a composition dealer, the quarterly CMP-08 figures for the quarter holding the given month: turnover (net of credit notes) and the tax at the composition rate (1% trader or manufacturer, 5% restaurant, 6% other), split central and State. A composition dealer files CMP-08 each quarter and GSTR-4 once a year, not GSTR-1 or GSTR-3B.',
+    args: ['period', 'category', 'gstin'],
+    run: (state, args = {}) => compositionReturn(state, args),
   },
   {
     name: 'gst_payable',

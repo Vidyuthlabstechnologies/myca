@@ -568,6 +568,11 @@ export const TAX_TOOL_SCHEMAS = {
     additionalProperties: false,
     properties: { asOf: { type: 'string', pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' } },
   },
+  composition_return: {
+    type: 'object',
+    additionalProperties: false,
+    properties: { period: { type: 'string', pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$' }, category: { type: 'string', enum: ['trader', 'manufacturer', 'restaurant', 'services'] }, gstin: REGISTRATION_ARG },
+  },
   gstr9_draft: {
     type: 'object',
     additionalProperties: false,
