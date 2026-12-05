@@ -51,20 +51,52 @@ void main() {
     await settle(tester, 4);
     await shot(tester, 'first-screen');
 
-    await tapText(tester, 'Get started');
-    await shot(tester, 'after-get-started');
+    const phone = String.fromEnvironment('MYCA_WALK_PHONE', defaultValue: '+919000000001');
+    const code = String.fromEnvironment('MYCA_WALK_CODE', defaultValue: '246810');
 
-    for (var i = 0; i < 4; i++) {
-      if (await tapText(tester, 'Skip for now')) continue;
-      final fields = find.byType(TextField);
-      if (fields.evaluate().isNotEmpty && find.text('Continue').evaluate().isNotEmpty) {
-        await tester.enterText(fields.first, 'Emulator Traders');
-        await settle(tester, 1);
-        await shot(tester, 'setup-filled');
+    Future<bool> fill(String label, String value) async {
+      final field = find.widgetWithText(TextField, label);
+      if (field.evaluate().isEmpty) return false;
+      await tester.enterText(field.first, value);
+      await settle(tester, 1);
+      return true;
+    }
+
+    for (var step = 0; step < 30; step++) {
+      if (find.text('New entry').evaluate().isNotEmpty) break;
+      await shot(tester, 'onboarding-$step');
+      if (await tapText(tester, 'Get started')) continue;
+      if (await fill('Mobile number', phone)) {
+        await tapText(tester, 'Send code');
+        continue;
+      }
+      if (await fill('Code', code)) {
+        await tapText(tester, 'Sign in');
+        continue;
+      }
+      if (find.text('I agree').evaluate().isNotEmpty) {
+        for (final box in find.byType(CheckboxListTile).evaluate().toList()) {
+          final tile = find.byWidget(box.widget).first;
+          await tester.ensureVisible(tile);
+          await tester.tap(tile, warnIfMissed: false);
+          await settle(tester, 1);
+        }
+        await tester.ensureVisible(find.text('I agree'));
+        await tapText(tester, 'I agree');
+        continue;
+      }
+      if (await fill('Your name', 'Asha')) {
         await tapText(tester, 'Continue');
         continue;
       }
-      break;
+      if (await fill('Business name', 'Emulator Traders')) {
+        await tapText(tester, 'Continue');
+        continue;
+      }
+      if (await tapText(tester, 'Starting fresh')) continue;
+      if (await tapText(tester, 'Skip for now')) continue;
+      if (await tapText(tester, 'Continue')) continue;
+      await settle(tester, 3);
     }
     await shot(tester, 'home');
 

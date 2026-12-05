@@ -21,9 +21,20 @@ jobs:
     name: Walk the India app on an emulator and keep screenshots
     runs-on: ${{ vars.MYCA_CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
       API_LEVEL: ${{ inputs.api_level || '34' }}
-      MYCA_API_TOKEN: emulator-walk-token-0123456789-abcdefghij
       MYCA_SHOT_DIR: ${{ github.workspace }}/emulator-shots
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -63,17 +74,18 @@ jobs:
           echo "no" | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n walk -k "system-images;android-${API_LEVEL};google_apis;x86_64" -d pixel_6 --force
           echo "$SDK/emulator" >> "$GITHUB_PATH"
           echo "$SDK/platform-tools" >> "$GITHUB_PATH"
-      - name: Start the local API on the runner
+      - name: Start the sandbox API on the runner
         shell: bash
-        working-directory: platform
         run: |
           set -euo pipefail
-          MYCA_TOKEN_IN_PAGE=0 PORT=4780 nohup node src/server.mjs > "$RUNNER_TEMP/api.log" 2>&1 &
-          for i in $(seq 1 30); do
-            if curl -fs http://127.0.0.1:4780/api/health > /dev/null 2>&1 || curl -s -o /dev/null http://127.0.0.1:4780/; then break; fi
-            sleep 1
+          (cd cloud && npm ci --omit=dev --ignore-scripts)
+          MYCA_DATABASE_URL=postgres://postgres@127.0.0.1:5432/myca_walk PORT=8080 nohup node scripts/sandbox-server.mjs --public-url=http://127.0.0.1:8080 --port=8080 > "$RUNNER_TEMP/api.log" 2>&1 &
+          for i in $(seq 1 60); do
+            if grep -q "is running" "$RUNNER_TEMP/api.log"; then break; fi
+            sleep 2
           done
-          tail -5 "$RUNNER_TEMP/api.log"
+          tail -20 "$RUNNER_TEMP/api.log"
+          grep -q "is running" "$RUNNER_TEMP/api.log"
       - name: Fetch app packages
         shell: bash
         working-directory: mobile
@@ -96,7 +108,7 @@ jobs:
             exit 1
           fi
           adb shell input keyevent 82
-          adb reverse tcp:4780 tcp:4780
+          adb reverse tcp:8080 tcp:8080
           adb devices
       - name: Walk the app and take screenshots
         timeout-minutes: 20
@@ -109,8 +121,7 @@ jobs:
             --target=integration_test/india_walk_test.dart \
             --flavor india \
             -d emulator-5554 \
-            --dart-define=MYCA_API_URL=http://127.0.0.1:4780 \
-            --dart-define=MYCA_API_TOKEN="$MYCA_API_TOKEN"
+            --dart-define=MYCA_CLOUD_URL=http://127.0.0.1:8080/in
       - name: Keep the screenshots
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
