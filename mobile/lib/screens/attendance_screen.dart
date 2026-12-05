@@ -23,13 +23,7 @@ class AttendanceScreen extends StatefulWidget {
   State<AttendanceScreen> createState() => _AttendanceScreenState();
 }
 
-const _statuses = <(String, String)>[
-  ('absent', 'Absent (loss of pay)'),
-  ('half', 'Half day (half loss of pay)'),
-  ('leave', 'Paid leave'),
-  ('off', 'Weekly off'),
-  ('clear', 'Present (remove marks)'),
-];
+const _statuses = ['absent', 'half', 'leave', 'off', 'clear'];
 
 class _AttendanceScreenState extends State<AttendanceScreen> with ProposalFlow {
   Future<List<Map<String, Object?>>?>? _rows;
@@ -72,10 +66,16 @@ class _AttendanceScreenState extends State<AttendanceScreen> with ProposalFlow {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
               child: Text(inFormat(context, '{name}: mark days as', {'name': '${row['name']}'}), style: Theme.of(context).textTheme.titleLarge),
             ),
-            for (final (code, label) in _statuses)
+            for (final code in _statuses)
               ListTile(
                 key: Key('attendance-$code'),
-                title: Text(inText(context, label)),
+                title: Text(switch (code) {
+                  'absent' => inText(context, 'Absent (loss of pay)'),
+                  'half' => inText(context, 'Half day (half loss of pay)'),
+                  'leave' => inText(context, 'Paid leave'),
+                  'off' => inText(context, 'Weekly off'),
+                  _ => inText(context, 'Present (remove marks)'),
+                }),
                 onTap: () => Navigator.of(sheet).pop(code),
               ),
           ],
