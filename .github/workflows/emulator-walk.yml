@@ -57,6 +57,9 @@ jobs:
           SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
           yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$SDK/cmdline-tools/latest/bin/sdkmanager" "emulator" "platform-tools" "system-images;android-${API_LEVEL};google_apis;x86_64" > /dev/null
+          mkdir -p "$HOME/.android/avd"
+          echo "ANDROID_AVD_HOME=$HOME/.android/avd" >> "$GITHUB_ENV"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
           echo "no" | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n walk -k "system-images;android-${API_LEVEL};google_apis;x86_64" -d pixel_6 --force
           echo "$SDK/emulator" >> "$GITHUB_PATH"
           echo "$SDK/platform-tools" >> "$GITHUB_PATH"
@@ -79,6 +82,7 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
+          emulator -list-avds
           ls -l /dev/kvm || echo "no /dev/kvm on this runner"
           nohup emulator -avd walk -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -accel on > "$RUNNER_TEMP/emulator.log" 2>&1 &
           booted=0
