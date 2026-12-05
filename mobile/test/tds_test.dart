@@ -50,7 +50,9 @@ void main() {
       final api = FakeMycaApi(signedIn: true);
       await openTaxesTds(tester, api);
       final setup = find.text('Deduct TDS on bills');
+      await tester.pumpAndSettle();
       await tester.ensureVisible(setup);
+      await tester.pumpAndSettle();
       await tester.tap(setup);
       await tester.pumpAndSettle();
       await tester.enterText(

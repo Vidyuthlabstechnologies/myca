@@ -1,4 +1,4 @@
-import { rule } from '../../statutory-rules/src/index.mjs';
+import { pendingFor, rule } from '../../statutory-rules/src/index.mjs';
 import { daysUntil, escalationLevel, fyOf } from './calendar.mjs';
 import { dueDateFor } from './due-dates.mjs';
 
@@ -58,7 +58,7 @@ export function auditRequired(profile, fyStart) {
 }
 
 function gstr9Required(profile, fyStart) {
-  if (!profile.hasGst) return false;
+  if (!profile.hasGst || profile.composition) return false;
   const found = rule('gst.gstr9.exemption-threshold', fyStart);
   if (!found.ok) return true;
   return profile.turnover * PAISE > found.value;
@@ -68,7 +68,8 @@ export function profileOf(raw) {
   const turnover = Number(raw.turnover) || 0;
   const entity = String(raw.entity || '').trim().toLowerCase();
   const hasGst = truthy(raw.gst);
-  const gstQuarterly = hasGst && truthy(raw.qrmp);
+  const composition = hasGst && truthy(raw.composition);
+  const gstQuarterly = hasGst && !composition && truthy(raw.qrmp);
   const profile = {
     clientId: String(raw.clientId).trim(),
     name: String(raw.name || '').trim(),
@@ -80,7 +81,8 @@ export function profileOf(raw) {
     cashReceiptsPercent: percent(raw.cashReceiptsPercent),
     cashPaymentsPercent: percent(raw.cashPaymentsPercent),
     hasGst,
-    gstMonthly: hasGst && !gstQuarterly,
+    composition,
+    gstMonthly: hasGst && !composition && !gstQuarterly,
     gstQuarterly,
     gstTdsDeductor: truthy(raw.gstTds),
     tdsDeductor: truthy(raw.tdsDeductor),
@@ -122,12 +124,18 @@ function quarterlySpecs(profile) {
     specs.push({ returnType: 'GSTR-1', label: 'GSTR-1 QRMP', rule: 'due-date.gst.gstr-1.quarterly' });
     specs.push({ returnType: 'GSTR-3B', label: 'GSTR-3B QRMP', rule: 'due-date.gst.gstr-3b.quarterly', byState: true });
   }
+  if (profile.composition) specs.push({ returnType: 'CMP-08', label: 'CMP-08 (composition, quarterly tax)', rule: 'due-date.gst.cmp-08' });
   if (profile.tdsDeductor) specs.push({ returnType: 'TDS_QUARTERLY', label: 'TDS statement', rule: 'due-date.tds.statement' });
   return specs;
 }
 
 function row(profile, spec, period, due, extra = {}) {
   return { clientId: profile.clientId, returnType: spec.returnType, returnLabel: spec.label, period, dueDate: due, ...extra };
+}
+
+function lawNote(ruleId, periodEnd) {
+  const waiting = pendingFor(ruleId, periodEnd);
+  return waiting.length ? { lawNote: waiting.map((change) => change.notice).join(' ') } : {};
 }
 
 function resolve(spec, periodEnd, profile) {
@@ -155,13 +163,13 @@ export function listDeadlines({ clients, months }) {
     for (const { ym, month, end } of periodEnds) {
       for (const spec of monthlySpecs(profile)) {
         const due = resolve(spec, end, profile);
-        if (due.dueDate && inWindow(due.dueDate)) out.push(row(profile, spec, ym, due.dueDate));
+        if (due.dueDate && inWindow(due.dueDate)) out.push(row(profile, spec, ym, due.dueDate, lawNote(spec.rule, end)));
       }
       if (QUARTER_OF_END_MONTH[month]) {
         const period = `Q${QUARTER_OF_END_MONTH[month]} ${fyOf(ym)}`;
         for (const spec of quarterlySpecs(profile)) {
           const due = resolve(spec, end, profile);
-          if (due.dueDate && inWindow(due.dueDate)) out.push(row(profile, spec, period, due.dueDate, due.stateAssumed ? { stateAssumed: true } : {}));
+          if (due.dueDate && inWindow(due.dueDate)) out.push(row(profile, spec, period, due.dueDate, { ...(due.stateAssumed ? { stateAssumed: true } : {}), ...lawNote(spec.rule, end) }));
         }
       }
       if (month !== 3) continue;
@@ -169,7 +177,11 @@ export function listDeadlines({ clients, months }) {
       const fy = `FY ${fyOf(ym)}`;
       const itr = itrCategory(profile, fyStart);
       const itrDue = dueDateFor({ rule: itr.rule, periodEnd: end });
-      if (itrDue.dueDate && inWindow(itrDue.dueDate)) out.push(row(profile, { returnType: 'ITR', label: itr.label }, fy, itrDue.dueDate));
+      if (itrDue.dueDate && inWindow(itrDue.dueDate)) out.push(row(profile, { returnType: 'ITR', label: itr.label }, fy, itrDue.dueDate, lawNote(itr.rule, end)));
+      if (profile.composition) {
+        const gstr4 = dueDateFor({ rule: 'due-date.gst.gstr-4', periodEnd: end });
+        if (gstr4.dueDate && inWindow(gstr4.dueDate)) out.push(row(profile, { returnType: 'GSTR-4', label: 'GSTR-4 (composition, yearly)' }, fy, gstr4.dueDate));
+      }
       if (gstr9Required(profile, fyStart)) {
         const gstr9 = dueDateFor({ rule: 'due-date.gst.gstr-9', periodEnd: end });
         if (gstr9.dueDate && inWindow(gstr9.dueDate)) out.push(row(profile, { returnType: 'GSTR-9', label: 'GSTR-9' }, fy, gstr9.dueDate));
@@ -194,6 +206,7 @@ export function returnsFor(profile) {
   const seen = new Map();
   for (const spec of [...monthlySpecs(profile), ...quarterlySpecs(profile)]) seen.set(`${spec.returnType}|${spec.label}`, { code: spec.returnType, label: spec.label });
   seen.set('ITR', { code: 'ITR', label: itrCategory(profile, '2026-04-01').label });
+  if (profile.composition) seen.set('GSTR-4', { code: 'GSTR-4', label: 'GSTR-4 (composition, yearly)' });
   if (gstr9Required(profile, '2026-04-01')) seen.set('GSTR-9', { code: 'GSTR-9', label: 'GSTR-9' });
   if (profile.advanceTax) seen.set('ADVANCE_TAX', { code: 'ADVANCE_TAX', label: 'Advance tax' });
   return [...seen.values()];

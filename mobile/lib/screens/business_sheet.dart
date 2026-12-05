@@ -23,6 +23,7 @@ import 'migration_flow.dart';
 import 'people_screen.dart';
 import 'plan_screen.dart';
 import 'security_screen.dart';
+import '../widgets/glass.dart';
 
 Future<void> showBusinessSheet(BuildContext context, Snapshot snapshot) {
   final navigator = Navigator.of(context);
@@ -31,7 +32,7 @@ Future<void> showBusinessSheet(BuildContext context, Snapshot snapshot) {
   final user = snapshot.activeUser;
   final ae = uaeEdition(context) ? UaeStrings.of(context) : null;
   final aeTrn = '${uaeProfile.value?['trn'] ?? ''}';
-  return showModalBottomSheet<void>(
+  return showMycaSheet<void>(
     context: context,
     isScrollControlled: true,
     builder: (sheet) {
@@ -172,13 +173,9 @@ Future<void> showBusinessSheet(BuildContext context, Snapshot snapshot) {
                     style: text.bodyMedium,
                   ),
                 ),
-                Material(
-                  color: Palette.surface,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(radiusCard),
-                    side: BorderSide(color: Palette.line),
-                  ),
-                  clipBehavior: Clip.antiAlias,
+                GlassSurface(child: Material(
+  color: Colors.transparent,
+  clipBehavior: Clip.antiAlias,
                   child: InkWell(
                     onTap: () {
                       navigator.pop();
@@ -220,7 +217,7 @@ Future<void> showBusinessSheet(BuildContext context, Snapshot snapshot) {
                       ),
                     ),
                   ),
-                ),
+                )),
               const SizedBox(height: 14),
               OutlinedButton(
                 onPressed: () {
@@ -249,15 +246,26 @@ class _BriefSwitch extends StatefulWidget {
 class _BriefSwitchState extends State<_BriefSwitch> {
   bool? _on;
   bool _busy = false;
+  bool _failed = false;
 
   @override
   void initState() {
     super.initState();
-    widget.cloud.weeklyBrief().then((on) {
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final on = await widget.cloud.weeklyBrief();
       if (mounted) setState(() => _on = on);
-    }).catchError((_) {
-      if (mounted) setState(() => _on = false);
-    });
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  void _retry() {
+    setState(() => _failed = false);
+    _load();
   }
 
   Future<void> _set(bool on) async {
@@ -279,13 +287,28 @@ class _BriefSwitchState extends State<_BriefSwitch> {
   @override
   Widget build(BuildContext context) {
     final s = UaeStrings.of(context);
-    return Material(
-      color: Palette.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(radiusCard),
-        side: BorderSide(color: Palette.line),
-      ),
+    if (_failed) {
+      final ae = uaeEdition(context) ? s : null;
+      return GlassSurface(child: Material(
+        color: Colors.transparent,
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+          title: Text(s.mondayBrief, style: Theme.of(context).textTheme.titleMedium),
+          subtitle: Text(ae?.couldNotLoad ?? inText(context, 'Could not load.')),
+          trailing: TextButton(
+            key: const Key('business.brief.retry'),
+            onPressed: _retry,
+            child: Text(ae?.tryAgain ?? inText(context, 'Try again')),
+          ),
+        ),
+      ));
+    }
+    return GlassSurface(child: Material(
+  color: Colors.transparent,
+  clipBehavior: Clip.antiAlias,
       child: SwitchListTile(
+        key: const Key('business.brief'),
         contentPadding: const EdgeInsets.symmetric(horizontal: 14),
         title: Text(
           s.mondayBrief,
@@ -296,7 +319,7 @@ class _BriefSwitchState extends State<_BriefSwitch> {
         activeTrackColor: Palette.ink,
         onChanged: _on == null || _busy ? null : _set,
       ),
-    );
+    ));
   }
 }
 

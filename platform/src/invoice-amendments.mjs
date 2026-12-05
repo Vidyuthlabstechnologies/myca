@@ -1,5 +1,6 @@
 import { createTransfers, TRANSFER_FLAGS, paise } from './ledger.mjs';
 import { gstSplit, hasCess } from './chart.mjs';
+import { exportValue } from './invoice.mjs';
 import { localToday, postingDate } from './dates.mjs';
 import { isPeriodLocked } from './period-lock.mjs';
 import { filingFor } from './filings.mjs';
@@ -28,21 +29,55 @@ function snapshot(invoice) {
     sgst: invoice.sgst,
     igst: invoice.igst,
     total: invoice.total,
+    ...(invoice.export ? { export: { ...invoice.export } } : {}),
   };
+}
+
+const KEPT_ON_AMENDMENT = ['unit', 'sku', 'batch', 'expiry'];
+
+function originalLines(invoice, specs) {
+  const before = invoice.lines || [];
+  const found = specs.map((spec, index) => (before[index] && String(before[index].description) === spec.description ? index : -1));
+  specs.forEach((spec, index) => {
+    if (found[index] < 0) found[index] = before.findIndex((line, at) => !found.includes(at) && String(line.description) === spec.description);
+  });
+  return found.map((at) => before[at]);
+}
+
+function carriedFrom(original, gstRate) {
+  if (!original) return {};
+  const kept = KEPT_ON_AMENDMENT.filter((key) => String(original[key] ?? '') !== '').map((key) => [key, original[key]]);
+  if (gstRate === 0 && original.supply) kept.push(['supply', original.supply]);
+  return Object.fromEntries(kept);
+}
+
+function keptForeign(invoice, original, spec) {
+  if (!invoice.export || original?.foreignRate == null || spec.rate !== Number(original.rate)) return null;
+  return { foreignRate: original.foreignRate, ...exportValue(spec.qty, original.foreignRate, invoice.export.exchangeRate) };
+}
+
+function revisedExport(invoice, lines, total) {
+  const { foreignTotal, ...details } = invoice.export;
+  if (details.currency === 'INR') return { ...details, foreignTotal: total };
+  if (!lines.every((line) => line.foreignAmount != null)) return details;
+  return { ...details, foreignTotal: round2(lines.reduce((sum, line) => sum + line.foreignAmount, 0)) };
 }
 
 function revisedLines(state, invoice, rawLines) {
   const specs = rawLines.map((line) => ({ description: String(line.description || 'Supply'), hsn: String(line.hsn ?? '').trim(), qty: Number(line.qty == null || line.qty === '' ? 1 : line.qty), rate: Number(line.rate), gstRate: Number(line.gstRate) }));
   if (specs.some((spec) => !Number.isFinite(spec.qty) || spec.qty <= 0 || !Number.isFinite(spec.rate) || spec.rate < 0 || !Number.isFinite(spec.gstRate))) return { error: 'BAD_LINE' };
-  const lines = specs.map((spec) => {
-    const taxable = round2(spec.qty * spec.rate);
+  const originals = originalLines(invoice, specs);
+  const lines = specs.map((spec, index) => {
+    const foreign = keptForeign(invoice, originals[index], spec);
+    const taxable = foreign ? foreign.taxable : round2(spec.qty * spec.rate);
     const split = invoice.zeroRated ? { intra: false, cgst: 0, sgst: 0, igst: 0, tax: 0 } : gstSplit({ taxable, rate: spec.gstRate, supplierState: invoice.registrationState || state.company.state, partyState: invoice.placeOfSupply || invoice.partyState, interState: invoice.supplyType === 'SEZWP' });
-    return { description: spec.description, hsn: spec.hsn, qty: spec.qty, rate: spec.rate, gstRate: spec.gstRate, taxable, ...split, amount: round2(taxable + split.tax) };
+    return { description: spec.description, hsn: spec.hsn, qty: spec.qty, ...carriedFrom(originals[index], spec.gstRate), rate: spec.rate, ...(foreign ? { foreignRate: foreign.foreignRate, foreignAmount: foreign.foreignAmount } : {}), gstRate: spec.gstRate, taxable, ...split, amount: round2(taxable + split.tax) };
   });
   const sum = (key) => round2(lines.reduce((total, line) => total + Number(line[key] || 0), 0));
   const taxable = sum('taxable');
   if (taxable <= 0) return { error: 'ZERO_AMOUNT' };
-  return { lines, taxable, cgst: sum('cgst'), sgst: sum('sgst'), igst: sum('igst'), total: round2(taxable + sum('cgst') + sum('sgst') + sum('igst')) };
+  const total = round2(taxable + sum('cgst') + sum('sgst') + sum('igst'));
+  return { lines, taxable, cgst: sum('cgst'), sgst: sum('sgst'), igst: sum('igst'), total, ...(invoice.export ? { export: revisedExport(invoice, lines, total) } : {}) };
 }
 
 export function planAmendment(state, args = {}) {
@@ -58,7 +93,7 @@ export function planAmendment(state, args = {}) {
   if (date < invoice.date) return { ok: false, error: 'DATE_BEFORE_INVOICE', date, invoiceDate: invoice.date };
   if (isPeriodLocked(state, date)) return { ok: false, error: 'PERIOD_LOCKED', date, lockThrough: state.lockThrough };
   const lastDate = gstCorrectionDeadline(invoice.date, { state, gstin: invoice.registrationGstin, ruleId: 'gst.gstr1.amendment-deadline', onDate: date });
-  if (date > lastDate) return { ok: false, error: 'AMENDMENT_TIME_BARRED', date, lastDate, ruleId: 'gst.gstr1.amendment-deadline', hint: `${invoice.id} can be amended in GSTR-1 only up to ${gstCorrectionDeadlineWhy(invoice.date, lastDate)}, whichever is earlier (section 37(3)); after that the correction is a credit or debit note.` };
+  if (date > lastDate) return { ok: false, error: 'AMENDMENT_TIME_BARRED', date, lastDate, ruleId: 'gst.gstr1.amendment-deadline', hint: `${invoice.id} can be amended in GSTR-1 only up to ${gstCorrectionDeadlineWhy(invoice.date, lastDate, { ruleId: 'gst.gstr1.amendment-deadline', onDate: date })}, whichever is earlier (section 37(3)); after that the correction is a credit or debit note.` };
   if (filingFor(state, 'GSTR-1', periodOf(date))) return { ok: false, error: 'AMENDMENT_PERIOD_FILED', period: periodOf(date), hint: 'GSTR-1 for the month of the amendment is already filed; date it in an open month.' };
   const reason = String(args.reason || '').trim().slice(0, 120);
   if (!reason) return { ok: false, error: 'REASON_REQUIRED' };
@@ -71,9 +106,9 @@ export function planAmendment(state, args = {}) {
     if (given && !GSTIN.test(given)) return { ok: false, error: 'INVALID_GSTIN', partyGstin: given };
     partyGstin = given;
   }
-  const revised = Array.isArray(args.lines) && args.lines.length ? revisedLines(state, invoice, args.lines) : { lines: before.lines, taxable: before.taxable, cgst: before.cgst, sgst: before.sgst, igst: before.igst, total: before.total };
+  const revised = Array.isArray(args.lines) && args.lines.length ? revisedLines(state, invoice, args.lines) : before;
   if (revised.error) return { ok: false, error: revised.error };
-  const after = { partyGstin, lines: revised.lines, taxable: revised.taxable, cgst: revised.cgst, sgst: revised.sgst, igst: revised.igst, total: revised.total };
+  const after = { partyGstin, lines: revised.lines, taxable: revised.taxable, cgst: revised.cgst, sgst: revised.sgst, igst: revised.igst, total: revised.total, ...(revised.export ? { export: revised.export } : {}) };
   const delta = { taxable: round2(after.taxable - before.taxable), cgst: round2(after.cgst - before.cgst), sgst: round2(after.sgst - before.sgst), igst: round2(after.igst - before.igst), total: round2(after.total - before.total) };
   if (partyGstin === before.partyGstin && Object.values(delta).every((value) => Math.abs(value) < 0.005)) return { ok: false, error: 'NOTHING_CHANGED' };
   return { ok: true, plan: { invoice, date, period: periodOf(date), originalPeriod, reason, before, after, delta } };
@@ -114,6 +149,7 @@ export function amendInvoice(state, args = {}) {
   invoice.sgst = plan.after.sgst;
   invoice.igst = plan.after.igst;
   invoice.total = plan.after.total;
+  if (plan.after.export) invoice.export = plan.after.export;
   if (plan.after.partyGstin && party.gstin !== plan.after.partyGstin) party.gstin = plan.after.partyGstin;
   if (['paid', 'settled'].includes(invoice.status) && outstandingOf(state, invoice) > 0.005) invoice.status = (invoice.receipts || []).length ? 'partial' : 'posted';
   return { ok: true, amendment: record, invoice, posted };

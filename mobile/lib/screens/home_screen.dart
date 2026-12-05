@@ -2,21 +2,26 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../offline/offline_billing.dart' show isUnreachable;
 import '../api/models.dart';
 import '../notifications.dart';
 import '../api/myca_api.dart';
 import '../app_state.dart';
 import 'offline_banner.dart';
 import '../india/india_language_picker.dart';
+import '../india/close_detail.dart';
 import '../india/india_strings.dart';
 import '../attention.dart';
 import '../brand.dart';
 import '../format.dart';
 import '../marks.dart';
 import '../registers.dart';
+import '../tour/tour.dart';
 import '../theme.dart';
 import '../uae/uae_strings.dart';
 import '../widgets.dart';
+import '../widgets/glass.dart';
+import '../widgets/motion.dart';
 import 'ask_screen.dart';
 import 'bank_screen.dart';
 import 'books_check_screen.dart';
@@ -57,6 +62,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<Map<String, dynamic>>? _week;
   Future<Map<String, dynamic>>? _close;
   Future<SupplierDues>? _dues;
+  final _missed = <String>{};
 
   bool get _us => widget.snapshot.company.country == 'US';
 
@@ -70,36 +76,51 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_us) _salesTax ??= loadSalesTax(AppScope.of(context).api);
   }
 
+  Future<T> _section<T>(String name, Future<T> Function() load, T without) async {
+    try {
+      final loaded = await load();
+      _missedSection(name, false);
+      return loaded;
+    } on MycaApiException catch (err) {
+      _missedSection(name, isUnreachable(err));
+      return without;
+    }
+  }
+
+  void _missedSection(String name, bool missed) {
+    if (!mounted || _missed.contains(name) == missed) return;
+    setState(() => missed ? _missed.add(name) : _missed.remove(name));
+  }
+
   Future<SupplierDues> _loadDues() async {
     if (_us) return SupplierDues.fromTool(null);
     if (AppScope.of(context).edition == 'GB' || widget.snapshot.company.country == 'AE') return SupplierDues.fromTool(null);
     final state = AppScope.of(context);
-    try {
-      return SupplierDues.fromTool(await state.api.query('supplier_dues'));
-    } on MycaApiException {
-      return SupplierDues.fromTool(null);
-    }
+    return _section('dues', () async => SupplierDues.fromTool(await state.api.query('supplier_dues')), SupplierDues.fromTool(null));
   }
 
-  Future<Map<String, dynamic>> _loadClose() async {
+  Future<Map<String, dynamic>> _loadClose() {
     final state = AppScope.of(context);
-    try {
-      return toolData(await state.api.query('daily_close'));
-    } on MycaApiException {
-      return const <String, dynamic>{};
-    }
+    return _section('close', () async => toolData(await state.api.query('daily_close')), const <String, dynamic>{});
   }
 
-  Future<Map<String, dynamic>> _loadWeek() async {
+  Future<Map<String, dynamic>> _loadWeek() {
     final state = AppScope.of(context);
-    try {
+    return _section('week', () async {
       final data = toolData(await state.api.query('week_ahead'));
       final items = [for (final row in (data['items'] as List? ?? const [])) DueItem.fromJson(row)].whereType<DueItem>().toList();
       unawaited(state.notifications.plan(items));
       return data;
-    } on MycaApiException {
-      return const <String, dynamic>{};
-    }
+    }, const <String, dynamic>{});
+  }
+
+  void _loadMissed() {
+    setState(() {
+      _today = _loadToday();
+      _week = _loadWeek();
+      _close = _loadClose();
+      _dues = _loadDues();
+    });
   }
 
   @override
@@ -175,13 +196,18 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: PressScale(child: FloatingActionButton.extended(
         tooltip: s.newEntry,
         onPressed: () => showNewEntrySheet(context),
         icon: const Icon(Icons.add, size: 20),
         label: Text(s.newEntry),
-      ),
-      body: RefreshIndicator(
+        elevation: 0,
+        focusElevation: 0,
+        hoverElevation: 0,
+        highlightElevation: 0,
+        shape: const StadiumBorder(side: BorderSide(color: Color(0x33FFFFFF))),
+      )),
+      body: FabFade(child: RefreshIndicator(
         onRefresh: state.refresh,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
@@ -282,6 +308,17 @@ class _HomeScreenState extends State<HomeScreen> {
                 );
               },
             ),
+            if (_missed.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: RowCard(
+                  key: const Key('home.retry'),
+                  leading: const TintTile(tint: Tint.urgent, mark: Mark.urgent),
+                  title: s.ar ? s.homeMissed : inText(context, 'Dues and deadlines could not all be loaded.'),
+                  subtitle: s.ar ? s.tryAgain : inText(context, 'Try again'),
+                  onTap: _loadMissed,
+                ),
+              ),
             FutureBuilder<Today>(
               future: _today,
               builder: (context, today) {
@@ -473,11 +510,20 @@ class _HomeScreenState extends State<HomeScreen> {
                   trailing: const Chevron(),
                   onTap: () => _open(const BooksCheckScreen()),
                 ),
+                if (company.country == 'IN' && TourScope.maybeOf(context) != null)
+                  RowCard(
+                    key: const Key('more.tour'),
+                    leading: const TintTile(tint: Tint.ask, mark: Mark.ask),
+                    title: inText(context, 'App tour'),
+                    subtitle: inText(context, 'A 2-minute walk-through with a voice. You can pick your language.'),
+                    trailing: const Chevron(),
+                    onTap: () => TourScope.maybeOf(context)?.start(),
+                  ),
               ],
             ),
           ],
         ),
-      ),
+      )),
     );
   }
 }
@@ -491,15 +537,10 @@ class _RecoveryNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return Container(
+    return GlassSurface(
       key: const ValueKey('home.recovery'),
-      width: double.infinity,
+      tint: Palette.warnSoft,
       padding: const EdgeInsets.fromLTRB(16, 14, 8, 6),
-      decoration: BoxDecoration(
-        color: Palette.warnSoft,
-        borderRadius: BorderRadius.circular(radiusCard),
-        border: Border.all(color: Palette.line),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -522,9 +563,8 @@ class _UsTaxesPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return Material(
-      color: Palette.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radiusCard), side: BorderSide(color: Palette.line)),
+    return GlassSurface(child: Material(
+      color: Colors.transparent,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -547,7 +587,7 @@ class _UsTaxesPanel extends StatelessWidget {
           ),
         ),
       ),
-    );
+    ));
   }
 }
 
@@ -581,9 +621,8 @@ class _SalesTaxPanel extends StatelessWidget {
         : first?.lastPeriod == null
         ? '${first?.state}: no period has ended yet.'
         : '${first!.state} ${salesTaxPeriodWords(first.lastPeriod!)}';
-    return Material(
-      color: Palette.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radiusCard), side: BorderSide(color: Palette.line)),
+    return GlassSurface(child: Material(
+      color: Colors.transparent,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -611,7 +650,7 @@ class _SalesTaxPanel extends StatelessWidget {
           ),
         ),
       ),
-    );
+    ));
   }
 }
 
@@ -645,16 +684,12 @@ class _TodayPanel extends StatelessWidget {
     final detail = failed
         ? inText(context, 'Pull down to try again.')
         : open.isNotEmpty
-        ? open.first.title
+        ? humanDates(open.first.title)
         : data == null
         ? ''
         : inText(context, 'No returns overdue and nothing waiting on you.');
-    return Material(
-      color: Palette.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(radiusCard),
-        side: BorderSide(color: Palette.line),
-      ),
+    return GlassSurface(child: Material(
+      color: Colors.transparent,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -755,7 +790,7 @@ class _TodayPanel extends StatelessWidget {
           ],
         ),
       ),
-    );
+    ));
   }
 }
 
@@ -823,12 +858,7 @@ class _SummaryPanel extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final s = UaeStrings.of(context);
     final owed = summary.customers;
-    return Container(
-      decoration: BoxDecoration(
-        color: Palette.surface,
-        borderRadius: BorderRadius.circular(radiusCard),
-        border: Border.all(color: Palette.line),
-      ),
+    return GlassSurface(
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -951,7 +981,7 @@ class _AskBarState extends State<_AskBar> {
     final message = _text.text.trim();
     if (message.isEmpty) return;
     _text.clear();
-    FocusScope.of(context).unfocus();
+    FocusManager.instance.primaryFocus?.unfocus();
     widget.onSubmit(message);
   }
 
@@ -1023,6 +1053,21 @@ class _Figure extends StatelessWidget {
   }
 }
 
+String _closeTitle(BuildContext context, String english) => switch (english) {
+  'Sales posted' => inText(context, 'Sales posted'),
+  'Purchases and expenses posted' => inText(context, 'Purchases and expenses posted'),
+  'Bank statement current' => inText(context, 'Bank statement current'),
+  'No recent bank balance' => inText(context, 'No recent bank balance'),
+  'Settlements do not match the bank' => inText(context, 'Settlements do not match the bank'),
+  'Bank lines waiting to be matched' => inText(context, 'Bank lines waiting to be matched'),
+  'MSME bills past their limit' => inText(context, 'MSME bills past their limit'),
+  'TCS and TDS 194-O do not tie' => inText(context, 'TCS and TDS 194-O do not tie'),
+  'Some SKUs are losing money' => inText(context, 'Some SKUs are losing money'),
+  'Inventory not valued this month' => inText(context, 'Inventory not valued this month'),
+  'High-severity items are open' => inText(context, 'High-severity items are open'),
+  _ => english,
+};
+
 class _ClosePanel extends StatelessWidget {
   const _ClosePanel({required this.data, required this.checklist});
 
@@ -1045,13 +1090,13 @@ class _ClosePanel extends StatelessWidget {
             for (final row in rows)
               RowCard(
                 leading: TintTile(tint: row['ok'] == true ? Tint.ask : Tint.urgent, mark: row['ok'] == true ? Mark.comingUp : Mark.urgent),
-                title: '${row['item']}',
-                subtitle: '${row['detail'] ?? ''}',
+                title: _closeTitle(context, '${(row['ok'] == true ? null : (data['problems'] as Map?)?[row['item']]) ?? row['item']}'),
+                subtitle: humanDates(closeDetail(context, '${row['detail'] ?? ''}')),
               ),
             RowCard(
               leading: const TintTile(tint: Tint.taxes, mark: Mark.sales),
               title: s.closeCash(rupees(cash['bank'] as num? ?? 0), rupees(data['receivable'] as num? ?? 0)),
-              subtitle: s.closeSource(cash['source'] == 'recorded', '${cash['readingOn'] ?? ''}'),
+              subtitle: s.closeSource(cash['source'] == 'recorded', humanDates('${cash['readingOn'] ?? ''}')),
             ),
           ],
         ),
@@ -1132,8 +1177,8 @@ class _WeekPanel extends StatelessWidget {
             for (final item in items.take(6))
               RowCard(
                 leading: TintTile(tint: item['overdue'] == true ? Tint.urgent : Tint.taxes, mark: item['overdue'] == true ? Mark.urgent : Mark.comingUp),
-                title: _title(context, item, s),
-                subtitle: '${item['detail'] ?? ''}',
+                title: humanDates(_title(context, item, s)),
+                subtitle: humanDates('${item['detail'] ?? ''}'),
               ),
           ],
         ),

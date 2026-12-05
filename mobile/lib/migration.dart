@@ -206,7 +206,13 @@ const gbMigrationPaths = [
   ),
 ];
 
-List<MigrationPath> migrationPathsFor(String edition) => edition == 'GB' ? gbMigrationPaths : migrationPaths;
+List<MigrationPath> migrationPathsFor(String edition) => switch (edition) {
+  'GB' => gbMigrationPaths,
+  'IN' => indiaMigrationPaths,
+  _ => migrationPaths,
+};
+
+final indiaMigrationPaths = List<MigrationPath>.unmodifiable(migrationPaths.where((path) => path.source != BooksSource.usBooks));
 
 MigrationPath pathFor(BooksSource source) =>
     migrationPaths.firstWhere((path) => path.source == source);

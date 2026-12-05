@@ -5,10 +5,13 @@ import { runTool } from '../src/tools.mjs';
 import { chat } from '../src/router.mjs';
 import { previewOf } from '../src/chat-confirm.mjs';
 import { listAccounts, trialBalance } from '../src/ledger.mjs';
-import { incomeTax } from '../src/sprint-load.mjs';
+import { incomeTax, rules } from '../src/sprint-load.mjs';
 import { bookView } from '../src/book-view.mjs';
 import { isRemoteQuery } from '../src/remote-contract.mjs';
 import { validateAssistantToolCall } from '../src/assistant-contract.mjs';
+
+const RAISED = rules.rule('payroll.epf.wage-ceiling', '2026-10-31').value.monthlyWagesPaise === 2500000;
+const RAVI = RAISED ? { pfWages: 20000, pfEmployee: 2400, eps: 1666, pfEmployer: 734, edli: 100 } : { pfWages: 15000, pfEmployee: 1800, eps: 1250, pfEmployer: 550, edli: 75 };
 
 const acc = (state, code) => listAccounts(state.ledger).find((a) => a.code === code);
 const balance = (state, code) => { const a = acc(state, code); return a ? Math.round((a.creditsPosted - a.debitsPosted) * 100) / 100 : 0; };
@@ -33,16 +36,16 @@ test('the monthly run applies PF, ESI, professional tax and salary TDS from the 
   assert.equal(d.employees, 3);
   const ravi = d.rows.find((row) => row.name === 'Ravi Kumar');
   assert.equal(ravi.gross, 30000);
-  assert.equal(ravi.pfWages, 15000, 'basic above the ceiling is capped');
-  assert.equal(ravi.pfEmployee, 1800);
-  assert.equal(ravi.eps, 1250);
-  assert.equal(ravi.pfEmployer, 550);
-  assert.equal(ravi.edli, 75);
+  assert.equal(ravi.pfWages, RAVI.pfWages, 'basic is capped at the ceiling in force');
+  assert.equal(ravi.pfEmployee, RAVI.pfEmployee);
+  assert.equal(ravi.eps, RAVI.eps);
+  assert.equal(ravi.pfEmployer, RAVI.pfEmployer);
+  assert.equal(ravi.edli, RAVI.edli);
   assert.equal(ravi.esiEmployee, 0);
   assert.match(ravi.notes.join(' '), /above the state insurance wage limit/);
   assert.equal(ravi.pt, 200);
   assert.equal(ravi.tds, 0, 'three lakh sixty a year is under the rebate limit');
-  assert.equal(ravi.net, 30000 - 1800 - 200);
+  assert.equal(ravi.net, 30000 - RAVI.pfEmployee - 200);
   const meena = d.rows.find((row) => row.name === 'Meena Shah');
   assert.equal(meena.daysWorked, 16);
   assert.equal(meena.gross, 9290.32);
@@ -65,7 +68,7 @@ test('the monthly run applies PF, ESI, professional tax and salary TDS from the 
   assert.equal(d.unreviewed, true);
   assert.match(d.notes.join(' '), /not reviewed yet/);
   assert.match(d.notes.join(' '), /earlier months of this year were not run in MyCA/);
-  assert.ok(d.rulesUsed.includes('payroll.epf.wage-ceiling@2014-09-01'));
+  assert.ok(d.rulesUsed.includes(`payroll.epf.wage-ceiling@${RAISED ? '2026-09-17' : '2014-09-01'}`));
   assert.ok(d.rulesUsed.includes('payroll.pt.27@2023-04-01'));
   assert.equal(isRemoteQuery('payroll_run'), true);
   assert.equal(validateAssistantToolCall('payroll_run', { period: '2026-10' }).ok, true);
@@ -145,6 +148,8 @@ test('only the owner runs payroll; chat runs, approves, records payment and show
   const paid = await chat(root, 'paid salaries for October 2026 on 2026-10-10');
   assert.equal(paid.preview?.tool, 'record_salary_payment', paid.reply);
   assert.match((await chat(root, 'yes')).reply, /^Recorded ₹[\d,]+\.\d\d of salaries for October 2026 paid from the bank on 10 October 2026\./);
-  assert.match((await chat(root, 'payslip for EMP-0001 for October 2026')).reply, /^Payslip for Ravi Kumar, October 2026: gross ₹30,000\.00, deductions ₹2,000\.00, net ₹28,000\.00, paid on 10 October 2026./);
+  const slip = (await chat(root, 'payslip for EMP-0001 for October 2026')).reply;
+  const money = (amount) => `₹${amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+  assert.ok(slip.startsWith(`Payslip for Ravi Kumar, October 2026: gross ₹30,000.00, deductions ${money(RAVI.pfEmployee + 200)}, net ${money(30000 - RAVI.pfEmployee - 200)}, paid on 10 October 2026.`), slip);
   assert.match((await chat(root, 'payroll months')).reply, /October 2026: 3 employees/);
 });

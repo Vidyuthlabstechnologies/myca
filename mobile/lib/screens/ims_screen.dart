@@ -12,6 +12,7 @@ import '../proposal_flow.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import '../widgets/utf16_limit.dart';
+import '../widgets/glass.dart';
 
 const _filters = ['all', 'undecided', 'accept', 'reject', 'pending', 'missing'];
 
@@ -179,7 +180,7 @@ class _ImsScreenState extends State<ImsScreen> with ProposalFlow {
   });
 
   Future<void> _openRow(ImsRow row) async {
-    final choice = await showModalBottomSheet<_ImsChoice>(
+    final choice = await showMycaSheet<_ImsChoice>(
       context: context,
       isScrollControlled: true,
       builder: (_) => _ImsSheet(row: row),
@@ -321,11 +322,7 @@ class _ImsScreenState extends State<ImsScreen> with ProposalFlow {
   Widget _rowsSliver(List<_Numbered> rows) => SliverPadding(
     padding: const EdgeInsets.symmetric(horizontal: 16),
     sliver: DecoratedSliver(
-      decoration: BoxDecoration(
-        color: Palette.surface,
-        borderRadius: BorderRadius.circular(radiusCard),
-        border: Border.all(color: Palette.line),
-      ),
+      decoration: glassPlate(context),
       sliver: SliverPadding(
         padding: const EdgeInsets.all(1),
         sliver: SliverList.separated(
@@ -361,7 +358,9 @@ class _ImsScreenState extends State<ImsScreen> with ProposalFlow {
                           if (loading)
                             const Center(child: CircularProgressIndicator())
                           else if (review == null)
-                            EmptyNote(text: inText(context, 'Could not load the IMS decisions. Try again in a moment.'))
+                            LoadFailed(message: inText(context, 'Could not load the IMS decisions. Try again in a moment.'), onRetry: () => setState(() {
+                              _review = _load();
+                            }))
                           else if (!review.hasStatement)
                             EmptyNote(text: inText(context, 'Add the GSTR-2B for this month first (Taxes → GST → Add 2B).'))
                           else

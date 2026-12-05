@@ -94,7 +94,7 @@ void main() {
         'due': '2026-10-06',
       });
       expect(
-        find.text('Remind you on 2026-10-06: Check the 2B.'),
+        find.text('Remind you on 6 Oct 2026: Check the 2B.'),
         findsOneWidget,
       );
       await tester.tap(find.text('Post it'));

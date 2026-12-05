@@ -29,7 +29,7 @@ function modeArg(value, fallback = '1') {
   const raw = String(value ?? '').trim().toLowerCase();
   if (!raw) return fallback;
   if (Object.hasOwn(EWB_TRANSPORT_MODES, raw)) return EWB_TRANSPORT_MODES[raw];
-  if (['1', '2', '3', '4', '5'].includes(raw)) return raw;
+  if (['1', '2', '3', '4', '5', '6'].includes(raw)) return raw;
   return '';
 }
 
@@ -80,6 +80,7 @@ export const EWB_REQUEST_BUILDERS = {
     if (!invoice.transport) return fail('TRANSPORT_REQUIRED', { hint: 'Record the vehicle, distance and transporter first (set_transport).' });
     const goods = (invoice.lines || []).some((line) => !String(line?.hsn || '').trim().startsWith('99'));
     if (!goods) return fail('EWB_NOT_FOR_SERVICES', { hint: 'Every line is a service, so no goods move.' });
+    if ((invoice.irn || invoice.sandboxIrn) && invoice.transport.mode === 'metro') return fail('EWB_METRO_NEEDS_PORTAL', { hint: 'The e-invoice portal does not take metro rail for an e-way bill made from an IRN; generate this one on the e-way bill portal.' });
     const byIrn = { ...transportPayload(invoice.transport) };
     const partA = invoice.irn || invoice.sandboxIrn ? null : ewayBillPartA(state, invoice);
     if (partA && !partA.ok) return partA;

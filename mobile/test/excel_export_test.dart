@@ -60,6 +60,8 @@ void main() {
     await tester.pumpAndSettle();
     final trial = find.text('Save as Excel');
     await tester.scrollUntilVisible(trial, 200, scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(trial);
+    await tester.pumpAndSettle();
     await tester.tap(trial);
     await tester.pumpAndSettle();
     expect(api.queries, contains('export_xlsx'));

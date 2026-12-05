@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/glass.dart';
 
 import '../api/myca_api.dart';
 import '../app_services.dart';
@@ -7,6 +8,7 @@ import '../cloud/cloud_session.dart';
 import '../format.dart';
 import '../india/india_strings.dart';
 import '../theme.dart';
+import '../widgets.dart';
 
 const _form16Figures = [
   'salaryFromCurrentEmployer',
@@ -75,6 +77,7 @@ class _QuickoScreenState extends State<QuickoScreen> {
   bool _consent = false;
   String _busy = '';
   String _error = '';
+  String _unloaded = '';
   String _resultTitle = '';
   List<MapEntry<String, String>> _rows = const [];
   String _resultNote = '';
@@ -101,9 +104,15 @@ class _QuickoScreenState extends State<QuickoScreen> {
   Future<void> _reload() async {
     try {
       final status = await _cloud.quickoStatus();
-      if (mounted) setState(() => _status = status);
+      if (mounted) {
+        setState(() {
+          _status = status;
+          _unloaded = '';
+        });
+      }
     } on MycaApiException catch (err) {
-      if (mounted) setState(() => _error = err.message);
+      if (!mounted) return;
+      setState(() => _status == null ? _unloaded = err.message : _error = err.message);
     }
   }
 
@@ -283,6 +292,14 @@ class _QuickoScreenState extends State<QuickoScreen> {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
           Text(inText(context, 'Sandbox by Quicko reads the forms and runs the checks. MyCA shows what comes back and works nothing out from it.'), style: text.bodyMedium),
+          if (_unloaded.isNotEmpty)
+            LoadFailed(
+              message: _unloaded,
+              onRetry: () {
+                setState(() => _unloaded = '');
+                _reload();
+              },
+            ),
           if (status?.simulated == true)
             Padding(
               padding: const EdgeInsets.only(top: 6),
@@ -290,11 +307,7 @@ class _QuickoScreenState extends State<QuickoScreen> {
             ),
           if (_resultTitle.isNotEmpty) ...[
             const SizedBox(height: 16),
-            Container(
-              key: const ValueKey('quicko.result'),
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(color: Palette.surface, borderRadius: BorderRadius.circular(radiusCard), border: Border.all(color: Palette.line)),
-              child: Column(
+            GlassSurface(key: const ValueKey('quicko.result'), padding: const EdgeInsets.all(14), child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(_resultTitle, style: text.titleSmall),
@@ -306,8 +319,7 @@ class _QuickoScreenState extends State<QuickoScreen> {
                   if (_rows.isEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(inText(context, 'Quicko sent nothing back to show.'), style: text.bodyMedium)),
                   if (_resultNote.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_resultNote, style: text.bodySmall)),
                 ],
-              ),
-            ),
+              )),
           ],
           if (_busy.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_busy, style: text.bodyMedium)),
           if (_error.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_error, style: TextStyle(color: Palette.danger, fontWeight: FontWeight.w500))),

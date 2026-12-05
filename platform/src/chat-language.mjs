@@ -109,8 +109,16 @@ export function localDecision(text) {
   return null;
 }
 
+// A reply with no words in it (a bare figure, an id like EXP-0001, a date) reads the same in every language: no model call.
+export function needsTranslation(text) {
+  return String(text || '').split(/[^\p{L}\p{N}]+/u).some((w) => /^\p{L}{3,}$/u.test(w) && w !== w.toUpperCase());
+}
+
+const translate = (text, from, to) => translateWithModel({ text, from, to, accept: figuresKept });
+
 async function replyIn(language, out, extra = {}) {
-  const back = await translateWithModel({ text: out.reply, from: 'English', to: NAMES[language] });
+  if (!needsTranslation(out.reply)) return null;
+  const back = await translate(out.reply, 'English', NAMES[language]);
   if (!back.ok || !figuresKept(out.reply, back.text)) return null;
   return { ...out, reply: back.text, replyEnglish: out.reply, language, translated: true, ...extra };
 }
@@ -133,12 +141,12 @@ export async function throughLanguage(message, runEnglish, { lang } = {}) {
     return (await replyIn(language, out, local)) || { ...out, ...local, translated: false };
   }
   if (!modelConfigured()) return { reply: MODEL_OFF[language], tools: [], language, blocked: true };
-  const understood = await translateWithModel({ text: message, from: NAMES[written], to: 'English' });
+  const understood = await translate(message, NAMES[written], 'English');
   if (!understood.ok || !figuresKept(message, understood.text)) return { reply: NOT_UNDERSTOOD[language], tools: [], language, blocked: true };
   const decided = confirmationIntent(understood.text);
   if (decided && decided !== 'cancel') return { reply: SAY_IT_PLAINLY[language], tools: [], posted: false, language, understood: understood.text, blocked: true };
   const out = await runEnglish(understood.text, { translated: true });
-  const back = await translateWithModel({ text: out.reply, from: 'English', to: NAMES[language] });
+  const back = needsTranslation(out.reply) ? await translate(out.reply, 'English', NAMES[language]) : { ok: false };
   const reading = out.awaitingConfirmation ? `\n${READ_AS[language]}: "${understood.text}"` : '';
   if (!back.ok || !figuresKept(out.reply, back.text)) return { ...out, reply: `${out.reply}${reading}`, language, understood: understood.text, translated: false };
   return { ...out, reply: `${back.text}${reading}`, replyEnglish: out.reply, language, understood: understood.text, translated: true };

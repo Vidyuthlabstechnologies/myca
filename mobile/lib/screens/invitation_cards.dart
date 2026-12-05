@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/glass.dart';
 
 import '../api/myca_api.dart';
 import '../app_state.dart';
@@ -55,14 +56,7 @@ class _InvitationCardsState extends State<InvitationCards> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final invitation in widget.invitations)
-          Container(
-            margin: const EdgeInsets.only(bottom: 12),
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: malaysia ? Theme.of(context).colorScheme.secondaryContainer : Palette.accentSoft,
-              borderRadius: BorderRadius.circular(radiusCard),
-            ),
-            child: Column(
+          Padding(padding: const EdgeInsets.only(bottom: 12), child: GlassSurface(tint: malaysia ? Theme.of(context).colorScheme.secondaryContainer : Palette.accentSoft, padding: const EdgeInsets.all(16), child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(invitation.businessName, style: text.titleLarge),
@@ -93,8 +87,7 @@ class _InvitationCardsState extends State<InvitationCards> {
                   ],
                 ),
               ],
-            ),
-          ),
+            ))),
         if (_error.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),

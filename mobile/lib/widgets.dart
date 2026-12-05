@@ -4,6 +4,8 @@ import 'api/models.dart';
 import 'india/india_strings.dart';
 import 'marks.dart';
 import 'theme.dart';
+import 'widgets/glass.dart';
+import 'widgets/motion.dart';
 import 'uae/uae_edition.dart';
 import 'uae/uae_strings.dart';
 
@@ -62,28 +64,45 @@ class TintTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final glyph = mark;
-    final p = paletteOf(context);
+    if (!glassLook(context)) {
+      final p = paletteOf(context);
+      return Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: glyph == null ? p.sunken : p.surface,
+          borderRadius: BorderRadius.circular(glyph == null ? size : radiusControl),
+          border: glyph == null ? null : Border.all(color: p.line),
+        ),
+        child: glyph != null
+            ? MarkIcon(mark: glyph, color: toneOf(context, tint.stroke), size: size * 0.55)
+            : Text(letter ?? '', style: TextStyle(color: p.ink, fontSize: size * 0.4, fontWeight: FontWeight.w500)),
+      );
+    }
+    final colors = switch (tint) {
+      Tint.sales => const [Color(0xFF4FB98A), Color(0xFF1B5E3F)],
+      Tint.purchases => const [Color(0xFF7FC3E6), Color(0xFF2C7DA6)],
+      Tint.taxes => const [Color(0xFFF6C560), Color(0xFFC98A14)],
+      Tint.ask => const [Color(0xFF4FB98A), Color(0xFF1B5E3F)],
+      Tint.expense => const [Color(0xFFFF9B7F), Color(0xFFD24A2B)],
+      Tint.urgent => const [Color(0xFFE8554A), Color(0xFFA2271F)],
+    };
+    final fills = glyph == null ? const [Color(0xFF1F7A56), Color(0xFF14472F)] : colors;
+    final corner = BorderRadius.circular(glyph == null ? size : size * 0.32);
     return Container(
       width: size,
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: glyph == null ? p.sunken : p.surface,
-        borderRadius: BorderRadius.circular(
-          glyph == null ? size : radiusControl,
-        ),
-        border: glyph == null ? null : Border.all(color: p.line),
+        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: fills),
+        borderRadius: corner,
+        boxShadow: [BoxShadow(color: colors.last.withValues(alpha: 0.4), blurRadius: 10, offset: const Offset(0, 5), spreadRadius: -4)],
       ),
+      foregroundDecoration: BoxDecoration(borderRadius: corner, border: Border.all(color: Colors.white.withValues(alpha: 0.35))),
       child: glyph != null
-          ? MarkIcon(mark: glyph, color: toneOf(context, tint.stroke), size: size * 0.55)
-          : Text(
-              letter ?? '',
-              style: TextStyle(
-                color: p.ink,
-                fontSize: size * 0.4,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
+          ? MarkIcon(mark: glyph, color: Colors.white, size: size * 0.55)
+          : Text(letter ?? '', style: TextStyle(color: Colors.white, fontSize: size * 0.4, fontWeight: FontWeight.w600)),
     );
   }
 }
@@ -125,13 +144,7 @@ class Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: paletteOf(context).surface,
-        borderRadius: BorderRadius.circular(radiusCard),
-        border: Border.all(color: paletteOf(context).line),
-      ),
+    return GlassSurface(
       child: Column(
         children: [
           for (var i = 0; i < children.length; i++) ...[
@@ -153,6 +166,7 @@ class RowCard extends StatelessWidget {
     this.trailing,
     this.badge,
     this.onTap,
+    this.whole = false,
   });
 
   final Widget leading;
@@ -161,13 +175,14 @@ class RowCard extends StatelessWidget {
   final Widget? trailing;
   final Widget? badge;
   final VoidCallback? onTap;
+  final bool whole;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final big = MediaQuery.textScalerOf(context).scale(14) / 14 > 1.3;
     return Material(
-      color: paletteOf(context).surface,
+      color: glassLook(context) ? Colors.transparent : paletteOf(context).surface,
       child: InkWell(
         onTap: onTap,
         child: Padding(
@@ -183,16 +198,18 @@ class RowCard extends StatelessWidget {
                       Text(
                         title,
                         style: text.titleMedium,
-                        maxLines: big ? null : 2,
-                        overflow: big ? null : TextOverflow.ellipsis,
+                        maxLines: big || whole ? null : 2,
+                        overflow: big || whole ? null : TextOverflow.ellipsis,
                       ),
-                      const SizedBox(height: 1),
-                      Text(
-                        subtitle,
-                        style: text.bodyMedium,
-                        maxLines: big ? null : 3,
-                        overflow: big ? null : TextOverflow.ellipsis,
-                      ),
+                      if (subtitle.isNotEmpty) ...[
+                        const SizedBox(height: 1),
+                        Text(
+                          subtitle,
+                          style: text.bodyMedium,
+                          maxLines: big || whole ? null : 3,
+                          overflow: big || whole ? null : TextOverflow.ellipsis,
+                        ),
+                      ],
                       if (badge != null) ...[const SizedBox(height: 6), badge!],
                     ],
                   ),
@@ -389,24 +406,9 @@ class Bubble extends StatelessWidget {
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
       child: GestureDetector(
         onTap: onTap,
-        child: Container(
-          margin: const EdgeInsets.symmetric(vertical: 4),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-          constraints: BoxConstraints(
+        child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: GlassSurface(tint: mine ? Palette.ink : Palette.surface, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11), child: ConstrainedBox(constraints: BoxConstraints(
             maxWidth: MediaQuery.sizeOf(context).width * 0.8,
-          ),
-          decoration: BoxDecoration(
-            color: mine ? Palette.ink : Palette.surface,
-            borderRadius: BorderRadius.circular(radiusCard),
-            border: mine
-                ? null
-                : Border.all(
-                    color: tone == BubbleTone.pending
-                        ? Palette.warn.withValues(alpha: 0.45)
-                        : Palette.line,
-                  ),
-          ),
-          child: Column(
+          ), child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (label != null || stamp != null)
@@ -469,11 +471,10 @@ class Bubble extends StatelessWidget {
                   ),
                 ),
             ],
-          ),
-        ),
+          )))),
       ),
     );
-    if (!animate) return body;
+    if (!animate || MediaQuery.disableAnimationsOf(context)) return body;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
       duration: const Duration(milliseconds: 220),
@@ -517,17 +518,21 @@ class ProposalBar extends StatelessWidget {
         child: Row(
           children: [
             Expanded(
-              child: OutlinedButton(
-                onPressed: busy ? null : onDiscard,
-                child: Text(UaeStrings.of(context).discard),
+              child: PressScale(
+                child: OutlinedButton(
+                  onPressed: busy ? null : onDiscard,
+                  child: Text(UaeStrings.of(context).discard),
+                ),
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
               flex: 2,
-              child: FilledButton(
-                onPressed: busy ? null : onPost,
-                child: Text(postLabel == 'Post it' ? UaeStrings.of(context).postIt : postLabel),
+              child: PressScale(
+                child: FilledButton(
+                  onPressed: busy ? null : onPost,
+                  child: Text(postLabel == 'Post it' ? UaeStrings.of(context).postIt : postLabel),
+                ),
               ),
             ),
           ],
@@ -536,13 +541,6 @@ class ProposalBar extends StatelessWidget {
     );
   }
 }
-
-Bubble previewBubble(ChatPreview preview) => Bubble(
-  text: preview.summary,
-  tone: BubbleTone.pending,
-  label: 'Not posted yet',
-  footnotes: preview.effects,
-);
 
 /// Shown when a screen's data could not be fetched: says so plainly and offers
 /// a retry, instead of leaving a spinner turning forever.

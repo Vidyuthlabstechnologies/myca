@@ -498,13 +498,37 @@ export function reviewIncomeTaxReturn(state, args = {}) {
   };
 }
 
-function numbersIn(text) {
-  return [...String(text || '').matchAll(/\d[\d,]*(?:\.\d+)?/g)].map((match) => match[0].replace(/,/g, '').replace(/\.0+$/, '')).filter((value) => value.length >= 2);
+const SMALL_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+const TENS_WORDS = ['twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+const SCALES = { hundred: 100, thousand: 1000, lakh: 100000, lac: 100000, million: 1000000, crore: 10000000, billion: 1000000000 };
+const MEASURE = String.raw`%|(?:per\s?cent|percent|days?|weeks?|months?|years?)\b`;
+const SCALE = String.raw`(?:hundred|thousand|lakhs?|lacs?|million|crores?|billion)\b`;
+const SPELLED = new RegExp(String.raw`\b(?:(${TENS_WORDS.join('|')})(?:[\s-]+(${SMALL_WORDS.slice(1, 10).join('|')}))?|(${SMALL_WORDS.join('|')}))\b(?=[\s-]*(?:${MEASURE}|${SCALE}))`, 'gi');
+const FIGURE = new RegExp(String.raw`(\d[\d,]*(?:\.\d+)?)(?:[\s-]*(${SCALE}))?(?:[\s-]*(${MEASURE}))?`, 'gi');
+const REFERENCE = /\[([a-z0-9-]+\/[a-z0-9#._/-]+)\]/gi;
+
+function spelledAsDigits(match, tens, unit, small) {
+  if (small) return String(SMALL_WORDS.indexOf(small.toLowerCase()));
+  return String((TENS_WORDS.indexOf(tens.toLowerCase()) + 2) * 10 + (unit ? SMALL_WORDS.indexOf(unit.toLowerCase()) : 0));
 }
 
-export function ungroundedFigures(reply, context) {
-  const known = new Set(numbersIn(context));
-  return [...new Set(numbersIn(reply).filter((value) => !known.has(value)))];
+function figuresIn(text) {
+  const plain = String(text || '').replace(REFERENCE, ' ').replace(/^\s*\d{1,2}[.)]\s+/gm, '').replace(SPELLED, spelledAsDigits);
+  return [...plain.matchAll(FIGURE)].map(([, digits, scale, measure]) => {
+    const times = scale ? SCALES[scale.toLowerCase().replace(/s$/, '')] : 1;
+    const value = String(Math.round(Number(digits.replace(/,/g, '')) * times * 10000) / 10000);
+    const unit = !measure ? '' : /^(?:%|per)/i.test(measure) ? '%' : measure.toLowerCase().replace(/s$/, '');
+    return { value, unit };
+  });
+}
+
+export function ungroundedFigures(reply, context, said = '') {
+  const source = figuresIn(context);
+  const values = new Set([...source, ...figuresIn(said).filter((figure) => !figure.unit)].map((figure) => figure.value));
+  const measured = new Set(source.filter((figure) => figure.unit).map((figure) => `${figure.value} ${figure.unit}`));
+  const figures = figuresIn(reply).filter((figure) => (figure.unit ? !measured.has(`${figure.value} ${figure.unit}`) : !values.has(figure.value))).map((figure) => figure.value);
+  const references = [...String(reply || '').matchAll(REFERENCE)].filter(([, ref]) => !String(context).includes(`[${ref}]`) && !String(context).includes(`[${ref}#`)).map(([whole]) => whole);
+  return [...new Set([...figures, ...references])];
 }
 
 export function taxPrompt(question, sections, onDate, jurisdiction = 'IN') {
@@ -573,7 +597,7 @@ export async function askTax(state, args = {}, actor) {
   const base = { ok: true, question, onDate, sections, jurisdiction, unattested: [...new Set(sections.flatMap((section) => (section.kind === 'country-knowledge' && !section.attested ? [section.module] : section.rules.filter((rule) => !rule.attested).map((rule) => rule.id))))] };
   if (!result.ok) return { ...base, answered: false, blocked: result.error, hint: result.hint || '', dryRun: Boolean(result.dryRun), answer: offlineAnswer(sections) };
   const reply = result.data.reply;
-  const stray = ungroundedFigures(reply, `${built.context} ${question} ${disclaimer}`);
+  const stray = ungroundedFigures(reply, `${built.context} ${disclaimer}`, question);
   if (stray.length) return { ...base, answered: false, blocked: 'MODEL_FIGURE_NOT_GROUNDED', strayFigures: stray, answer: offlineAnswer(sections), model: result.data.model };
   return { ...base, answered: true, answer: reply, model: result.data.model, mock: Boolean(result.mock) };
 }

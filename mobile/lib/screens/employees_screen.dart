@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/glass.dart';
 import 'package:flutter/services.dart';
 
 import '../api/models.dart';
@@ -12,6 +13,12 @@ import '../registers.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'payroll_screen.dart';
+
+bool _inIndia(BuildContext context) => (AppScope.of(context).snapshot?.company.country ?? 'IN') == 'IN';
+
+String _listNote(BuildContext context, String note) => note == 'Monthly pay before any deduction. Provident fund, state insurance, professional tax and TDS are worked out in the month’s payroll.'
+    ? inText(context, 'Monthly pay before any deduction. Provident fund, state insurance, professional tax and TDS are worked out in the month’s payroll.')
+    : note;
 
 class EmployeesScreen extends StatefulWidget {
   const EmployeesScreen({super.key});
@@ -54,7 +61,7 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
         icon: const Icon(Icons.add, size: 20),
         label: Text(inText(context, 'Add employee')),
       ),
-      body: FutureBuilder<EmployeeList>(
+      body: FabFade(child: FutureBuilder<EmployeeList>(
         future: _list,
         builder: (context, snap) {
           final list = snap.data;
@@ -81,7 +88,7 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
                 style: text.titleMedium,
               ),
               const SizedBox(height: 4),
-              Text(list.note, style: text.bodySmall),
+              Text(_listNote(context, list.note), style: text.bodySmall),
               const SizedBox(height: 16),
               if (current.isNotEmpty) ...[
                 SizedBox(
@@ -133,7 +140,7 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
             ],
           );
         },
-      ),
+      )),
     );
   }
 }
@@ -241,8 +248,9 @@ class _EmployeeBankScreenState extends State<EmployeeBankScreen> with ProposalFl
     final account = _account.text.replaceAll(' ', '');
     final ifsc = _ifsc.text.replaceAll(' ', '').toUpperCase();
     if (!RegExp(r'^[0-9]{9,18}$').hasMatch(account)) return setState(() => _error = inText(context, 'Enter the account number: 9 to 18 digits.'));
-    if (!RegExp(r'^[A-Z]{4}0[A-Z0-9]{6}$').hasMatch(ifsc) && !RegExp(r'^[0-9]{9}$').hasMatch(ifsc)) {
-      return setState(() => _error = inText(context, 'Enter the IFSC (11 characters, like HDFC0001234) or a 9-digit US routing number.'));
+    final india = _inIndia(context);
+    if (!RegExp(r'^[A-Z]{4}0[A-Z0-9]{6}$').hasMatch(ifsc) && (india || !RegExp(r'^[0-9]{9}$').hasMatch(ifsc))) {
+      return setState(() => _error = india ? inText(context, 'Enter the IFSC (11 characters, like HDFC0001234).') : inText(context, 'Enter the IFSC (11 characters, like HDFC0001234) or a 9-digit US routing number.'));
     }
     setState(() => _error = '');
     await propose(inFormat(context, 'Pay {name} into account ending {last}', {'name': widget.employee.name, 'last': account.substring(account.length - 4)}), 'set_employee_bank', {
@@ -296,6 +304,14 @@ class _EmployeeBankScreenState extends State<EmployeeBankScreen> with ProposalFl
   }
 }
 
+String _sexWords(BuildContext context, String value) => switch (value) {
+  'male' => inText(context, 'Male'),
+  'female' => inText(context, 'Female'),
+  _ => inText(context, 'Not set'),
+};
+
+String _regimeWords(BuildContext context, String value) => value == 'old' ? inText(context, 'Old regime') : inText(context, 'New regime');
+
 class EmployeeFormScreen extends StatefulWidget {
   const EmployeeFormScreen({super.key, this.employee, this.leaving = false});
 
@@ -316,17 +332,44 @@ class _EmployeeFormScreenState extends State<EmployeeFormScreen>
   final _other = TextEditingController();
   final _workState = TextEditingController();
   final _federalWithholding = TextEditingController();
+  final _uan = TextEditingController();
+  final _esiNumber = TextEditingController();
   DateTime? _date;
   bool _pf = false;
   bool _esi = false;
+  String _sex = '';
+  String _regime = 'new';
 
   bool get _us => (AppScope.of(context).snapshot?.company.country ?? 'IN') == 'US';
 
   bool get _uk => AppScope.of(context).edition == 'GB';
   String _error = '';
   bool _posted = false;
+  final _extra = <(String, TextEditingController)>[];
+  bool _filled = false;
 
   bool get _adding => widget.employee == null;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final salary = widget.employee?.salary ?? const <SalaryRow>[];
+    if (_filled || widget.leaving || salary.isEmpty) return;
+    _filled = true;
+    for (final part in salary.last.parts) {
+      final field = switch (part.name.toLowerCase()) {
+        'basic' => _basic,
+        'hra' when !_us && !_uk => _hra,
+        'other allowances' => _other,
+        _ => null,
+      };
+      if (field == null) {
+        _extra.add((part.name, TextEditingController(text: plainNumber(part.amount))));
+      } else {
+        field.text = plainNumber(part.amount);
+      }
+    }
+  }
 
   @override
   MycaApi get api => AppScope.of(context).api;
@@ -339,7 +382,7 @@ class _EmployeeFormScreenState extends State<EmployeeFormScreen>
 
   @override
   void dispose() {
-    for (final c in [_name, _role, _pan, _basic, _hra, _other]) {
+    for (final c in [_name, _role, _pan, _basic, _hra, _other, _workState, _federalWithholding, _uan, _esiNumber, for (final (_, c) in _extra) c]) {
       c.dispose();
     }
     super.dispose();
@@ -362,9 +405,10 @@ class _EmployeeFormScreenState extends State<EmployeeFormScreen>
       ('Basic', _basic),
       ('HRA', _hra),
       ('Other allowances', _other),
+      ..._extra,
     ]) {
       final value = controller.text.trim();
-      if (value.isEmpty) continue;
+      if (value.isEmpty || num.tryParse(value) == 0) continue;
       final amount = parseAmount(value);
       if (amount == null) return null;
       parts.add({'name': label, 'amount': amount});
@@ -391,6 +435,12 @@ class _EmployeeFormScreenState extends State<EmployeeFormScreen>
     if (_adding && _name.text.trim().isEmpty) {
       return setState(() => _error = inText(context, 'Enter the employee\'s name.'));
     }
+    final uan = _uan.text.replaceAll(RegExp(r'\s'), '');
+    final esiNumber = _esiNumber.text.replaceAll(RegExp(r'\s'), '');
+    if (_adding && !_us && !_uk) {
+      if (uan.isNotEmpty && !RegExp(r'^[0-9]{12}$').hasMatch(uan)) return setState(() => _error = inText(context, 'The UAN is 12 digits.'));
+      if (_esi && esiNumber.isNotEmpty && !RegExp(r'^[0-9]{10}$').hasMatch(esiNumber)) return setState(() => _error = inText(context, 'The ESI number is 10 digits.'));
+    }
     setState(() => _error = '');
     if (_adding) {
       await propose(inFormat(context, 'Add {name}', {'name': _name.text.trim()}), 'add_employee', {
@@ -405,6 +455,10 @@ class _EmployeeFormScreenState extends State<EmployeeFormScreen>
           if (_pan.text.trim().isNotEmpty) 'pan': _pan.text.trim().toUpperCase(),
           'pfMember': _pf,
           'esiMember': _esi,
+          if (uan.isNotEmpty) 'uan': uan,
+          if (_esi && esiNumber.isNotEmpty) 'esiNumber': esiNumber,
+          if (_sex.isNotEmpty) 'sex': _sex,
+          'taxRegime': _regime,
         },
       });
     } else {
@@ -491,6 +545,12 @@ class _EmployeeFormScreenState extends State<EmployeeFormScreen>
                         prefixText: moneyPrefix,
                       ),
                     ),
+                    for (final (name, controller) in _extra)
+                      TextField(
+                        controller: controller,
+                        keyboardType: money,
+                        decoration: InputDecoration(labelText: name, prefixText: moneyPrefix),
+                      ),
                   ],
                   if (_adding && _us) ...[
                     const SizedBox(height: 10),
@@ -520,6 +580,31 @@ class _EmployeeFormScreenState extends State<EmployeeFormScreen>
                         labelText: inText(context, 'PAN (optional)'),
                       ),
                     ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      key: const Key('employee-uan'),
+                      controller: _uan,
+                      keyboardType: TextInputType.number,
+                      maxLength: 14,
+                      decoration: InputDecoration(labelText: inText(context, 'UAN (optional)'), counterText: ''),
+                    ),
+                    Text(inText(context, 'Sex (used for professional tax)'), style: text.bodyMedium),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        for (final value in const ['', 'male', 'female'])
+                          ChoiceChip(key: Key('employee-sex-${value.isEmpty ? 'none' : value}'), label: Text(_sexWords(context, value)), selected: _sex == value, onSelected: (_) => setState(() => _sex = value)),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Text(inText(context, 'Tax regime for salary TDS'), style: text.bodyMedium),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        for (final value in const ['new', 'old'])
+                          ChoiceChip(key: Key('employee-regime-$value'), label: Text(_regimeWords(context, value)), selected: _regime == value, onSelected: (_) => setState(() => _regime = value)),
+                      ],
+                    ),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       title: Text(inText(context, 'In provident fund')),
@@ -532,9 +617,21 @@ class _EmployeeFormScreenState extends State<EmployeeFormScreen>
                       value: _esi,
                       onChanged: (v) => setState(() => _esi = v),
                     ),
+                    if (_esi)
+                      TextField(
+                        key: const Key('employee-esi-number'),
+                        controller: _esiNumber,
+                        keyboardType: TextInputType.number,
+                        maxLength: 12,
+                        decoration: InputDecoration(labelText: inText(context, 'ESI number (optional)'), counterText: ''),
+                      ),
                   ],
                   Text(
-                    inText(context, 'Records only. No payroll is run and no deduction is worked out yet.'),
+                    widget.leaving
+                        ? inText(context, 'No final settlement is worked out.')
+                        : _inIndia(context)
+                        ? inText(context, 'Saving this posts nothing to the books. Deductions are worked out in the month’s payroll.')
+                        : 'Saving this posts nothing to the books.',
                     style: text.bodySmall,
                   ),
                   if (_error.isNotEmpty) ...[

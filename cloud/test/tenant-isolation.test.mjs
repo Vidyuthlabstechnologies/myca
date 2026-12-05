@@ -29,6 +29,7 @@ const MATRIX = {
   access: [OWNER, NO_POST],
   approvals: [EVERYONE, LIVE_BOOKS],
   ask: [NO_GET, EVERYONE],
+  'assistant-allowance': [EVERYONE, NO_POST],
   brief: [EVERYONE, NOT_ACCOUNTANTS],
   'ca-share': [NO_GET, OWNER],
   'ca-sync': [EVERYONE, OWNER],

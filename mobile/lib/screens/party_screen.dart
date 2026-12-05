@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'tds_fields.dart';
+import '../marks.dart';
+import '../offline/offline_billing.dart' show isUnreachable;
 import '../api/models.dart';
 import '../api/myca_api.dart';
 import '../app_state.dart';
@@ -20,6 +22,7 @@ import 'remind_customer_screen.dart';
 import 'statements_screen.dart';
 import 'uae/uae_document_screen.dart';
 import 'uae/uae_invoice_screen.dart';
+import '../widgets/glass.dart';
 
 part 'party_screen/composer.dart';
 part 'party_screen/supplier_terms_sheet.dart';
@@ -72,6 +75,8 @@ class _PartyScreenState extends State<PartyScreen> with ProposalFlow {
   int? _redeem;
   Map<String, String> _riskByBill = const {};
   bool _risksLoaded = false;
+  bool _risksMissed = false;
+  bool _duesMissed = false;
   Map<String, SupplierDueBill>? _dues;
   bool _duesAnswered = false;
   bool _duesAsked = false;
@@ -105,16 +110,19 @@ class _PartyScreenState extends State<PartyScreen> with ProposalFlow {
     _duesAsked = true;
     _duesFor = snapshot;
     Map<String, SupplierDueBill>? found;
+    var missed = false;
     try {
       final answer = await api.query('supplier_dues');
       if (toolData(answer)['bills'] is List) {
         found = {for (final bill in SupplierDues.fromTool(answer).bills) bill.billId: bill};
       }
-    } on MycaApiException {
+    } on MycaApiException catch (err) {
       found = null;
+      missed = isUnreachable(err);
     }
     if (!mounted || !identical(snapshot, _duesFor)) return;
     setState(() {
+      _duesMissed = missed;
       _dues = found;
       _duesAnswered = true;
     });
@@ -145,11 +153,26 @@ class _PartyScreenState extends State<PartyScreen> with ProposalFlow {
         for (final risk in check?.risks ?? const <CreditRisk>[]) {
           found[risk.billId] = risk.why;
         }
-      } on MycaApiException {
+      } on MycaApiException catch (err) {
+        if (mounted) setState(() => _risksMissed = isUnreachable(err));
         return;
       }
     }
-    if (mounted) setState(() => _riskByBill = found);
+    if (mounted) {
+      setState(() {
+        _risksMissed = false;
+        _riskByBill = found;
+      });
+    }
+  }
+
+  void _checkAgain() {
+    setState(() {
+      _risksMissed = false;
+      _duesMissed = false;
+    });
+    _loadRisks();
+    _loadDues(AppScope.of(context).snapshot);
   }
 
   Future<void> _loadSalesTaxRates() async {
@@ -500,7 +523,7 @@ class _PartyScreenState extends State<PartyScreen> with ProposalFlow {
 
   Future<void> _tdsWithheld(Party party) async {
     final today = AppScope.of(context).now();
-    final draft = await showModalBottomSheet<_TdsWithheldDraft>(
+    final draft = await showMycaSheet<_TdsWithheldDraft>(
       context: context,
       isScrollControlled: true,
       builder: (sheet) => _TdsWithheldSheet(
@@ -527,7 +550,7 @@ class _PartyScreenState extends State<PartyScreen> with ProposalFlow {
     final current = AppScope.of(
       context,
     ).snapshot?.termsFor(party.name, party.gstin);
-    final days = await showModalBottomSheet<int>(
+    final days = await showMycaSheet<int>(
       context: context,
       isScrollControlled: true,
       builder: (sheet) {
@@ -580,7 +603,7 @@ class _PartyScreenState extends State<PartyScreen> with ProposalFlow {
   }
 
   Future<void> _setSupplierTerms(Party party) async {
-    final draft = await showModalBottomSheet<_SupplierTermsDraft>(
+    final draft = await showMycaSheet<_SupplierTermsDraft>(
       context: context,
       isScrollControlled: true,
       builder: (_) => _SupplierTermsSheet(name: party.name),
@@ -630,7 +653,7 @@ class _PartyScreenState extends State<PartyScreen> with ProposalFlow {
               text: '${_kindLabel(context, quote.kind)} ${quote.id}',
               amount: rupees(quote.total),
               tone: BubbleTone.plain,
-              label: quote.date,
+              label: s.longDate(quote.date),
               stamp: s.stamp(switch (quote.stateOn(today)) {
                 'accepted' => 'Accepted',
                 'declined' => 'Declined',
@@ -676,7 +699,7 @@ class _PartyScreenState extends State<PartyScreen> with ProposalFlow {
           text: _sales ? s.invoiceTitle(doc.id) : s.billTitle(doc.id),
           amount: rupees(doc.total),
           tone: BubbleTone.plain,
-          label: doc.date,
+          label: s.longDate(doc.date),
           stamp: s.stamp(
             doc.cancelled
                 ? 'Cancelled'
@@ -723,7 +746,7 @@ class _PartyScreenState extends State<PartyScreen> with ProposalFlow {
                 : s.creditNoteAgainst(note.id, doc.id, note.reason),
             amount: '−${rupees(note.total)}',
             tone: BubbleTone.plain,
-            label: note.date,
+            label: s.longDate(note.date),
             footnotes: [if (_ae) s.tapToOpen],
             onTap: _ae
                 ? () => Navigator.of(context).push(
@@ -742,7 +765,7 @@ class _PartyScreenState extends State<PartyScreen> with ProposalFlow {
                 : s.receivedAgainst(receipt.mode, doc.id),
             amount: rupees(receipt.amount),
             tone: BubbleTone.plain,
-            label: receipt.date,
+            label: s.longDate(receipt.date),
             footnotes: [
               if (receipt.tds && receipt.tan.isNotEmpty) 'TAN ${receipt.tan}',
             ],
@@ -752,7 +775,7 @@ class _PartyScreenState extends State<PartyScreen> with ProposalFlow {
             text: s.paidAgainst(payment.mode, doc.id),
             amount: rupees(payment.amount),
             tone: BubbleTone.plain,
-            label: payment.date,
+            label: s.longDate(payment.date),
           ),
 
       ],
@@ -832,6 +855,17 @@ class _PartyScreenState extends State<PartyScreen> with ProposalFlow {
       body: LayoutBuilder(
         builder: (context, body) => Column(
         children: [
+          if (_risksMissed || _duesMissed)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: RowCard(
+                key: const Key('party.checks.retry'),
+                leading: const TintTile(tint: Tint.urgent, mark: Mark.urgent),
+                title: inText(context, 'Pay-by dates and credit warnings could not all be checked.'),
+                subtitle: inText(context, 'Try again'),
+                onTap: _checkAgain,
+              ),
+            ),
           Expanded(
             child: ListView(
               controller: _scroll,
@@ -944,7 +978,7 @@ class _PartyScreenState extends State<PartyScreen> with ProposalFlow {
       initialValue: _repeat,
       decoration: InputDecoration(
         labelText: inText(context, 'Repeat'),
-        helperText: inText(context, 'From today, posted on each date'),
+        helperText: _repeat.isEmpty ? null : inText(context, 'From today, posted on each date'),
         helperMaxLines: 2,
       ),
       items: [
