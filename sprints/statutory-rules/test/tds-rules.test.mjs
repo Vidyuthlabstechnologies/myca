@@ -12,6 +12,7 @@ globalThis.fetch = (...args) => {
 
 const goldenUrl = new URL('../golden/tds.json', import.meta.url);
 
+const FROM_2025_26_IDS = ['tds.194H.rate', 'tds.194H.threshold', 'tds.194Q.rate', 'tds.194Q.threshold', 'tds.no-pan.rate.194Q'];
 const EXPECTED_IDS = [
   'tds.194A.rate',
   'tds.194A.threshold.bank-coop-post-office.other-payee',
@@ -38,6 +39,7 @@ const THRESHOLD_BASES = new Set([
   'aggregate_per_payee_per_category_per_financial_year',
   'single_sum_credited_or_paid',
   'per_payee_per_month_or_part_of_month',
+  'purchases_from_one_seller_in_the_financial_year_and_buyer_turnover_in_the_preceding_year',
   'no_threshold'
 ]);
 const COVERED_DATES = ['2024-04-01', '2025-03-31', '2025-04-01', '2026-03-31', '2026-04-01', '2027-03-31'];
@@ -65,9 +67,9 @@ test('the TDS records pass integrity on their own: shape, unique versions, no ov
   assert.deepEqual(result.problems, [], JSON.stringify(result.problems, null, 2));
 });
 
-test('the TDS rule set is exactly the sections 194A, 194C, 194-I and 194J rules this slice owns', () => {
+test('the TDS rule set is exactly the sections 194A, 194C, 194H, 194-I, 194J and 194Q rules this slice owns', () => {
   const ids = [...new Set(TDS_RULES.map((record) => record.id))].sort();
-  assert.deepEqual(ids, EXPECTED_IDS);
+  assert.deepEqual(ids, [...EXPECTED_IDS, ...FROM_2025_26_IDS].sort());
 });
 
 test('every TDS record carries only the record keys, a source, an act and no attestations until the advisor signs', () => {
@@ -84,7 +86,7 @@ test('every TDS record carries only the record keys, a source, an act and no att
 test('thresholds are non-negative integer paise with a known basis and rates are integer basis points without one', () => {
   for (const record of TDS_RULES) {
     if (record.id.includes('.threshold')) {
-      assert.deepEqual(Object.keys(record.value), ['amountPaise'], label(record));
+      assert.deepEqual(Object.keys(record.value).filter((key) => key !== 'buyerTurnoverPaiseMoreThan'), ['amountPaise'], label(record));
       assert.ok(Number.isSafeInteger(record.value.amountPaise) && record.value.amountPaise >= 0, label(record));
       assert.equal(record.value.amountPaise % 100, 0, `${label(record)} thresholds are whole rupees`);
       assert.ok(THRESHOLD_BASES.has(record.basis), `${label(record)} basis ${record.basis}`);
@@ -112,10 +114,10 @@ test('Income-tax Act 1961 records end by 31 March 2026 and Income-tax Act 2025 r
     assert.ok(isIsoDate(record.effectiveFrom), label(record));
     if (record.act === 'IT-1961') {
       assert.ok(record.effectiveTo !== null && record.effectiveTo <= OLD_ACT_LAST_DAY, label(record));
-      assert.ok(record.section.startsWith('194') || (record.id === 'tds.no-pan.rate' && record.section === '206AA(1)'), label(record));
+      assert.ok(record.section.startsWith('194') || (record.id.startsWith('tds.no-pan.rate') && record.section.startsWith('206AA(1)')), label(record));
     } else {
       assert.ok(record.effectiveFrom >= NEW_ACT_FIRST_DAY, label(record));
-      if (record.id === 'tds.no-pan.rate') assert.equal(record.section, '397(2)', label(record));
+      if (record.id.startsWith('tds.no-pan.rate')) assert.equal(record.section, '397(2)', label(record));
       else assert.match(record.section, /^393\(1\) Table Sl\. No\. \d\((i|ii|iii)\)/, label(record));
     }
   }

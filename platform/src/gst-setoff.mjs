@@ -107,3 +107,17 @@ export function lateFeeFor({ returnType, period, nil, turnover, dueDate, payOn }
   const amount = Math.min(days * fee.value.perDayPaise[kind], cap[kind]);
   return { ok: true, days, perDay: toRupees(fee.value.perDayPaise[kind]), cap: toRupees(cap[kind]), lateFee: toRupees(amount), nil: Boolean(nil), turnoverAssumedAboveCaps: assumedTop, ruleUsed: fee.used, attested: fee.attested };
 }
+
+export function itcInterest({ amount, from, to, reason } = {}) {
+  const dated = (value) => /^\d{4}-\d{2}-\d{2}$/.test(String(value || ''));
+  const paise = toPaise(amount);
+  if (!(paise > 0)) return fail('BAD_AMOUNT');
+  if (!dated(from) || !dated(to) || to < from) return fail('BAD_DATES', { hint: 'Give the date the credit was used (or taken, for rule 37) and the date it was reversed, as YYYY-MM-DD, the second not earlier than the first.' });
+  const wrongly = reason === 'wrongly-availed-and-utilised';
+  if (!wrongly && reason !== 'rule-37-unpaid-supplier') return fail('BAD_REASON', { hint: 'Use wrongly-availed-and-utilised (24%, from the day it was used) or rule-37-unpaid-supplier (18%, from the day it was taken).' });
+  const rate = ruleOn(wrongly ? 'gst.interest.rate.itc-wrongly-availed' : INTEREST, from);
+  if (!rate.ok) return rate;
+  const days = daysBetween(from, to);
+  const interest = Math.round((paise * rate.value.percentPerAnnum * days) / (100 * rate.value.daysInYear));
+  return { ok: true, data: { amount: toRupees(paise), from, to, days, reason, ratePercent: rate.value.percentPerAnnum, interest: toRupees(interest), ruleUsed: rate.used, attested: rate.attested, note: wrongly ? 'Interest runs only if the credit was wrongly taken and also used to pay tax; credit taken wrongly but still unused carries none (rule 88B).' : 'Credit reversed because the supplier was not paid within 180 days can be taken again when paid (rule 37(4)).' } };
+}

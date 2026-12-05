@@ -161,7 +161,8 @@ export const RULES = [
     section: 'Rule 37A, CGST Rules 2017',
     source: 'Notification 26/2022-Central Tax dated 26.12.2022 inserting rule 37A: where the supplier has not furnished FORM GSTR-3B for the period by the 30th day of September following the end of the financial year in which the credit was availed, the recipient reverses it in FORM GSTR-3B on or before the 30th day of November following the end of that financial year',
     attestations: []
-  },
+  }
+,
   {
     id: 'gst.setoff.order',
     value: { ownHeadFirst: true, igstCreditExhaustedFirst: false, igstRemainder: 'any-order', crossHeads: { cgst: ['cgst', 'igst'], sgst: ['sgst', 'igst'] } },
@@ -204,6 +205,17 @@ export const RULES = [
     act: 'CGST',
     section: 'Section 50(1) with its proviso',
     source: 'Notification 13/2017-Central Tax dated 28.06.2017 fixing the rate under section 50(1) at 18 per cent per annum; proviso to section 50(1) substituted by Finance Act 2021 section 112 and brought into force from 01.07.2017 by Notification 16/2021-Central Tax dated 01.06.2021: interest on tax paid late through FORM GSTR-3B is on the portion paid by debiting the electronic cash ledger; computed for the days of delay on a 365-day year as on the common portal',
+    attestations: []
+  },
+  {
+    id: 'gst.interest.rate.itc-wrongly-availed',
+    value: { percentPerAnnum: 24, daysInYear: 365, from: 'date_of_utilisation', to: 'date_of_reversal' },
+    basis: 'interest_on_input_tax_credit_wrongly_availed_and_utilised',
+    effectiveFrom: '2017-07-01',
+    effectiveTo: null,
+    act: 'CGST',
+    section: 'Section 50(3) with rule 88B',
+    source: 'CGST Act s.50(3) (24 per cent a year, fixed by Notification 13/2017-Central Tax, for undue or excess claim of input tax credit and excess reduction of output tax liability) with rule 88B CGST Rules inserted by Notification 14/2022-Central Tax dated 05.07.2022: interest runs from the date of utilisation to the date of reversal, and only where the credit was both wrongly availed and utilised; credit reversed under rule 37 carries interest at the 18 per cent rate of s.50(1) from the date of availing',
     attestations: []
   },
   {
@@ -362,6 +374,17 @@ export const RULES = [
     act: 'CGST',
     section: 'Rule 46 first proviso, CGST Rules 2017',
     source: 'Notification No. 78/2020-Central Tax dated 15.10.2020, w.e.f. 01.04.2021, amending Notification No. 12/2017-Central Tax (G.S.R. 660(E)): aggregate turnover in the preceding financial year up to rupees five crores, 4 digits of HSN; more than rupees five crores, 6 digits; proviso: a registered person with aggregate turnover up to five crores in the previous financial year may not mention the HSN digits in a tax invoice for supplies made to unregistered persons (gstcouncil.gov.in, notfctn-78-central-tax-english-2020.pdf)',
+    attestations: []
+  },
+  {
+    id: 'gst.einvoice.applicability',
+    value: { aatoPaiseMoreThan: 5 * CRORE, anyPrecedingYearFrom: '2017-18', documents: ['INV', 'CRN', 'DBN'], recipients: 'registered persons, exports and SEZ supplies' },
+    basis: 'aggregate_turnover_paise_in_any_preceding_financial_year_from_2017_18',
+    effectiveFrom: '2023-08-01',
+    effectiveTo: null,
+    act: 'CGST',
+    section: 'Rule 48(4), CGST Rules 2017',
+    source: 'Notification 10/2023-Central Tax dated 10.05.2023 w.e.f. 01.08.2023: e-invoicing applies to a registered person, other than the exempted classes, whose aggregate turnover in any preceding financial year from 2017-18 exceeded five crore rupees; invoices, credit notes and debit notes to registered persons, and exports, need an IRN; supplies to unregistered persons do not',
     attestations: []
   },
   {

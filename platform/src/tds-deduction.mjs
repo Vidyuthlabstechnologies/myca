@@ -2,10 +2,11 @@ import { tdsMonitor, rules } from './sprint-load.mjs';
 import { localToday, postingDate } from './dates.mjs';
 import { isPeriodLocked } from './period-lock.mjs';
 import { createTransfers, paise } from './ledger.mjs';
+import { aatoFor } from './aato.mjs';
 import { deadlineRun } from './deadline-run.mjs';
 import { quartersWithDeductions, tdsReturnDraft } from './tds-return.mjs';
 
-export const TDS_SECTIONS = ['194A', '194C', '194I', '194J'];
+export const TDS_SECTIONS = ['194A', '194C', '194H', '194I', '194J', '194Q'];
 const PAN = /^[A-Z]{3}[ABCFGHJLPT][A-Z][0-9]{4}[A-Z]$/;
 const TAN = /^[A-Z]{4}[0-9]{5}[A-Z]$/;
 const CHALLAN = /^[A-Z0-9]{5,30}$/;
@@ -60,6 +61,13 @@ export function planTds(state, args = {}, { date, basis, payable, payee, beforeG
   if (!t.ok) return t;
   const fy = rules.fyOf(date);
   if (!fy) return fail('INVALID_DATE');
+  const buyerTest = t.section === '194Q' ? rules.rule('tds.194Q.threshold', date) : null;
+  if (buyerTest?.ok) {
+    const aato = aatoFor(state, date);
+    if (aato.rupees != null && aato.rupees * 100 <= buyerTest.record.value.buyerTurnoverPaiseMoreThan) {
+      return { ok: true, tds: { section: t.section, category: '', asset: '', pan: t.pan, payee, fy, date, basis: round2(basis), beforeGst, tds: 0, shortfall: 0, rate: 0, noPan: !t.pan, threshold: null, crossed: false, notApplicable: 'Section 194Q applies only to a buyer whose turnover in the previous year was above ₹10 crore; yours is not.', kind: '', rulesUsed: [], unreviewed: false, depositBy: '' } };
+    }
+  }
   const payeeKey = t.pan || `NOPAN:${String(payee || '').trim().toUpperCase()}`;
   if (!t.pan && !String(payee || '').trim()) return fail('PAN_REQUIRED');
   const same = (entry) => (entry.pan || `NOPAN:${String(entry.payee || '').trim().toUpperCase()}`) === payeeKey && entry.section === t.section && entry.category === t.category && entry.fy === fy;
@@ -69,8 +77,8 @@ export function planTds(state, args = {}, { date, basis, payable, payee, beforeG
   const flags = tdsMonitor.monitorTds({ payments: [...priors.map(payment), payment({ date, basis })], fy });
   if (flags.errors?.length) return fail('TDS_RULE_MISSING', { ruleId: flags.errors[0].ruleId || '', detail: flags.errors[0].error });
   const flag = flags.find((item) => item.payee === payeeKey && item.section === t.section);
-  const noPan = flag && !t.pan ? rules.rule('tds.no-pan.rate', date) : null;
-  if (noPan && !noPan.ok) return fail('TDS_RULE_MISSING', { ruleId: 'tds.no-pan.rate', detail: noPan.error });
+  const noPan = flag && !t.pan ? rules.rule(t.section === '194Q' ? 'tds.no-pan.rate.194Q' : 'tds.no-pan.rate', date) : null;
+  if (noPan && !noPan.ok) return fail('TDS_RULE_MISSING', { ruleId: t.section === '194Q' ? 'tds.no-pan.rate.194Q' : 'tds.no-pan.rate', detail: noPan.error });
   const floor = noPan ? noPan.record.value.basisPoints / 10000 : 0;
   const rate = flag ? Math.max(flag.rate, floor) : 0;
   const already = round2(priors.reduce((sum, entry) => sum + entry.tds, 0));
@@ -113,11 +121,13 @@ export function recordTdsEntry(state, tds, source) {
 }
 
 export function tdsWords(tds, net, who) {
+  if (tds.notApplicable) return tds.notApplicable;
   if (!tds.crossed || tds.tds <= 0) {
     return `No TDS yet under ${tds.section}: payments to ${tds.payee} this year are within the limit.`;
   }
   const lines = [`Deduct ${money(tds.tds)} TDS under ${tds.section} at ${tds.rate}%${tds.noPan ? ' (the higher rate, because no PAN was given)' : ''} on ${money(tds.basis)}${tds.beforeGst ? ' before GST' : ''}; ${who} ${money(net)}.`];
   if (tds.kind === 'aggregate' && tds.tds > round2(tds.basis * tds.rate / 100) + 0.005) lines.push('This includes TDS on earlier payments this year, now that the yearly limit is crossed.');
+  if (tds.section === '194Q' && tds.crossed) lines.push('Section 194Q takes 0.1% only on the part of this year\'s purchases from this seller above ₹50 lakh. If the seller deducts TDS on the sale or you paid GST-inclusive, check with your CA.');
   if (tds.shortfall > 0) lines.push(`${money(tds.shortfall)} more TDS is due on earlier payments; it will be taken from the next one.`);
   if (tds.depositBy) lines.push(`Deposit it with the government by ${tds.depositBy}.`);
   if (tds.unreviewed) lines.push('The TDS rates and limits come from MyCA\'s dated rules, which your CA has not reviewed yet.');
