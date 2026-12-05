@@ -47,6 +47,23 @@ final _rules = <(RegExp, _Say)>[
   ),
   (RegExp(r'^never valued; say "value inventory"$'), (c, f) => inText(c, 'never valued; say "value inventory"')),
   (RegExp(r'^(\d+) open, (\d+) high$'), (c, f) => inFormat(c, '{count} open, {high} high', {'count': f[1], 'high': f[2]})),
+  (RegExp(r'^(.+) for (\d{4}-\S+) has no filing recorded$'), (c, f) => inFormat(c, '{return} for {period} has no filing recorded', {'return': f[1], 'period': f[2]})),
+  (RegExp(r'^(.+) for (\d{4}-\S+) is due on (\S+)$'), (c, f) => inFormat(c, '{return} for {period} is due on {date}', {'return': f[1], 'period': f[2], 'date': f[3]})),
+  (RegExp(r'^(.+) for (\d{4}-\S+) is not recorded as deposited$'), (c, f) => inFormat(c, '{return} for {period} is not recorded as deposited', {'return': f[1], 'period': f[2]})),
+  (RegExp(r'^(\S+) cannot be reported in GSTR-1 for (.+)$'), (c, f) => inFormat(c, '{inum} cannot be reported in GSTR-1 for {period}', {'inum': f[1], 'period': f[2]})),
+  (RegExp(r'^The trial balance does not tie$'), (c, f) => inText(c, 'The trial balance does not tie')),
+  (RegExp(r'^Payroll for (\S+) not yet approved$'), (c, f) => inFormat(c, 'Payroll for {month} not yet approved', {'month': f[1]})),
+  (RegExp(r'^Salaries for (\S+) not yet recorded as paid$'), (c, f) => inFormat(c, 'Salaries for {month} not yet recorded as paid', {'month': f[1]})),
+  (RegExp(r'^Say "paid salaries" once they are$'), (c, f) => inText(c, 'Say "paid salaries" once they are')),
+  (RegExp(r'^Overdue$'), (c, f) => inText(c, 'Overdue')),
+  (RegExp(r'^Today$'), (c, f) => inText(c, 'Today')),
+  (RegExp(r'^Due (\S+)$'), (c, f) => inFormat(c, 'Due {date}', {'date': f[1]})),
+  (RegExp(r'^Pay by (\S+)$'), (c, f) => inFormat(c, 'Pay by {date}', {'date': f[1]})),
+  (RegExp(r'^Overdue since (\S+)$'), (c, f) => inFormat(c, 'Overdue since {date}', {'date': f[1]})),
+  (RegExp(r'^Past the MSMED limit since (\S+)$'), (c, f) => inFormat(c, 'Past the MSMED limit since {date}', {'date': f[1]})),
+  (RegExp(r'^1 employee$'), (c, f) => inText(c, '1 employee')),
+  (RegExp(r'^(\d+) employees$'), (c, f) => inFormat(c, '{n} employees', {'n': f[1]})),
+  (RegExp(r'^(.+) for (\d{4}-\S+)$'), (c, f) => inFormat(c, '{return} for {period}', {'return': f[1], 'period': f[2]})),
 ];
 
 String closeDetail(BuildContext context, String english) {
