@@ -58,6 +58,7 @@ void main() {
       final field = find.widgetWithText(TextField, label);
       if (field.evaluate().isEmpty) return false;
       await tester.enterText(field.first, value);
+      FocusManager.instance.primaryFocus?.unfocus();
       await settle(tester, 1);
       return true;
     }
@@ -90,6 +91,10 @@ void main() {
         continue;
       }
       if (await fill('Business name', 'Emulator Traders')) {
+        if (await tapText(tester, 'State')) {
+          await tapText(tester, 'Karnataka');
+        }
+        await shot(tester, 'business-setup-filled');
         await tapText(tester, 'Continue');
         continue;
       }
@@ -98,6 +103,7 @@ void main() {
       if (await tapText(tester, 'Continue')) continue;
       await settle(tester, 3);
     }
+    expect(find.text('New entry'), findsWidgets, reason: 'the walk should reach the home screen');
     await shot(tester, 'home');
 
     if (find.byType(Scrollable).evaluate().isNotEmpty) {
