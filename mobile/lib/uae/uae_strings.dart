@@ -652,7 +652,7 @@ class UaeStrings {
   String get inviteOwnerSubtitle => _('Share your invite code, or use one you were sent', 'شارك رمز دعوتك، أو استخدم رمزًا أُرسل إليك');
   String get security => _('Security', 'الأمان');
   String get securitySubtitle => _('Two-step sign-in and where you are signed in', 'التحقق بخطوتين والأجهزة التي سجّلت الدخول منها');
-  String get connections => _('Connections', 'الاتصالات');
+  String get connections => _('POS and inbox feeds', 'الاتصالات');
   String get connectionsSubtitle => _('A POS or an inbox that feeds these books', 'نقطة بيع أو بريد وارد يغذّي هذه الدفاتر');
   String get yourBusinesses => _('Your businesses', 'منشآتك');
   String get yourBusinessesSubtitle => _('Switch business or answer an invitation', 'بدّل المنشأة أو ردّ على دعوة');

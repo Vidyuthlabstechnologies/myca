@@ -1,10 +1,10 @@
 # India app languages
 
-The India app has tables for English, Hindi, Marathi, Gujarati, Tamil, Telugu, Kannada and Bengali. **It launches with
-English and Hindi only** (owner decision, 22 Nov 2026). The six regional languages stay in the code but are not offered
-in the language switch, and a phone set to one of them opens the app in English, until a native speaker has reviewed
-that language. The app follows the phone's language when it is offered, and the owner can pick another one from the
-translate button on the home screen (or "Same as my phone").
+The India app has tables for English, Hindi, Marathi, Gujarati, Tamil, Telugu, Kannada and Bengali. **It launches with English, Hindi, Marathi, Tamil, Telugu and Kannada** (owner decision, 29 Nov 2026, PR #417, which
+superseded the 22 Nov "English and Hindi only" decision). Gujarati and Bengali stay in the code but are not offered in
+the language switch, and a phone set to one of them opens the app in English, until a native speaker has reviewed that
+language. Malayalam is tour-only. The app follows the phone's language when it is offered, and the owner can pick another
+one from the translate button on the home screen (or "Same as my phone").
 
 ## Native review status
 

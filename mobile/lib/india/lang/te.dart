@@ -269,7 +269,7 @@ const telugu = <String, String>{
   'Share your invite code, or use one you were sent': 'మీ ఇన్వైట్ కోడ్ పంపండి, లేదా మీకు వచ్చిన కోడ్ వేయండి',
   'Security': 'సెక్యూరిటీ',
   'Two-step sign-in and where you are signed in': 'రెండు దశల సైన్-ఇన్, మీరు ఎక్కడెక్కడ సైన్ ఇన్ అయ్యారు',
-  'Connections': 'కనెక్షన్‌లు',
+  'POS and inbox feeds': 'కనెక్షన్‌లు',
   'A POS or an inbox that feeds these books': 'ఈ లెక్కల్లోకి ఎంట్రీలు పంపే POS లేదా ఇన్‌బాక్స్',
   'Your businesses': 'మీ వ్యాపారాలు',
   'Switch business or answer an invitation': 'వ్యాపారం మార్చండి లేదా ఆహ్వానానికి జవాబు ఇవ్వండి',

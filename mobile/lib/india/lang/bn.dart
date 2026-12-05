@@ -269,7 +269,7 @@ const bengali = <String, String>{
   'Share your invite code, or use one you were sent': 'আপনার কোড শেয়ার করুন, বা পাওয়া কোড ব্যবহার করুন',
   'Security': 'সুরক্ষা',
   'Two-step sign-in and where you are signed in': 'দু-ধাপে সাইন ইন আর কোথায় কোথায় সাইন ইন করা আছে',
-  'Connections': 'কানেকশন',
+  'POS and inbox feeds': 'কানেকশন',
   'A POS or an inbox that feeds these books': 'যে POS বা ইনবক্স থেকে এই খাতায় ডেটা আসে',
   'Your businesses': 'আপনার ব্যবসাগুলো',
   'Switch business or answer an invitation': 'ব্যবসা বদলান বা ইনভিটেশনের উত্তর দিন',

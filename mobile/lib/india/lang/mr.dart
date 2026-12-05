@@ -307,7 +307,7 @@ const marathi = <String, String>{
   'Share your invite code, or use one you were sent': 'तुमचा आमंत्रण कोड शेअर करा, किंवा तुम्हाला आलेला कोड वापरा',
   'Security': 'सुरक्षा',
   'Two-step sign-in and where you are signed in': 'दोन-टप्प्यांचं साइन-इन आणि तुम्ही कुठे साइन-इन आहात',
-  'Connections': 'कनेक्शन',
+  'POS and inbox feeds': 'कनेक्शन',
   'A POS or an inbox that feeds these books': 'या वह्यांमध्ये माहिती भरणारं POS किंवा इनबॉक्स',
   'Your businesses': 'तुमचे व्यवसाय',
   'Switch business or answer an invitation': 'व्यवसाय बदला किंवा आमंत्रणाला उत्तर द्या',

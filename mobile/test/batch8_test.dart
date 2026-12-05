@@ -18,7 +18,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Your business'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Connections'));
+    await tester.tap(find.text('POS and inbox feeds'));
     await tester.pumpAndSettle();
     expect(find.text('Nothing is connected yet.'), findsOneWidget);
     await tester.tap(find.text('Connect something'));
@@ -58,7 +58,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Your business'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Connections'));
+    await tester.tap(find.text('POS and inbox feeds'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Connect something'));
     await tester.pumpAndSettle();

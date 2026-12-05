@@ -269,7 +269,7 @@ const gujarati = <String, String>{
   'Share your invite code, or use one you were sent': 'તમારો ઇન્વાઇટ કોડ મોકલો, કે તમને મળેલો કોડ નાખો',
   'Security': 'સુરક્ષા',
   'Two-step sign-in and where you are signed in': 'બે સ્ટેપવાળું સાઇન-ઇન અને તમે ક્યાં-ક્યાં સાઇન ઇન છો',
-  'Connections': 'કનેક્શન',
+  'POS and inbox feeds': 'કનેક્શન',
   'A POS or an inbox that feeds these books': 'POS કે ઇનબૉક્સ જેમાંથી આ ચોપડામાં એન્ટ્રી આવે છે',
   'Your businesses': 'તમારા ધંધા',
   'Switch business or answer an invitation': 'ધંધો બદલો કે કોઈ આમંત્રણનો જવાબ આપો',

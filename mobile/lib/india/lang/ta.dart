@@ -269,7 +269,7 @@ const tamil = <String, String>{
   'Share your invite code, or use one you were sent': 'உங்கள் இன்வைட் கோடைப் பகிருங்கள், அல்லது உங்களுக்கு வந்ததைப் பயன்படுத்துங்கள்',
   'Security': 'பாதுகாப்பு',
   'Two-step sign-in and where you are signed in': 'இரண்டு-படி சைன் இன் மற்றும் எங்கெல்லாம் சைன் இன் ஆகியிருக்கிறீர்கள்',
-  'Connections': 'இணைப்புகள்',
+  'POS and inbox feeds': 'இணைப்புகள்',
   'A POS or an inbox that feeds these books': 'இந்தக் கணக்குக்குத் தரவு அனுப்பும் POS அல்லது இன்பாக்ஸ்',
   'Your businesses': 'உங்கள் பிசினஸ்கள்',
   'Switch business or answer an invitation': 'பிசினஸை மாற்றுங்கள் அல்லது அழைப்புக்குப் பதில் சொல்லுங்கள்',

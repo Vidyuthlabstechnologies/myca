@@ -269,7 +269,7 @@ const kannada = <String, String>{
   'Share your invite code, or use one you were sent': 'ನಿಮ್ಮ ಇನ್‌ವೈಟ್ ಕೋಡ್ ಹಂಚಿ, ಅಥವಾ ನಿಮಗೆ ಬಂದದ್ದನ್ನು ಬಳಸಿ',
   'Security': 'ಸುರಕ್ಷತೆ',
   'Two-step sign-in and where you are signed in': 'ಎರಡು-ಹಂತದ ಸೈನ್ ಇನ್ ಮತ್ತು ನೀವು ಎಲ್ಲೆಲ್ಲಿ ಸೈನ್ ಇನ್ ಆಗಿದ್ದೀರಿ',
-  'Connections': 'ಕನೆಕ್ಷನ್‌ಗಳು',
+  'POS and inbox feeds': 'ಕನೆಕ್ಷನ್‌ಗಳು',
   'A POS or an inbox that feeds these books': 'ಈ ಲೆಕ್ಕಕ್ಕೆ ಡೇಟಾ ಕೊಡುವ POS ಅಥವಾ ಇನ್‌ಬಾಕ್ಸ್',
   'Your businesses': 'ನಿಮ್ಮ ವ್ಯಾಪಾರಗಳು',
   'Switch business or answer an invitation': 'ವ್ಯಾಪಾರ ಬದಲಿಸಿ ಅಥವಾ ಆಹ್ವಾನಕ್ಕೆ ಉತ್ತರಿಸಿ',
