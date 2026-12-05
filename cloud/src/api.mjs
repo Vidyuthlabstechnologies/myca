@@ -9,6 +9,7 @@ import { createGstPortal } from './gst-portal.mjs';
 import { createQuicko } from './quicko.mjs';
 import { createBilling, readOnlyChat, US_PLUS_TOOLS } from './billing.mjs';
 import { gstin } from '../../platform/src/sprint-load.mjs';
+import { OWNER_OR_CA_TOOLS } from '../../platform/src/tools.mjs';
 import { rule } from '../../sprints/statutory-rules/src/index.mjs';
 import { createAuth, isUuid, normalizePhone, OTP_MAX_GLOBAL_PER_HOUR } from './auth.mjs';
 import { createSecondFactor } from './second-factor.mjs';
@@ -972,7 +973,10 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
           invitations: role === 'owner' ? await members.openFor(businessId) : [],
         };
       }
-      if (method === 'GET' && action === 'approvals') return govt.approvals(businessId, context, actor, 'GET');
+      if (method === 'GET' && action === 'approvals') {
+        if (sharedView) throw httpError(403, 'SHARED_VIEW_READ_ONLY', { sharedAsOf: sync.asOf });
+        return govt.approvals(businessId, context, actor, 'GET');
+      }
       if (method === 'GET' && (action === 'gst-portal' || action === 'gst-filings')) {
         if (role === 'staff') throw httpError(403, 'NOT_FOR_STAFF');
         if (sharedView) throw httpError(403, 'SHARED_VIEW_READ_ONLY', { sharedAsOf: sync.asOf });
@@ -1144,6 +1148,7 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
           if (!paid.ok) return paid;
         }
         if (!PROPOSABLE.has(name)) throw httpError(400, 'NOT_PROPOSABLE', { tool: name });
+        if (role === 'staff' && OWNER_OR_CA_TOOLS.has(name)) throw httpError(403, 'OWNER_OR_CA_ONLY', { tool: name, hint: 'The owner or the accountant changes this setting.' });
         const proposed = ENGINE_ADDRESS_TOOLS.includes(name) ? withServerDeviceFacts(args, clientAddress(req)) : name === 'sign_us_return' ? withRequestAddress(args, clientAddress(req)) : name === US_FILE_TOOL ? { ...args, partnerScope: businessId, shareTins: await usConsents.valid(user.userId, PARTNER_TINS) } : args;
         return withBooks(businessId, context, (session) => session.propose(name, proposed, actor));
       }
