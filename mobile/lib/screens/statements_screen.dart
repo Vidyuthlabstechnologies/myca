@@ -357,7 +357,6 @@ class _StatementsScreenState extends State<StatementsScreen> {
                                 style: text.titleSmall?.copyWith(fontFeatures: moneyFigures),
                               ),
                               subtitle: line.detail.isEmpty ? null : Text(line.detail),
-                              trailing: _amount(context, rupees(line.amount), text.titleSmall),
                             ),
                           if (section.total != null)
                             ListTile(
