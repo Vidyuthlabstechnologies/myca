@@ -90,12 +90,11 @@ void main() {
         await tapText(tester, 'Continue');
         continue;
       }
-      if (await fill('Business name', 'Emulator Traders')) {
-        if (await tapText(tester, 'State')) {
-          await tapText(tester, 'Karnataka');
-        }
+      if (find.text('Try a demo business first').evaluate().isNotEmpty) {
+        await fill('Business name', 'Emulator Traders');
         await shot(tester, 'business-setup-filled');
-        await tapText(tester, 'Continue');
+        await tapText(tester, 'Try a demo business first');
+        await settle(tester, 8);
         continue;
       }
       if (await tapText(tester, 'Starting fresh')) continue;
