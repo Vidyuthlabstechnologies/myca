@@ -84,3 +84,39 @@ test('a sale to a registered buyer says an IRN is needed once turnover is above 
   const composition = books({ aato: 60000000, composition: true });
   assert.equal((await runTool(composition, 'create_invoice', { ...sale, lines: [{ description: 'W', hsn: '8708', qty: 1, rate: 1000, gstRate: 0 }] })).eInvoice, undefined);
 });
+
+function deductor(extra = {}) {
+  const state = books(extra);
+  state.company.tdsDeductor = true;
+  state.company.tan = 'MUMA12345B';
+  return state;
+}
+
+const commission = (amount, date, extra = {}) => ({ partyName: 'Agent Co', date, lines: [{ description: 'Commission', hsn: '9983', qty: 1, rate: amount, gstRate: 0 }], tdsSection: '194H', payeePan: 'ABCPE1234F', ...extra });
+
+test('194H takes 2% on commission once the year passes 20,000 and nothing before', async () => {
+  const state = deductor();
+  const first = await runTool(state, 'create_purchase', commission(15000, '2026-10-05'));
+  assert.equal(first.ok, true, JSON.stringify(first));
+  assert.equal(first.invoice.tds.amount, 0);
+  const second = await runTool(state, 'create_purchase', commission(10000, '2026-11-05'));
+  assert.equal(second.ok, true, JSON.stringify(second));
+  assert.equal(second.invoice.tds.section, '194H');
+  assert.equal(second.invoice.tds.rate, 2);
+  assert.equal(second.invoice.tds.amount, 500);
+});
+
+test('194Q takes 0.1% only on purchases above 50 lakh and only from a buyer above 10 crore', async () => {
+  const goods = (amount, date) => ({ partyName: 'Mills', partyGstin: '27AAACH7409R1Z1', date, lines: [{ description: 'Cloth', hsn: '5208', qty: 1, rate: amount, gstRate: 0 }], tdsSection: '194Q', payeePan: 'AAACH7409R' });
+  const big = deductor({ aato: 200000000 });
+  const below = await runTool(big, 'create_purchase', goods(4000000, '2026-10-05'));
+  assert.equal(below.ok, true, JSON.stringify(below));
+  assert.equal(below.invoice.tds.amount, 0);
+  const over = await runTool(big, 'create_purchase', goods(2000000, '2026-11-05'));
+  assert.equal(over.invoice.tds.rate, 0.1);
+  assert.equal(over.invoice.tds.amount, 1000);
+  const small = deductor({ aato: 50000000 });
+  const none = await runTool(small, 'create_purchase', goods(9000000, '2026-10-05'));
+  assert.equal(none.ok, true, JSON.stringify(none));
+  assert.equal(none.invoice.tds.amount, 0);
+});

@@ -358,7 +358,8 @@ export const RULES = [
     section: '393(1) Table Sl. No. 6(iii)',
     source: `${ITA_2025}: s.393(1) Table Sl. No. 6(iii), col. D rate (b) 10% of such sum in cases other than (a); ${ITA_2025_UNCHANGED}`,
     attestations: []
-  },
+  }
+,
   {
     id: 'tds.no-pan.rate',
     value: { basisPoints: 2000 },
@@ -375,6 +376,100 @@ export const RULES = [
     act: 'IT-2025',
     section: '397(2)',
     source: `${ITA_2025}: s.397(2), tax deducted at the highest of the rate specified, the rate or rates in force, five per cent where tax is deductible under s.393(1) Table Sl. No. 8(ii) or 8(v), or twenty per cent in any other case; twenty per cent is the figure for the s.393(1) Table Sl. No. 2, 5 and 6 payments MyCA handles. Department FAQs "Higher rate of TDS under section 397" (incometaxindia.gov.in) as summarised at blog.tdsman.com, 2026-05`,
+    attestations: []
+  },
+  {
+    id: 'tds.194H.rate',
+    value: { basisPoints: 200 },
+    ...FY_2025_26,
+    act: 'IT-1961',
+    section: '194H',
+    source: `${ACT_1961_TEXT} (page for s.194H read 2026-12-05): the rate is "two per cent", replacing "five", by Act 15 of 2024 w.e.f. 1-10-2024. Registry coverage for this section starts 1-4-2025, because the rate changed in the middle of FY 2024-25`,
+    attestations: []
+  },
+  {
+    id: 'tds.194H.rate',
+    value: { basisPoints: 200 },
+    ...FROM_2026,
+    act: 'IT-2025',
+    section: '393(1) Table Sl. No. 1(ii)',
+    source: `${ITA_2025}: s.393(1) Table, Sl. No. 1(ii) commission or brokerage (non-insurance), rate carried over at 2% from s.194H; serial read from a secondary summary (taxguru.in TDS master sheet, 2026-12-05), for the CA to confirm`,
+    attestations: []
+  },
+  {
+    id: 'tds.194H.threshold',
+    value: { amountPaise: 2000000 },
+    basis: 'aggregate_per_payee_per_financial_year',
+    ...FY_2025_26,
+    act: 'IT-1961',
+    section: '194H',
+    source: `${ACT_1961_TEXT} (page for s.194H read 2026-12-05): no deduction where the commission or brokerage credited or paid in the financial year does not exceed "twenty thousand rupees"; "fifteen" replaced by ${FA_2025} w.e.f. 1-4-2025`,
+    attestations: []
+  },
+  {
+    id: 'tds.194H.threshold',
+    value: { amountPaise: 2000000 },
+    basis: 'aggregate_per_payee_per_financial_year',
+    ...FROM_2026,
+    act: 'IT-2025',
+    section: '393(1) Table Sl. No. 1(ii)',
+    source: `${ITA_2025}: s.393(1) Table, Sl. No. 1(ii), threshold carried over at 20,000 a year; serial read from a secondary summary, for the CA to confirm`,
+    attestations: []
+  },
+  {
+    id: 'tds.194Q.rate',
+    value: { basisPoints: 10 },
+    ...FY_2025_26,
+    act: 'IT-1961',
+    section: '194Q',
+    source: `${ACT_1961_TEXT}: s.194Q, a buyer whose turnover in the preceding financial year exceeded ten crore rupees deducts "zero point one per cent" of the amount by which purchases from a resident seller exceed fifty lakh rupees in the financial year; ${FA_2025_TDS_UNCHANGED}. Registry coverage starts 1-4-2025`,
+    attestations: []
+  },
+  {
+    id: 'tds.194Q.rate',
+    value: { basisPoints: 10 },
+    ...FROM_2026,
+    act: 'IT-2025',
+    section: '393(1) Table Sl. No. 8(ii)',
+    source: `${ITA_2025}: s.393(1) Table, Sl. No. 8(ii) purchase of goods, rate carried over at 0.1% from s.194Q; serial read from a secondary summary, for the CA to confirm`,
+    attestations: []
+  },
+  {
+    id: 'tds.194Q.threshold',
+    value: { amountPaise: 500000000, buyerTurnoverPaiseMoreThan: 10000000000 },
+    basis: 'purchases_from_one_seller_in_the_financial_year_and_buyer_turnover_in_the_preceding_year',
+    ...FY_2025_26,
+    act: 'IT-1961',
+    section: '194Q',
+    source: `${ACT_1961_TEXT}: s.194Q, fifty lakh rupees of purchases from the seller in the financial year, buyer turnover in the preceding financial year above ten crore rupees; ${FA_2025_TDS_UNCHANGED}`,
+    attestations: []
+  },
+  {
+    id: 'tds.194Q.threshold',
+    value: { amountPaise: 500000000, buyerTurnoverPaiseMoreThan: 10000000000 },
+    basis: 'purchases_from_one_seller_in_the_financial_year_and_buyer_turnover_in_the_preceding_year',
+    ...FROM_2026,
+    act: 'IT-2025',
+    section: '393(1) Table Sl. No. 8(ii)',
+    source: `${ITA_2025}: s.393(1) Table, Sl. No. 8(ii), thresholds carried over (50 lakh, buyer turnover 10 crore); serial read from a secondary summary, for the CA to confirm`,
+    attestations: []
+  },
+  {
+    id: 'tds.no-pan.rate.194Q',
+    value: { basisPoints: 500 },
+    ...FY_2025_26,
+    act: 'IT-1961',
+    section: '206AA(1) proviso',
+    source: `${ACT_1961_TEXT}: s.206AA(1) proviso (Finance Act, 2021), where tax is deductible under s.194-O or s.194Q and the deductee has no PAN the higher rate is five per cent, not twenty`,
+    attestations: []
+  },
+  {
+    id: 'tds.no-pan.rate.194Q',
+    value: { basisPoints: 500 },
+    ...FROM_2026,
+    act: 'IT-2025',
+    section: '397(2)',
+    source: `${ITA_2025}: s.397(2), five per cent where tax is deductible on the purchase of goods or e-commerce participant payments (the entries for s.194Q and s.194-O)`,
     attestations: []
   }
 ];
