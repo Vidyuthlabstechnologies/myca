@@ -34,16 +34,32 @@ void main() {
   }
 
   Future<void> back(WidgetTester tester) async {
-    final button = find.byType(BackButton);
-    final icon = find.byTooltip('Back');
-    if (button.evaluate().isNotEmpty) {
-      await tester.tap(button.first);
-    } else if (icon.evaluate().isNotEmpty) {
-      await tester.tap(icon.first);
-    } else {
-      return;
-    }
+    await tester.binding.handlePopRoute();
     await settle(tester, 2);
+  }
+
+  String slug(String label) => label.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-');
+
+  Future<void> visit(WidgetTester tester, String label, {bool exact = true}) async {
+    final target = find.text(label);
+    for (var i = 0; i < 6 && target.evaluate().isEmpty; i++) {
+      if (find.byType(Scrollable).evaluate().isEmpty) break;
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -500));
+      await settle(tester, 1);
+    }
+    if (target.evaluate().isEmpty) return;
+    await tester.ensureVisible(target.first);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(target.first, warnIfMissed: false);
+    await settle(tester, 3);
+    await shot(tester, slug(label));
+    await back(tester);
+    for (var i = 0; i < 6; i++) {
+      if (find.byType(Scrollable).evaluate().isEmpty) break;
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, 500));
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await settle(tester, 1);
   }
 
   testWidgets('India app walk: first run, setup, home and the main screens', (tester) async {
@@ -105,39 +121,33 @@ void main() {
     expect(find.text('New entry'), findsWidgets, reason: 'the walk should reach the home screen');
     await shot(tester, 'home');
 
-    if (find.byType(Scrollable).evaluate().isNotEmpty) {
-      await tester.drag(find.byType(Scrollable).first, const Offset(0, -600));
-      await settle(tester, 1);
-      await shot(tester, 'home-scrolled');
-      await tester.drag(find.byType(Scrollable).first, const Offset(0, 1200));
-      await settle(tester, 1);
-    }
-
-    if (await tapText(tester, 'New entry')) {
-      await shot(tester, 'new-entry');
-      for (final label in ['I sold something', 'I bought something', 'I paid an expense', 'Counter sale']) {
+    for (final label in ['I sold something', 'I bought something', 'I paid an expense', 'Counter sale', 'Just ask']) {
+      if (await tapText(tester, 'New entry')) {
         if (await tapText(tester, label)) {
-          await shot(tester, label.toLowerCase().replaceAll(' ', '-'));
+          await shot(tester, slug(label));
           await back(tester);
-          await tapText(tester, 'New entry');
         }
-      }
-      await tester.tapAt(const Offset(10, 60));
-      await settle(tester, 1);
-    }
-
-    for (final label in ['Taxes and filings', 'Reports', 'Cash', 'Sales', 'Purchases', 'Customers']) {
-      if (await tapText(tester, label)) {
-        await shot(tester, label.toLowerCase().replaceAll(' ', '-'));
         await back(tester);
+        await settle(tester, 1);
       }
     }
 
-    final avatar = find.text('N');
+    for (final label in ['Sales', 'Purchases', 'Owed to you', 'You owe suppliers', 'GSTR-1 (monthly) for October 2026', 'Pune Office Supplies']) {
+      await visit(tester, label);
+    }
+
+    final avatar = find.text('D');
     if (avatar.evaluate().isNotEmpty) {
       await tester.tap(avatar.first);
       await settle(tester, 2);
       await shot(tester, 'business-menu');
+      for (final label in ['Plan and billing', 'Security', 'People', 'Language', 'Connections', 'Your privacy', 'Your businesses']) {
+        await visit(tester, label);
+        if (find.text('Sign out').evaluate().isEmpty && find.text(label).evaluate().isEmpty) {
+          await tester.tap(avatar.first);
+          await settle(tester, 2);
+        }
+      }
     }
   });
 }
