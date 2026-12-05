@@ -142,8 +142,14 @@ void main() {
         await tapText(tester, 'Continue');
         continue;
       }
+      if (find.text('Business name').evaluate().isNotEmpty && find.text('Try a demo business first').evaluate().isEmpty && find.byType(Scrollable).evaluate().isNotEmpty) {
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, -400));
+        await settle(tester, 1);
+      }
       if (find.text('Try a demo business first').evaluate().isNotEmpty) {
         await fill('Business name', 'Emulator Traders');
+        FocusManager.instance.primaryFocus?.unfocus();
+        await settle(tester, 1);
         await shot(tester, 'business-setup-filled');
         await tapText(tester, 'Try a demo business first');
         await settle(tester, 8);
