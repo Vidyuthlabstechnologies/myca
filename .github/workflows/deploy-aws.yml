@@ -16,6 +16,7 @@ jobs:
     # Skips cleanly until the deploy role and the service names are set as GitHub variables.
     if: ${{ vars.AWS_DEPLOY_ROLE_ARN != '' && vars.AWS_ECS_SERVICE != '' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:16
@@ -44,6 +45,7 @@ jobs:
     name: Build the image and roll out
     needs: test
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     environment: production
     permissions:
       contents: read

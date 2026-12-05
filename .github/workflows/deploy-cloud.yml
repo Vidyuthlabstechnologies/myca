@@ -30,6 +30,7 @@ jobs:
     # Skips cleanly until the cloud project, its registry and the GitHub variables exist.
     if: ${{ vars.GCP_WIF_PROVIDER != '' && vars.GCP_API_REGION != '' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:16

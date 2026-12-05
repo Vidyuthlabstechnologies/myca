@@ -17,6 +17,7 @@ jobs:
   dependencies:
     name: Dependency scan
     runs-on: ${{ vars.MYCA_CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 45
     permissions:
       contents: read
       pull-requests: read
@@ -45,6 +46,7 @@ jobs:
   platform:
     name: Platform tests
     runs-on: ${{ vars.MYCA_CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -59,6 +61,7 @@ jobs:
   email-relay:
     name: Email relay tests
     runs-on: ${{ vars.MYCA_CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -79,6 +82,7 @@ jobs:
   sprints:
     name: Sprint engine tests
     runs-on: ${{ vars.MYCA_CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -101,6 +105,7 @@ jobs:
   cloud:
     name: Hosted API tests
     runs-on: ${{ vars.MYCA_CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 45
     services:
       postgres:
         image: postgres:16
@@ -129,6 +134,7 @@ jobs:
   design:
     name: Design system tokens and Flutter package
     runs-on: ${{ vars.MYCA_CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -163,6 +169,7 @@ jobs:
   mobile:
     name: Android app analysis and tests
     runs-on: ${{ vars.MYCA_CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -188,6 +195,7 @@ jobs:
   app-smoke:
     name: App against a running API
     runs-on: ${{ vars.MYCA_CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 45
     services:
       postgres:
         image: postgres:16
