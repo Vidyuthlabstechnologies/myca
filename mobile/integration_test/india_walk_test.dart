@@ -13,9 +13,13 @@ void main() {
   }
 
   var shotNumber = 0;
+  var converted = false;
   Future<void> shot(WidgetTester tester, String name) async {
     await settle(tester, 1);
-    await binding.convertFlutterSurfaceToImage();
+    if (!converted) {
+      await binding.convertFlutterSurfaceToImage();
+      converted = true;
+    }
     await tester.pump();
     shotNumber++;
     await binding.takeScreenshot('${shotNumber.toString().padLeft(2, '0')}-$name');
