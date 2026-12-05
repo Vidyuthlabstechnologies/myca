@@ -35,9 +35,27 @@ const lines = {
   'last valued 2026-09-30 at 150000, 900 less on hand now': ['2026-09-30', '150000', '900'],
   'never valued; say "value inventory"': ['value inventory'],
   '8 open, 2 high': ['8', '2'],
+  'GSTR-1 for 2026-10 has no filing recorded': ['GSTR-1', '2026-10'],
+  'GSTR-1 for October 2026 has no filing recorded': ['GSTR-1', 'October 2026'],
+  'GSTR-3B for 2026-10 is due on 2026-11-20': ['GSTR-3B', '2026-10', '2026-11-20'],
+  'TDS for 2026-10 is not recorded as deposited': ['TDS', '2026-10'],
+  'INV-0003 cannot be reported in GSTR-1 for October 2026': ['INV-0003', 'October 2026'],
+  'The trial balance does not tie': <String>[],
+  'GSTR-1 (monthly) for 2026-10': ['GSTR-1 (monthly)', '2026-10'],
+  'Overdue': <String>[],
+  'Today': <String>[],
+  'Due 2026-12-11': ['2026-12-11'],
+  'Pay by 2026-12-11': ['2026-12-11'],
+  'Overdue since 2026-11-01': ['2026-11-01'],
+  'Past the MSMED limit since 2026-11-01': ['MSMED', '2026-11-01'],
+  '1 employee': <String>[],
+  '3 employees': ['3'],
+  'Payroll for 2026-11 not yet approved': ['2026-11'],
+  'Salaries for 2026-11 not yet recorded as paid': ['2026-11'],
+  'Say "paid salaries" once they are': <String>[],
 };
 
-final english = RegExp(r'\b(today|month|balance|ago|imported|bank|short|matched|older|days?|open|past|limit|high|gaps?|statements?|losing|money|valued|hand|deducted|orders|recorded|lines|never|say)\b');
+final english = RegExp(r'\b(today|month|balance|ago|imported|bank|short|matched|older|days?|open|past|limit|high|gaps?|statements?|losing|money|valued|hand|deducted|orders|recorded|lines|never|say|filing|overdue|due|deposited|reported|trial|payroll|salaries|approved|employees?|paid|since|pay)\b', caseSensitive: false);
 
 Future<BuildContext> contextFor(WidgetTester tester, Locale locale) async {
   late BuildContext found;
