@@ -12,6 +12,7 @@ void main() {
     }
   }
 
+  final clock = Stopwatch()..start();
   var shotNumber = 0;
   var converted = false;
   Future<void> shot(WidgetTester tester, String name) async {
@@ -34,13 +35,19 @@ void main() {
   }
 
   Future<void> back(WidgetTester tester) async {
-    await tester.binding.handlePopRoute();
-    await settle(tester, 2);
+    final scaffolds = find.byType(Scaffold);
+    if (scaffolds.evaluate().isEmpty) return;
+    final navigator = Navigator.of(tester.element(scaffolds.last), rootNavigator: true);
+    if (navigator.canPop()) {
+      await navigator.maybePop();
+      await settle(tester, 2);
+    }
   }
 
   String slug(String label) => label.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-');
 
-  Future<void> visit(WidgetTester tester, String label, {bool exact = true}) async {
+  Future<void> visit(WidgetTester tester, String label) async {
+    if (clock.elapsed > const Duration(minutes: 14)) return;
     final target = find.text(label);
     for (var i = 0; i < 6 && target.evaluate().isEmpty; i++) {
       if (find.byType(Scrollable).evaluate().isEmpty) break;

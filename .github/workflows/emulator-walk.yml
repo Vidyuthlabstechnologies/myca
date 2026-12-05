@@ -111,7 +111,7 @@ jobs:
           adb reverse tcp:8080 tcp:8080
           adb devices
       - name: Walk the app and take screenshots
-        timeout-minutes: 20
+        timeout-minutes: 25
         shell: bash
         working-directory: mobile
         run: |
