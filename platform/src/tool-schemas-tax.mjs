@@ -393,6 +393,12 @@ export const TAX_TOOL_SCHEMAS = {
     additionalProperties: false,
     properties: { regime: { type: 'string', enum: ['old', 'new'] }, presumptive: { type: 'boolean' }, otherIncome: { type: 'number', minimum: 0 }, dateOfBirth: { type: 'string', pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' }, asOf: { type: 'string', pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' } },
   },
+  itc_interest: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['amount', 'from', 'to', 'reason'],
+    properties: { amount: { type: 'number', exclusiveMinimum: 0 }, from: { type: 'string', pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' }, to: { type: 'string', pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' }, reason: { type: 'string', enum: ['wrongly-availed-and-utilised', 'rule-37-unpaid-supplier'] } },
+  },
   income_tax_interest: {
     type: 'object',
     additionalProperties: false,

@@ -120,3 +120,30 @@ test('194Q takes 0.1% only on purchases above 50 lakh and only from a buyer abov
   assert.equal(none.ok, true, JSON.stringify(none));
   assert.equal(none.invoice.tds.amount, 0);
 });
+
+test('rule 42 reverses common credit in proportion to exempt turnover and shows it in GSTR-3B', async () => {
+  const state = books();
+  const taxed = await runTool(state, 'create_invoice', { partyName: 'A', partyGstin: '27AAACH7409R1Z1', date: '2026-10-05', lines: [{ description: 'Taxable', hsn: '8708', qty: 1, rate: 80000, gstRate: 18 }] });
+  const exempt = await runTool(state, 'create_invoice', { partyName: 'B', partyGstin: '27AAACH7409R1Z1', date: '2026-10-06', lines: [{ description: 'Exempt', hsn: '0701', qty: 1, rate: 20000, gstRate: 0, supply: 'exempt' }] });
+  assert.equal(taxed.ok && exempt.ok, true, JSON.stringify([taxed, exempt]));
+  const common = await runTool(state, 'create_purchase', { ...bill('27AAACH7409R1Z1'), itcUse: 'common', lines: [{ description: 'Rent', hsn: '9972', qty: 1, rate: 10000, gstRate: 18 }] });
+  const onlyExempt = await runTool(state, 'create_purchase', { ...bill('27AAACH7409R1Z1'), itcUse: 'exempt', lines: [{ description: 'Rack', hsn: '9403', qty: 1, rate: 5000, gstRate: 18 }] });
+  assert.equal(common.invoice.itcEligible, true);
+  assert.equal(onlyExempt.invoice.itcEligible, false);
+  assert.match(onlyExempt.itcNote, /17\(2\)/);
+  const draft = (await runTool(state, 'prepare_gstr3b', { period: '2026-10' })).data;
+  assert.equal(draft.itc.rule42.cgst, 180);
+  assert.equal(draft.itc.rule42.sgst, 180);
+  assert.equal(draft.itc.available.cgst, 720);
+});
+
+test('interest on credit reversed is 24% from use when wrongly taken and 18% from taking under rule 37', async () => {
+  const state = books();
+  const wrong = await runTool(state, 'itc_interest', { amount: 10000, from: '2026-04-01', to: '2026-10-01', reason: 'wrongly-availed-and-utilised' });
+  assert.equal(wrong.ok, true, JSON.stringify(wrong));
+  assert.equal(wrong.data.days, 183);
+  assert.equal(wrong.data.interest, 1203.29);
+  const r37 = await runTool(state, 'itc_interest', { amount: 10000, from: '2026-04-01', to: '2026-10-01', reason: 'rule-37-unpaid-supplier' });
+  assert.equal(r37.data.interest, 902.47);
+  assert.equal((await runTool(state, 'itc_interest', { amount: 10000, from: '2026-10-01', to: '2026-04-01', reason: 'rule-37-unpaid-supplier' })).error, 'BAD_DATES');
+});

@@ -208,6 +208,17 @@ export const RULES = [
     attestations: []
   },
   {
+    id: 'gst.interest.rate.itc-wrongly-availed',
+    value: { percentPerAnnum: 24, daysInYear: 365, from: 'date_of_utilisation', to: 'date_of_reversal' },
+    basis: 'interest_on_input_tax_credit_wrongly_availed_and_utilised',
+    effectiveFrom: '2017-07-01',
+    effectiveTo: null,
+    act: 'CGST',
+    section: 'Section 50(3) with rule 88B',
+    source: 'CGST Act s.50(3) (24 per cent a year, fixed by Notification 13/2017-Central Tax, for undue or excess claim of input tax credit and excess reduction of output tax liability) with rule 88B CGST Rules inserted by Notification 14/2022-Central Tax dated 05.07.2022: interest runs from the date of utilisation to the date of reversal, and only where the credit was both wrongly availed and utilised; credit reversed under rule 37 carries interest at the 18 per cent rate of s.50(1) from the date of availing',
+    attestations: []
+  },
+  {
     id: 'gst.late-fee.gstr3b',
     value: { perDayPaise: { normal: 0, nil: 0 }, capPaise: [{ turnoverUpToPaise: null, normal: 0, nil: 0 }] },
     basis: 'late_fee_per_day_and_cap_by_preceding_year_turnover',

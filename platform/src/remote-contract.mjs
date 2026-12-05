@@ -40,6 +40,7 @@ export const REMOTE_QUERY_TOOLS = new Set([
   'tax_plan',
   'review_income_tax',
   'income_tax_interest',
+  'itc_interest',
   'tds_interest',
   'supplier_payout_file',
   'run_report',

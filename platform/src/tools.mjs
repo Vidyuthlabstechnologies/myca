@@ -1,3 +1,4 @@
+import { itcInterest } from './gst-setoff.mjs';
 import { compositionReturn } from './composition.mjs';
 import { usBrokerageCsv } from './us-brokerage-import.mjs';
 import { usRefundBoost } from './us-refund-boost.mjs';
@@ -650,8 +651,8 @@ export const TOOLS = [
   {
     name: 'create_purchase',
     title: 'Record purchase bill',
-    description: 'Book a supplier invoice: purchases + AP (with GST input credit in India; in the US any sales tax paid is part of the cost). In India set reverseCharge for a purchase where you pay the GST (an unregistered supplier or a notified service), or originCountry for an import of services; MyCA then books the tax as payable by you and numbers a self-invoice (SI-nnnn) that can get an IRN as RCMDOM or RCMIMP.',
-    args: ['partyName', 'partyGstin', 'lines', 'date', 'supplierInvoiceNo', 'salesTaxPaid', 'documentSha256', 'reverseCharge', 'originCountry', 'partyAddress'],
+    description: 'Book a supplier invoice (itcUse says what the goods or services are for: taxable supplies, the default; exempt supplies only, so no credit; or common to both, so credit is reversed in proportion to exempt turnover under rule 42): purchases + AP (with GST input credit in India; in the US any sales tax paid is part of the cost). In India set reverseCharge for a purchase where you pay the GST (an unregistered supplier or a notified service), or originCountry for an import of services; MyCA then books the tax as payable by you and numbers a self-invoice (SI-nnnn) that can get an IRN as RCMDOM or RCMIMP.',
+    args: ['partyName', 'partyGstin', 'lines', 'date', 'supplierInvoiceNo', 'salesTaxPaid', 'documentSha256', 'reverseCharge', 'originCountry', 'partyAddress', 'itcUse'],
     run: (state, args) => {
       const own = engineBooks(countryOf(state), 'create_purchase')?.(state, args);
       if (own != null) return own;
@@ -3375,6 +3376,13 @@ export const TOOLS = [
     description: 'For an individual or proprietor: profit for the financial year to date scaled to twelve months (both figures shown), tax under the chosen regime from the dated rules, less TDS credit from Form 26AS or marketplace settlements, split into the instalments due 15 June, 15 September, 15 December and 15 March (or the whole by 15 March when presumptive), with what is met, missed or next. Headed "for your CA to confirm" with its assumptions. Read-only.',
     args: ['regime', 'presumptive', 'otherIncome', 'dateOfBirth', 'asOf'],
     run: (state, args = {}) => advanceTax(state, args),
+  },
+  {
+    name: 'itc_interest',
+    title: 'Interest on input credit reversed',
+    description: 'Interest on input credit that has to be reversed: wrongly taken and used (24% a year from the day it was used, section 50(3) and rule 88B) or reversed because the supplier was not paid within 180 days (18% from the day it was taken, rule 37). Give the amount, the start date, the reversal date and the reason.',
+    args: ['amount', 'from', 'to', 'reason'],
+    run: (state, args = {}) => itcInterest(args),
   },
   {
     name: 'income_tax_interest',
