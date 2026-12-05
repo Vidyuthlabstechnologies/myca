@@ -73,6 +73,7 @@ import { listFilings, recordFiling } from './filings.mjs';
 import { draftSupplierReminder, recordSupplierReminder } from './supplier-reminders.mjs';
 import { addEmployee, changeSalary, endEmployment, listEmployees, setEmployeeBank } from './employees.mjs';
 import { setAdjustment } from './payroll-adjustments.mjs';
+import { markAttendance, attendanceSheet } from './attendance.mjs';
 import { payrollFor, approvePayroll, recordSalaryPayment, listPayroll, payslip } from './payroll.mjs';
 import { pfEcr, esiReturn, payrollPayoutFile } from './payroll-files.mjs';
 import { countryOf, isCountry, toolServesCountry } from './country.mjs';
@@ -3140,6 +3141,20 @@ export const TOOLS = [
     description: 'For one employee and one month before payroll is approved: loss-of-pay days (whole or half), overtime, a bonus and arrears, in rupees. Loss of pay reduces the days paid; the rest is added to gross pay and is not provident fund wages. Give all four each time; zeros clear the month. Owner only.',
     args: ['id', 'period', 'lopDays', 'overtime', 'bonus', 'arrears', 'note'],
     run: (state, args = {}) => setAdjustment(state, args),
+  },
+  {
+    name: 'mark_attendance',
+    title: 'Mark attendance',
+    description: 'Mark one employee present, absent, half-day, on paid leave or on a weekly off for a day or a run of days in one month, before payroll is approved. Each absent day is one day of loss of pay and each half day is half; the loss of pay in this month\'s pay changes is updated from the marks, and overtime, bonus and arrears stay as they are. Days not marked count as worked. Status clear removes marks. Owner only.',
+    args: ['id', 'from', 'to', 'status'],
+    run: (state, args = {}) => markAttendance(state, args),
+  },
+  {
+    name: 'attendance_sheet',
+    title: 'Attendance for a month',
+    description: 'For each employee employed in the month: days absent, half days, paid leave, weekly offs, the loss of pay they add up to and the days that will be paid. Owner only. Read-only.',
+    args: ['period'],
+    run: (state, args = {}) => attendanceSheet(state, args),
   },
   {
     name: 'set_employee_bank',
