@@ -4,8 +4,7 @@
 `DEPLOYMENT.md` "Google Cloud production"). This folder is kept only so the old AWS stack can
 be read and torn down. It describes App Runner, which is not what ran there last (ECS Express,
 set up by hand), so **never run `terraform apply` here**: it would rewrite the old role trust and
-SSM values. `deploy-aws.yml` is manual-only for the same reason. Delete this folder and that
-workflow once the AWS account is shut down.
+SSM values. The `deploy-aws.yml` workflow has been deleted. Delete this folder once the AWS account is shut down.
 
 The original notes follow.
 

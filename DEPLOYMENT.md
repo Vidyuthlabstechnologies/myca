@@ -223,8 +223,8 @@ Only `gh-deployer` can read them, and only from `main` or `v*` tags. Play upload
 for `gh-deployer`, so invite `gh-deployer@myca-prod-in.iam.gserviceaccount.com` in Play Console > Users and
 permissions with release rights instead of creating a key; `PLAY_SERVICE_ACCOUNT_JSON` is no longer read.
 
-Leave `MYCA_MANAGE_SITE` unset: the root module's load balancer is not used. The AWS deploy is now the
-manual `deploy-aws` workflow.
+Leave `MYCA_MANAGE_SITE` unset: the root module's load balancer is not used. The AWS deploy workflow
+(`deploy-aws`) has been removed; production runs on Cloud Run.
 
 ### Staging (test) backend
 

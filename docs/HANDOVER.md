@@ -151,7 +151,6 @@ while fixing, and the whole thing once before the push. Do not skip or delete a 
 | `terraform.yml` | PR, push to `main` | plan; applies only the `infra` root and only when `MYCA_MANAGE_SITE` is `true`. `infra/cloud` is applied by the owner by hand. |
 | `build-android.yml` | tag `v*`, manual | signed APK and AAB per flavor, SBOM, release assets, Play upload (`scripts/play-upload.mjs`). Inputs: `backend` (`live` or `test`), `edition`, `cloud_url`. |
 | `build-ios.yml`, `build-windows*.yml` | tag `v*`, manual | iOS, Windows installers |
-| `deploy-aws.yml` | manual only | retired; leave alone |
 
 Production (2026-11-25): Google Cloud project `myca-prod-in`, Cloud Run `myca-api` (asia-south1, latest
 revision at the last release was `myca-api-00011-wdx`), `myca-site`, Cloud SQL in Mumbai. Provider mode
