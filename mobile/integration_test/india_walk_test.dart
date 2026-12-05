@@ -30,6 +30,8 @@ void main() {
   Future<bool> tapText(WidgetTester tester, String text) async {
     final found = find.text(text);
     if (found.evaluate().isEmpty) return false;
+    await tester.ensureVisible(found.first);
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(found.first, warnIfMissed: false);
     await settle(tester, 2);
     return true;
