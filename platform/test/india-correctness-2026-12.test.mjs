@@ -46,7 +46,7 @@ test('check_206ab says the section no longer raises TDS from 1 April 2025', asyn
 test('a composition dealer gets CMP-08 and GSTR-4 deadlines, not GSTR-1, GSTR-3B or GSTR-9', async () => {
   const state = books({ composition: true });
   await runTool(state, 'create_invoice', { partyName: 'Rao', date: '2026-10-10', lines: [{ description: 'W', hsn: '8708', qty: 1, rate: 1000, gstRate: 0 }] });
-  const rows = (await runTool(state, 'deadlines', {})).data.deadlines.filter((row) => row.clientId === 'SELF');
+  const rows = (await runTool(state, 'deadlines', { asOfDate: '2026-12-05' })).data.deadlines.filter((row) => row.clientId === 'SELF');
   const kinds = new Set(rows.map((row) => row.returnType));
   assert.ok(kinds.has('CMP-08'));
   assert.equal(kinds.has('GSTR-1'), false);
