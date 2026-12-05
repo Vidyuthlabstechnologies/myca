@@ -1,6 +1,11 @@
 name: India app on an Android emulator
 
 on:
+  pull_request:
+    paths:
+      - .github/workflows/emulator-walk.yml
+      - mobile/integration_test/**
+      - mobile/test_driver/**
   workflow_dispatch:
     inputs:
       api_level:
