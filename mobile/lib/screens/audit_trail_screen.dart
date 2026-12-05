@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/glass.dart';
 
 import '../api/models.dart';
 import '../api/myca_api.dart';
@@ -161,11 +162,7 @@ class _AuditTrailScreenState extends State<AuditTrailScreen> {
   Widget _rowsSliver(List<AuditEvent> events) => SliverPadding(
     padding: const EdgeInsets.symmetric(horizontal: 16),
     sliver: DecoratedSliver(
-      decoration: BoxDecoration(
-        color: Palette.surface,
-        borderRadius: BorderRadius.circular(radiusCard),
-        border: Border.all(color: Palette.line),
-      ),
+      decoration: glassPlate(context),
       sliver: SliverPadding(
         padding: const EdgeInsets.all(1),
         sliver: SliverList.separated(

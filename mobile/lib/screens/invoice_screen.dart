@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../api/models.dart';
 import '../api/myca_api.dart';
@@ -14,6 +15,7 @@ import 'ca_screen.dart';
 import 'reminders_screen.dart';
 import '../theme.dart';
 import '../uae/uae_strings.dart';
+import '../widgets/glass.dart';
 
 String _missingWord(String lang, String code) => switch (code) {
   'SELLER_GSTIN' => inLine(lang, 'your GSTIN'),
@@ -124,7 +126,7 @@ class _InvoiceScreenState extends State<InvoiceScreen> with ProposalFlow {
   }
 
   Future<void> _creditNote(InvoiceDocument doc) async {
-    final result = await showModalBottomSheet<(num?, String, bool)>(
+    final result = await showMycaSheet<(num?, String, bool)>(
       context: context,
       isScrollControlled: true,
       builder: (sheet) => _CreditNoteSheet(doc: doc),
@@ -147,7 +149,7 @@ class _InvoiceScreenState extends State<InvoiceScreen> with ProposalFlow {
   }
 
   Future<void> _amend(InvoiceDocument doc) async {
-    final result = await showModalBottomSheet<Map<String, Object?>>(
+    final result = await showMycaSheet<Map<String, Object?>>(
       context: context,
       isScrollControlled: true,
       builder: (sheet) => _AmendSheet(doc: doc),
@@ -157,17 +159,38 @@ class _InvoiceScreenState extends State<InvoiceScreen> with ProposalFlow {
   }
 
   Future<void> _transport(InvoiceDocument doc) async {
-    final result = await showModalBottomSheet<Map<String, Object?>>(
+    final result = await showMycaSheet<Map<String, Object?>>(
       context: context,
       isScrollControlled: true,
       builder: (sheet) => _TransportSheet(doc: doc),
     );
     if (result == null || !mounted) return;
     await propose(
-      inFormat(context, 'Transport for {id}: {vehicle} {km} km', {'id': doc.id, 'vehicle': result['vehicleNo'] ?? '', 'km': '${result['distanceKm']}'}),
+      inFormat(context, 'Transport for {id}: {vehicle} {km} km', {'id': doc.id, 'vehicle': result['vehicleNo'] ?? result['docNo'] ?? '', 'km': '${result['distanceKm']}'}),
       'set_transport',
       {'invoiceId': doc.id, ...result},
     );
+  }
+
+  bool _askedByMe(Map<String, dynamic> approval) {
+    final me = (AppScope.of(context).snapshot?.activeUser?.userId ?? '').trim().toLowerCase();
+    return me.isNotEmpty && '${approval['requestedBy']}'.trim().toLowerCase() == me;
+  }
+
+  Future<bool> _confirmEinvoiceApproval(InvoiceDocument doc) async {
+    if (!mounted) return false;
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(inFormat(context, 'Approve a real e-invoice for {id}?', {'id': doc.id})),
+        content: Text(inFormat(context, 'Approving sends this invoice to the e-invoice portal and gets a real IRN for {name}, total {amount}. Check the invoice first.', {'name': doc.buyerName, 'amount': rupees(doc.total)})),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(dialog).pop(false), child: Text(inText(context, 'Cancel'))),
+          FilledButton(onPressed: () => Navigator.of(dialog).pop(true), child: Text(inText(context, 'Approve and generate'))),
+        ],
+      ),
+    );
+    return sure == true;
   }
 
   Future<void> _einvoice(InvoiceDocument doc) async {
@@ -188,7 +211,13 @@ class _InvoiceScreenState extends State<InvoiceScreen> with ProposalFlow {
           if (mounted) setState(() => _note = inText(context, 'This business is in live mode, so a real IRN needs a second person. Asked for approval: an owner or your accountant opens this invoice and taps Generate e-invoice to approve it.'));
           return;
         }
-        final decided = await cloud.approve('${pending.first['approvalId']}');
+        final others = pending.where((row) => !_askedByMe(row)).toList();
+        if (others.isEmpty) {
+          if (mounted) setState(() => _note = inText(context, 'Waiting for an owner or your accountant, other than you, to approve this e-invoice.'));
+          return;
+        }
+        if (!await _confirmEinvoiceApproval(doc) || !mounted) return;
+        final decided = await cloud.approve('${others.first['approvalId']}');
         if (decided['error'] == 'MAKER_CHECKER_VIOLATION') {
           if (mounted) setState(() => _note = inText(context, 'Waiting for an owner or your accountant, other than you, to approve this e-invoice.'));
           return;
@@ -218,7 +247,7 @@ class _InvoiceScreenState extends State<InvoiceScreen> with ProposalFlow {
   }
 
   Future<void> _debitNote(InvoiceDocument doc) async {
-    final result = await showModalBottomSheet<(num?, String, bool)>(
+    final result = await showMycaSheet<(num?, String, bool)>(
       context: context,
       isScrollControlled: true,
       builder: (sheet) => _CreditNoteSheet(doc: doc, debit: true),
@@ -261,7 +290,7 @@ class _InvoiceScreenState extends State<InvoiceScreen> with ProposalFlow {
   }
 
   Future<void> _cancel(InvoiceDocument doc) async {
-    final reason = await showModalBottomSheet<String>(
+    final reason = await showMycaSheet<String>(
       context: context,
       isScrollControlled: true,
       builder: (sheet) => _CancelSheet(doc: doc),
@@ -907,6 +936,7 @@ class _TransportSheetState extends State<_TransportSheet> {
   final _vehicle = TextEditingController();
   final _distance = TextEditingController();
   final _transporter = TextEditingController();
+  final _document = TextEditingController();
   String _mode = 'road';
   String _error = '';
 
@@ -915,11 +945,12 @@ class _TransportSheetState extends State<_TransportSheet> {
     _vehicle.dispose();
     _distance.dispose();
     _transporter.dispose();
+    _document.dispose();
     super.dispose();
   }
 
   void _done() {
-    final distance = int.tryParse(_distance.text.trim());
+    final distance = int.tryParse(_distance.text.replaceAll(',', '').trim());
     if (distance == null || distance < 1 || distance > 4000) {
       return setState(() => _error = inText(context, 'Enter the distance in whole kilometres, 1 to 4000.'));
     }
@@ -927,9 +958,14 @@ class _TransportSheetState extends State<_TransportSheet> {
     if (_mode == 'road' && vehicle.isEmpty) {
       return setState(() => _error = inText(context, 'Enter the vehicle number, for example MH12AB1234.'));
     }
+    final document = _document.text.trim();
+    if (_mode != 'road' && document.isEmpty) {
+      return setState(() => _error = inText(context, 'Enter the transport document number.'));
+    }
     Navigator.of(context).pop({
       'distanceKm': distance,
       'mode': _mode,
+      if (_mode != 'road') 'docNo': document,
       if (vehicle.isNotEmpty) 'vehicleNo': vehicle,
       if (_transporter.text.trim().isNotEmpty) 'transporterName': _transporter.text.trim(),
     });
@@ -938,7 +974,7 @@ class _TransportSheetState extends State<_TransportSheet> {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return Padding(
+    return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(22, 4, 22, 22 + MediaQuery.viewInsetsOf(context).bottom),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -951,12 +987,13 @@ class _TransportSheetState extends State<_TransportSheet> {
           Wrap(
             spacing: 8,
             children: [
-              for (final mode in const ['road', 'rail', 'air', 'ship'])
+              for (final mode in const ['road', 'rail', 'air', 'ship', 'metro'])
                 ChoiceChip(
                   label: Text(switch (mode) {
                     'rail' => inText(context, 'Rail'),
                     'air' => inText(context, 'Air'),
                     'ship' => inText(context, 'Ship'),
+                    'metro' => inText(context, 'Metro rail'),
                     _ => inText(context, 'Road'),
                   }),
                   selected: mode == _mode,
@@ -967,6 +1004,15 @@ class _TransportSheetState extends State<_TransportSheet> {
             ],
           ),
           const SizedBox(height: 10),
+          if (_mode != 'road') ...[
+            TextField(
+              controller: _document,
+              textCapitalization: TextCapitalization.characters,
+              inputFormatters: [LengthLimitingTextInputFormatter(15)],
+              decoration: InputDecoration(labelText: inText(context, 'Transport document number')),
+            ),
+            const SizedBox(height: 10),
+          ],
           TextField(
             controller: _vehicle,
             textCapitalization: TextCapitalization.characters,
@@ -1040,10 +1086,10 @@ class _AmendSheetState extends State<_AmendSheet> {
     if (reason.isEmpty) return setState(() => _error = inText(context, 'Say why the invoice is being amended.'));
     final lines = <Map<String, Object?>>[];
     for (var i = 0; i < _lines.length; i += 1) {
-      final qty = num.tryParse(_lines[i][0].text.trim());
+      final qty = parseAmount(_lines[i][0].text);
       final rate = parseAmount(_lines[i][1].text);
       final gstRate = parseRate(_lines[i][2].text);
-      if (qty == null || qty <= 0 || rate == null || gstRate == null) return setState(() => _error = inFormat(context, 'Line {n} needs a quantity, a rate and a GST rate.', {'n': i + 1}));
+      if (qty == null || rate == null || gstRate == null) return setState(() => _error = inFormat(context, 'Line {n} needs a quantity, a rate and a GST rate.', {'n': i + 1}));
       final line = widget.doc.lines[i];
       lines.add({'description': line.description, 'hsn': line.hsn, 'qty': qty, 'rate': rate, 'gstRate': gstRate});
     }
@@ -1313,17 +1359,9 @@ class _Sheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Palette.surface,
-        borderRadius: BorderRadius.circular(radiusCard),
-        border: Border.all(color: Palette.line),
-      ),
-      child: Column(
+    return GlassSurface(padding: const EdgeInsets.all(18), child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: children,
-      ),
-    );
+      ));
   }
 }

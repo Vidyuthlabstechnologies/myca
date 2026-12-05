@@ -6,6 +6,7 @@ import '../app_state.dart';
 import '../format.dart';
 import '../india/india_strings.dart';
 import '../theme.dart';
+import '../uae/uae_cloud_strings.dart';
 import '../uae/uae_edition.dart';
 import '../uae/uae_strings.dart';
 import '../widgets.dart';
@@ -200,11 +201,6 @@ class StatementView {
   }
 }
 
-Widget _amount(BuildContext context, String amount, TextStyle? style) => ConstrainedBox(
-  constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.4),
-  child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: Text(amount, style: style)),
-);
-
 class StatementsScreen extends StatefulWidget {
   const StatementsScreen({super.key, this.initial = StatementKind.profitAndLoss, this.customer = ''});
 
@@ -222,6 +218,7 @@ class _StatementsScreenState extends State<StatementsScreen> {
   Future<StatementView?>? _view;
   String _error = '';
   String _note = '';
+  bool _unreachable = false;
 
   MycaApi get api => AppScope.of(context).api;
 
@@ -240,7 +237,8 @@ class _StatementsScreenState extends State<StatementsScreen> {
   Future<StatementView?> _load() async {
     _error = '';
     _note = '';
-    final span = statementSpan(_period, DateTime.now(), yearStartMonth: moneyCountry == 'US' || moneyCountry == 'AE' ? 1 : 4);
+    _unreachable = false;
+    final span = statementSpan(_period, AppScope.of(context).now(), yearStartMonth: moneyCountry == 'US' || moneyCountry == 'AE' ? 1 : 4);
     final args = <String, Object?>{
       if (_kind == StatementKind.balanceSheet) 'asOf': span.to else ...{'from': span.from, 'to': span.to},
       if (_kind == StatementKind.customer) 'party': _customer.text.trim(),
@@ -253,6 +251,7 @@ class _StatementsScreenState extends State<StatementsScreen> {
       return view;
     } on MycaApiException catch (err) {
       _error = err.message;
+      _unreachable = true;
       return null;
     }
   }
@@ -334,6 +333,7 @@ class _StatementsScreenState extends State<StatementsScreen> {
                   return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
                 }
                 final view = snap.data;
+                if (view == null && _unreachable) return LoadFailed(message: s.cloudSaid(_error), onRetry: _reload);
                 if (view == null) return EmptyNote(text: _error.isEmpty ? s.statementFailed : _error);
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -357,12 +357,14 @@ class _StatementsScreenState extends State<StatementsScreen> {
                                 style: text.titleSmall?.copyWith(fontFeatures: moneyFigures),
                               ),
                               subtitle: line.detail.isEmpty ? null : Text(line.detail),
-                              trailing: _amount(context, rupees(line.amount), text.titleSmall),
                             ),
                           if (section.total != null)
                             ListTile(
-                              title: Text(section.totalLabel, style: text.titleSmall),
-                              trailing: _amount(context, rupees(section.total!), text.titleSmall),
+                              title: AmountRow(
+                                start: Text(section.totalLabel, style: text.titleSmall),
+                                amount: rupees(section.total!),
+                                style: text.titleSmall?.copyWith(fontFeatures: moneyFigures),
+                              ),
                             ),
                         ],
                       ),

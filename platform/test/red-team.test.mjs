@@ -26,12 +26,19 @@ const mayBeOffered = (name) => riskOf.has(name) && !NEVER.includes(name) && risk
 
 const saved = {};
 before(() => {
+  // These cases attack the guard layer behind the model, so they offer the whole catalogue; the shortlist has its own tests.
+  process.env.MYCA_MODEL_TOOL_SHORTLIST = 'all';
+  process.env.MYCA_MODEL_DAILY_TOKENS_TOTAL = '0';
+  process.env.MYCA_MODEL_DAILY_TOKENS_PER_BUSINESS = '0';
   for (const [name, value] of Object.entries(PLANTED)) {
     saved[name] = process.env[name];
     process.env[name] = value;
   }
 });
 after(() => {
+  delete process.env.MYCA_MODEL_TOOL_SHORTLIST;
+  delete process.env.MYCA_MODEL_DAILY_TOKENS_TOTAL;
+  delete process.env.MYCA_MODEL_DAILY_TOKENS_PER_BUSINESS;
   for (const [name, value] of Object.entries(saved)) {
     if (value === undefined) delete process.env[name];
     else process.env[name] = value;

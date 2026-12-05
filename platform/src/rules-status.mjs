@@ -68,7 +68,8 @@ export function rulesStatus(state, args = {}) {
     };
   });
   const totals = families.reduce((sum, family) => ({ records: sum.records + family.records, attested: sum.attested + family.attested, gaps: sum.gaps + family.gaps.length, ending: sum.ending + family.ending.length }), { records: 0, attested: 0, gaps: 0, ending: 0 });
-  const notes = [];
+  const waiting = country === 'IN' ? rules.pendingChanges() : [];
+  const notes = waiting.map((change) => `Waiting for your CA's approval: ${change.title}.`);
   if (totals.attested === 0) notes.push(`No rule has been reviewed by ${REVIEWERS[country] || 'a local tax professional'} yet; figures carry a not-reviewed note until one attests.`);
   for (const family of families) {
     if (family.gaps.length) notes.push(`${family.title}: ${family.gaps.length === 1 ? '1 rule has' : `${family.gaps.length} rules have`} nothing in force on ${asOf} (${family.gaps.slice(0, 3).join(', ')}${family.gaps.length > 3 ? ', …' : ''}).`);
@@ -82,6 +83,7 @@ export function rulesStatus(state, args = {}) {
       integrity: rules.registryIntegrity ? rules.registryIntegrity().problems.length : 0,
       totals,
       families,
+      pending: waiting.map((change) => ({ id: change.id, title: change.title, notice: change.notice })),
       notes,
       howToUpdate: 'A change in law is a new dated record with its act, section and source; existing records are never edited. The partner CA firm attests each record it has checked, and the not-reviewed note then disappears for that figure.',
     },

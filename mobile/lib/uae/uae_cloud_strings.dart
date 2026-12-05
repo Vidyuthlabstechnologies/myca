@@ -81,6 +81,8 @@ extension UaeCloudStrings on UaeStrings {
   String get thisPerson => _t('this person', 'هذا الشخص');
   String get thisPersonTitle => _t('This person', 'هذا الشخص');
   String removeWho(String name) => _f('Remove {name}?', {'name': name}, 'أتزيل $name؟');
+  String makeOwnerAsk(String name) => _f('Make {name} an owner?', {'name': name}, 'أتجعل $name مالكًا؟');
+  String get makeOwner => _t('Make owner', 'اجعله مالكًا');
   String get removeBody => _t('They lose access to these books at once. What they recorded stays.', 'يفقد الوصول إلى هذه الدفاتر فورًا، ويبقى ما سجّله.');
   String isRole(String name, String role) => _f('{name} is {role}', {'name': name, 'role': roleWord(role)}, '$name بصفة ${roleWord(role)}');
   String get leaveBusiness => _t('Leave this business?', 'أتغادر هذه المنشأة؟');
@@ -369,9 +371,6 @@ extension UaeCloudStrings on UaeStrings {
     _ => _f('Could not sign in ({code}).', {'code': code}, 'تعذّر تسجيل الدخول (\u2066$code\u2069).'),
   };
 
-  String serverBanner(bool sandbox) => sandbox
-      ? _t('Sandbox mode: nothing is filed with the government yet', 'الوضع التجريبي: لا يُقدَّم أي شيء إلى الجهات الحكومية بعد')
-      : _t('Test environment: nothing is filed, paid or sent', 'بيئة الاختبار: لا يُقدَّم أو يُدفع أو يُرسل أي شيء');
   String get outOfReach => _t('MyCA is out of reach', 'تعذّر الوصول إلى MyCA');
 
   String get lockedTitle => _t('MyCA is locked', 'MyCA مقفل');

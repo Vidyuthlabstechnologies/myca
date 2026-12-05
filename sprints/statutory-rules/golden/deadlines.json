@@ -793,6 +793,50 @@
       "citation": "CGST Rules rule 66(1) as amended by Notification No. 20/2024-Central Tax: 10th of the following month"
     },
     {
+      "name": "CMP-08 for Q2 of FY 2026-27 is due 2026-10-18",
+      "input": {
+        "rule": "due-date.gst.cmp-08",
+        "periodEnd": "2026-09-30"
+      },
+      "expected": {
+        "dueDate": "2026-10-18"
+      },
+      "citation": "CGST Rules rule 62(1); GST portal FAQ on Form GST CMP-08: the 18th of the month after the quarter"
+    },
+    {
+      "name": "CMP-08 for Q4 of FY 2026-27 is due 2027-04-18",
+      "input": {
+        "rule": "due-date.gst.cmp-08",
+        "periodEnd": "2027-03-31"
+      },
+      "expected": {
+        "dueDate": "2027-04-18"
+      },
+      "citation": "CGST Rules rule 62(1); GST portal FAQ on Form GST CMP-08: the 18th of the month after the quarter"
+    },
+    {
+      "name": "GSTR-4 for FY 2025-26 is due 2026-06-30",
+      "input": {
+        "rule": "due-date.gst.gstr-4",
+        "periodEnd": "2026-03-31"
+      },
+      "expected": {
+        "dueDate": "2026-06-30"
+      },
+      "citation": "CGST Rules rule 62(1): the annual composition return, 30 June after the year; confirmed by the owner's chartered accountant on 2026-11-27"
+    },
+    {
+      "name": "GSTR-4 for FY 2026-27 is due 2027-06-30",
+      "input": {
+        "rule": "due-date.gst.gstr-4",
+        "periodEnd": "2027-03-31"
+      },
+      "expected": {
+        "dueDate": "2027-06-30"
+      },
+      "citation": "CGST Rules rule 62(1): the annual composition return, 30 June after the year"
+    },
+    {
       "name": "GSTR-9 for FY 2025-26 is due 2026-12-31",
       "input": {
         "rule": "due-date.gst.gstr-9",
@@ -1107,15 +1151,15 @@
       "citation": "Income-tax Act 2025 s.263(1)(c) Table as substituted by the Finance Act, 2026 s.66; no weekend or holiday rollover"
     },
     {
-      "name": "Return of income for FY 2025-26, audit case (a Saturday in 2026, a Sunday in 2027), is due 2026-10-31",
+      "name": "Return of income for tax year 2027-28, audit case (a Tuesday), is due 2028-10-31",
       "input": {
         "rule": "due-date.income-tax.return.audit",
-        "periodEnd": "2026-03-31"
+        "periodEnd": "2028-03-31"
       },
       "expected": {
-        "dueDate": "2026-10-31"
+        "dueDate": "2028-10-31"
       },
-      "citation": "Income-tax Act 1961 s.139(1) Explanation 2 as substituted by the Finance Act, 2026 s.5 (w.e.f. 01.03.2026); no weekend or holiday rollover"
+      "citation": "Income-tax Act 2025 s.263(1)(c) Table as substituted by the Finance Act, 2026 s.66; no weekend or holiday rollover"
     },
     {
       "name": "Return of income for tax year 2026-27, audit case (a Saturday in 2026, a Sunday in 2027), is due 2027-10-31",

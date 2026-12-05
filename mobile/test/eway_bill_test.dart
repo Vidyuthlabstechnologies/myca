@@ -87,4 +87,28 @@ void main() {
     expect(api.shares.single['outcome'], 'printed');
     await tester.scrollUntilVisible(find.textContaining('Shared once, last on 5 October 2026'), 200, scrollable: find.byType(Scrollable).last);
   });
+
+  for (final choice in const [('Rail', 'rail'), ('Air', 'air'), ('Ship', 'ship'), ('Metro rail', 'metro')]) {
+    testWidgets('transport by ${choice.$2} asks for the transport document number and sends it', (tester) async {
+      final api = FakeMycaApi(signedIn: true);
+      await openInvoice(tester, api);
+      await tester.scrollUntilVisible(find.text('Add transport details'), 200, scrollable: find.byType(Scrollable).last);
+      await tester.tap(find.text('Add transport details'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextField, 'Transport document number'), findsNothing);
+      await tester.tap(find.text(choice.$1));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(TextField, 'Distance in km'), '400');
+      await tester.ensureVisible(find.text('Preview'));
+      await tester.tap(find.text('Preview'));
+      await tester.pumpAndSettle();
+      expect(find.text('Enter the transport document number.'), findsOneWidget);
+      expect(api.proposals, isEmpty);
+      await tester.enterText(find.widgetWithText(TextField, 'Transport document number'), ' rr 998877 ');
+      await tester.ensureVisible(find.text('Preview'));
+      await tester.tap(find.text('Preview'));
+      await tester.pumpAndSettle();
+      expect(api.proposals.single.args, {'invoiceId': 'INV-0002', 'distanceKm': 400, 'mode': choice.$2, 'docNo': 'rr 998877'});
+    });
+  }
 }

@@ -54,8 +54,8 @@ export function headByWords(text) {
   if (exact) return exact;
   const starts = EXPENSE_HEADS.filter((head) => tagKey(head.name).startsWith(key) || tagKey(head.name).split(' and ').some((part) => part.trim() === key));
   if (starts.length === 1) return starts[0];
-  const byKeyword = keywordHead(text);
-  if (byKeyword) return byKeyword;
+  const byKeyword = keywordHeads(text);
+  if (byKeyword.length === 1) return byKeyword[0];
   const contains = EXPENSE_HEADS.filter((head) => ` ${tagKey(head.name)} `.includes(` ${key} `));
   return contains.length === 1 ? contains[0] : null;
 }
@@ -76,24 +76,25 @@ function words(text) {
   return ` ${tagKey(text)} `;
 }
 
-function keywordHead(description) {
+function keywordHeads(description) {
   const haystack = words(description);
-  let best = null;
+  let best = [];
   let bestScore = 0;
-  let tie = false;
   for (const head of EXPENSE_HEADS) {
     let score = 0;
     for (const keyword of head.keywords) {
       if (haystack.includes(` ${keyword} `)) score = Math.max(score, keyword.split(' ').length);
     }
     if (score > bestScore) {
-      best = head;
+      best = [head];
       bestScore = score;
-      tie = false;
-    } else if (score > 0 && score === bestScore) tie = true;
+    } else if (score > 0 && score === bestScore) best.push(head);
   }
-  if (!best || tie) return null;
   return best;
+}
+
+function either(names) {
+  return `${names.slice(0, -1).join(', ')} or ${names.at(-1)}`;
 }
 
 export function tagExpense(state, { description = '', payee = '' } = {}) {
@@ -108,12 +109,15 @@ export function tagExpense(state, { description = '', payee = '' } = {}) {
     const head = headNamed(memory[`text:${textKey}`]);
     return { head: head.code, headName: head.name, source: 'memory', why: `You tagged "${description.trim()}" as ${head.name} before.` };
   }
-  const byWords = keywordHead(`${description} ${payee}`);
-  if (byWords) {
+  const matched = keywordHeads(`${description} ${payee}`);
+  if (matched.length === 1) {
+    const [byWords] = matched;
     return { head: byWords.code, headName: byWords.name, source: 'keyword', why: `"${description.trim() || payee.trim()}" reads as ${byWords.name}.` };
   }
   const general = headNamed(GENERAL_HEAD);
-  return { head: general.code, headName: general.name, source: 'default', why: `Nothing in "${description.trim() || payee.trim() || 'this'}" told me the head, so it is under ${general.name}. Tap to change it.` };
+  const said = description.trim() || payee.trim() || 'this';
+  const doubt = matched.length ? `"${said}" could be ${either(matched.map((head) => head.name))}` : `Nothing in "${said}" told me the head`;
+  return { head: general.code, headName: general.name, source: 'default', why: `${doubt}, so it is under ${general.name}. Tap to change it.` };
 }
 
 export function rememberExpenseTag(state, { description = '', payee = '' }, headCode) {

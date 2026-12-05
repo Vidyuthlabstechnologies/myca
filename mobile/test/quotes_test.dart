@@ -86,7 +86,7 @@ void main() {
       ]);
       expect(
         find.text(
-          'Quote to Gujarat Weaves: total ₹59,000.00. Valid until 2026-11-04.',
+          'Quote to Gujarat Weaves: total ₹59,000.00. Valid until 4 Nov 2026.',
         ),
         findsOneWidget,
       );

@@ -6,6 +6,9 @@ import { chat } from '../src/router.mjs';
 import { bookView } from '../src/book-view.mjs';
 import { isRemoteQuery } from '../src/remote-contract.mjs';
 import { validateAssistantToolCall } from '../src/assistant-contract.mjs';
+import { rules } from '../src/sprint-load.mjs';
+
+const RAISED = rules.rule('payroll.epf.wage-ceiling', '2026-10-31').value.monthlyWagesPaise === 2500000;
 
 async function approvedOctober() {
   const state = createState();
@@ -29,7 +32,7 @@ test('the PF ECR file has one line per member in whole rupees, sums to the remit
   assert.equal(d.fileName, 'ECR_27AABCU9603R1ZN_2026-10.txt');
   const lines = d.text.trim().split('\n');
   assert.equal(lines.length, 2);
-  assert.equal(lines[0], '100200300400#~#RAVI KUMAR#~#30000#~#15000#~#15000#~#15000#~#1800#~#1250#~#550#~#0#~#0');
+  assert.equal(lines[0], `100200300400#~#RAVI KUMAR#~#30000#~#${RAISED ? '20000#~#20000#~#20000#~#2400#~#1666#~#734' : '15000#~#15000#~#15000#~#1800#~#1250#~#550'}#~#0#~#0`);
   const meena = lines[1].split('#~#');
   assert.equal(meena[0], '', 'no UAN yet');
   assert.equal(meena[1], 'MEENA SHAH');

@@ -11,6 +11,7 @@ import '../theme.dart';
 import '../uae/uae_strings.dart';
 import '../widgets.dart';
 import '../widgets/utf16_limit.dart';
+import '../widgets/glass.dart';
 
 class ReminderDraft {
   const ReminderDraft({required this.text, required this.due});
@@ -30,7 +31,7 @@ Future<ReminderDraft?> showReminderSheet(
   BuildContext context, {
   String text = '',
 }) {
-  return showModalBottomSheet<ReminderDraft>(
+  return showMycaSheet<ReminderDraft>(
     context: context,
     isScrollControlled: true,
     builder: (sheet) => _ReminderSheet(text: text),
@@ -166,7 +167,8 @@ Future<bool> confirmReminderDone(
 ) async {
   final api = AppScope.of(context).api;
   final navigator = Navigator.of(context);
-  final yes = await showModalBottomSheet<bool>(
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  final yes = await showMycaSheet<bool>(
     context: context,
     builder: (sheet) {
       final text = Theme.of(sheet).textTheme;
@@ -227,12 +229,22 @@ Future<bool> confirmReminderDone(
     },
   );
   if (yes != true) return false;
+  void say(String words) {
+    if (words.isNotEmpty) messenger?.showSnackBar(SnackBar(content: Text(words)));
+  }
+
   try {
     final held = await api.propose('complete_reminder', {'id': reminder.id});
     final preview = held.preview;
-    if (preview == null) return false;
-    return (await api.confirm(preview.token)).posted;
-  } on MycaApiException {
+    if (preview == null) {
+      say(held.reply);
+      return false;
+    }
+    final done = await api.confirm(preview.token);
+    if (!done.posted) say(done.reply);
+    return done.posted;
+  } on MycaApiException catch (err) {
+    say(err.message);
     return false;
   }
 }
@@ -299,7 +311,9 @@ class _RemindersScreenState extends State<RemindersScreen> with ProposalFlow {
                 return ListView(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                   children: [
-                    if (state.connectionState == ConnectionState.done &&
+                    if (state.connectionState == ConnectionState.done && state.hasError)
+                      LoadFailed(onRetry: _reload)
+                    else if (state.connectionState == ConnectionState.done &&
                         reminders.isEmpty &&
                         entries.isEmpty)
                       EmptyNote(text: s.noReminders),

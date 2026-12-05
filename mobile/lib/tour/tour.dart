@@ -15,10 +15,11 @@ import '../screens/expenses_screen.dart';
 import '../screens/party_screen.dart';
 import '../screens/taxes_screen.dart';
 import 'sample_books_api.dart';
+import 'tour_voice.dart';
 
 enum TourWait { next, sale, posted }
 
-enum TourPlace { top, bottom }
+enum TourPlace { top, bottom, aboveInput }
 
 class TourStep {
   const TourStep({
@@ -107,10 +108,12 @@ final tourSteps = <TourStep>[
     mood: BahiMood.happy,
     say: (c) => inText(c, 'And you can just ask, in English or Hinglish. Try "Who owes me?"'),
     open: () => const AskScreen(first: 'How is business?'),
+    place: TourPlace.aboveInput,
   ),
   TourStep(
     mood: BahiMood.celebrate,
     say: (c) => inText(c, 'That\'s MyCA! Ready to set up your own books? It takes about two minutes.'),
+    place: TourPlace.aboveInput,
     nextLabel: (c) => inText(c, 'Start my books'),
   ),
 ];
@@ -171,13 +174,24 @@ class TourApi implements MycaApi {
 }
 
 class TourController extends ChangeNotifier {
-  TourController({required this.navigator, this.onFinished, DateTime Function()? now, Future<bool> Function(String text)? shareText})
-    : _now = now ?? (() => DateTime(2026, 10, 5, 10, 30)),
+  TourController({required this.navigator, this.onFinished, this.languageChoice, TourVoice? voice, DateTime Function()? now, Future<bool> Function(String text)? shareText})
+    : voice = voice ?? DeviceTourVoice(),
+      _now = now ?? (() => DateTime(2026, 10, 5, 10, 30)),
       _shareText = shareText ?? _noShare;
 
   static Future<bool> _noShare(String text) async => false;
 
   final GlobalKey<NavigatorState> navigator;
+  final ValueNotifier<String>? languageChoice;
+  final TourVoice voice;
+  bool muted = false;
+  String? language;
+  bool hidden = false;
+  int popups = 0;
+  bool get sheetOpen => popups > 0;
+  final coachReach = ValueNotifier<double>(0);
+  bool get coachBelow => coaching && !hidden && !sheetOpen && step.place != TourPlace.top;
+  bool voiceUnavailable = false;
   final Future<void> Function(bool startBooks)? onFinished;
   final DateTime Function() _now;
   final Future<bool> Function(String text) _shareText;
@@ -228,6 +242,7 @@ class TourController extends ChangeNotifier {
       store: _TourStore(),
       pickTextFile: (_) async => null,
       now: _now,
+      languageChoice: languageChoice,
     );
     sample = state;
     notifyListeners();
@@ -244,9 +259,14 @@ class TourController extends ChangeNotifier {
   }
 
   void _routeChanged(int depth) {
+    final moved = _routes != depth;
     _routes = depth;
     if (!coaching) return;
-    if (index == 2 && depth > 0) _go(3);
+    if (index == 2 && depth > 0) {
+      _go(3);
+    } else if (moved) {
+      notifyListeners();
+    }
   }
 
   void _go(int to) {
@@ -279,7 +299,40 @@ class TourController extends ChangeNotifier {
     unawaited(navigator.currentState?.push(MaterialPageRoute<void>(builder: (_) => build())));
   }
 
+  void refresh() => notifyListeners();
+
+  void hide(bool value) {
+    if (hidden == value) return;
+    hidden = value;
+    notifyListeners();
+  }
+
+  void setLanguage(String? code) {
+    if (code == language) return;
+    language = code;
+    unawaited(voice.stop());
+    notifyListeners();
+  }
+
+  void toggleVoice() {
+    muted = !muted;
+    if (muted) unawaited(voice.stop());
+    notifyListeners();
+  }
+
+  Future<void> speak(String text, String language) async {
+    if (muted) return;
+    final state = await voice.speak(text, language);
+    final gone = state == TourVoiceState.unavailable;
+    if (gone != voiceUnavailable) {
+      voiceUnavailable = gone;
+      notifyListeners();
+    }
+  }
+
   Future<void> finish({bool startBooks = false}) async {
+    unawaited(voice.stop());
+    language = null;
     if (!active) return;
     navigator.currentState?.popUntil((route) => route.isFirst);
     sample = null;
@@ -296,28 +349,39 @@ class _TourObserver extends NavigatorObserver {
 
   final TourController tour;
   int _depth = 0;
+  int _popups = 0;
 
   @override
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
     if (route is PageRoute && previousRoute != null) _depth++;
+    if (route is PopupRoute) _popups++;
     _notify();
   }
 
   @override
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
     if (route is PageRoute && _depth > 0) _depth--;
+    if (route is PopupRoute && _popups > 0) _popups--;
     _notify();
   }
 
   @override
   void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
     if (route is PageRoute && _depth > 0) _depth--;
+    if (route is PopupRoute && _popups > 0) _popups--;
     _notify();
   }
 
   void _notify() {
     final depth = _depth;
-    WidgetsBinding.instance.addPostFrameCallback((_) => tour._routeChanged(depth));
+    final popups = _popups;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (tour.popups != popups) {
+        tour.popups = popups;
+        tour.refresh();
+      }
+      tour._routeChanged(depth);
+    });
   }
 }
 

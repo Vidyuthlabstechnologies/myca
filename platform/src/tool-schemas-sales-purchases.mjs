@@ -272,7 +272,7 @@ export const SALES_PURCHASE_TOOL_SCHEMAS = {
       distanceKm: { type: 'integer', minimum: 1, maximum: 4000 },
       transporterName: { type: 'string', maxLength: 100 },
       transporterId: { type: 'string', maxLength: 15 },
-      mode: { type: 'string', enum: ['road', 'rail', 'air', 'ship'] },
+      mode: { type: 'string', enum: ['road', 'rail', 'air', 'ship', 'metro'] },
       docNo: { type: 'string', maxLength: 15 },
       docDate: { type: 'string', pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' },
     },

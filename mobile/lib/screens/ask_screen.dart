@@ -12,6 +12,9 @@ import '../us/us_ai_permission.dart';
 import '../uae/uae_edition.dart';
 import '../uae/uae_strings.dart';
 import '../widgets.dart';
+import '../widgets/glass.dart';
+import '../tour/tour_space.dart';
+import '../widgets/height_report.dart';
 
 class AskScreen extends StatefulWidget {
   const AskScreen({super.key, this.first});
@@ -47,6 +50,7 @@ class _AskScreenState extends State<AskScreen> with ProposalFlow {
 
   final _input = TextEditingController();
   final _scroll = ScrollController();
+  double _inputRow = 0;
 
   @override
   MycaApi get api => AppScope.of(context).api;
@@ -167,6 +171,7 @@ class _AskScreenState extends State<AskScreen> with ProposalFlow {
                               ),
                             ],
                           ),
+                      TourSpace(alreadyClear: MediaQuery.viewPaddingOf(context).bottom + _inputRow + 8, onChanged: onThreadChanged),
                     ],
                   ),
           ),
@@ -178,37 +183,42 @@ class _AskScreenState extends State<AskScreen> with ProposalFlow {
             ),
           SafeArea(
             top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _input,
-                      minLines: 1,
-                      maxLines: 4,
-                      textInputAction: TextInputAction.send,
-                      decoration: InputDecoration(
-                        hintText: s.messageMyCa,
-                      ),
-                      onSubmitted: _send,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton.filled(
-                    tooltip: s.send,
-                    style: IconButton.styleFrom(
-                      backgroundColor: paletteOf(context).ink,
-                      foregroundColor: paletteOf(context).onInk,
-                      minimumSize: const Size(50, 50),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(radiusControl),
+            child: HeightReport(
+              onHeight: (height) {
+                if (mounted && height != _inputRow) setState(() => _inputRow = height);
+              },
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _input,
+                        minLines: 1,
+                        maxLines: 4,
+                        textInputAction: TextInputAction.send,
+                        decoration: InputDecoration(
+                          hintText: s.messageMyCa,
+                        ),
+                        onSubmitted: _send,
                       ),
                     ),
-                    icon: const Icon(Icons.arrow_upward),
-                    onPressed: busy ? null : () => _send(_input.text),
-                  ),
-                ],
+                    const SizedBox(width: 8),
+                    IconButton.filled(
+                      tooltip: s.send,
+                      style: IconButton.styleFrom(
+                        backgroundColor: paletteOf(context).ink,
+                        foregroundColor: paletteOf(context).onInk,
+                        minimumSize: const Size(50, 50),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(radiusControl),
+                        ),
+                      ),
+                      icon: const Icon(Icons.arrow_upward),
+                      onPressed: busy ? null : () => _send(_input.text),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -235,7 +245,7 @@ Future<void> reportAnswer(BuildContext context, String answer) async {
   String w(String english, String malay) => myMalayOr(context, english, malay);
   final thanks = w(inText(context, 'Thank you. The answer was reported for review.'), 'Terima kasih. Jawapan ini telah dilaporkan untuk disemak.');
   final failed = w(inText(context, 'Could not send the report. Try again when you are online.'), 'Laporan tidak dapat dihantar. Cuba lagi apabila anda dalam talian.');
-  final reason = await showModalBottomSheet<String>(
+  final reason = await showMycaSheet<String>(
     context: context,
     showDragHandle: true,
     builder: (context) => SafeArea(

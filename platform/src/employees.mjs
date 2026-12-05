@@ -1,4 +1,5 @@
 import { localToday, postingDate } from './dates.mjs';
+import { countryOf } from './country.mjs';
 
 const PAN = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
 const UAN = /^[0-9]{12}$/;
@@ -49,7 +50,7 @@ function componentsOf(raw) {
   return { ok: true, components: out, monthly };
 }
 
-function detailsOf(args, existing = {}) {
+function detailsOf(state, args, existing = {}) {
   const pick = (key) => (args[key] === undefined ? existing[key] : args[key]);
   const pan = String(pick('pan') || '').trim().toUpperCase();
   if (pan && !PAN.test(pan)) return fail('BAD_PAN', { pan });
@@ -68,7 +69,8 @@ function detailsOf(args, existing = {}) {
   const bankAccount = String(pick('bankAccount') || '').replace(/\s+/g, '');
   if (bankAccount && !ACCOUNT.test(bankAccount)) return fail('BAD_BANK_ACCOUNT');
   const ifsc = String(pick('ifsc') || '').replace(/\s+/g, '').toUpperCase();
-  if (ifsc && !IFSC.test(ifsc) && !ROUTING.test(ifsc)) return fail('BAD_IFSC', { ifsc });
+  const routing = countryOf(state) !== 'IN' && ROUTING.test(ifsc);
+  if (ifsc && !IFSC.test(ifsc) && !routing) return fail('BAD_IFSC', { ifsc });
   const federalWithholding = Number(pick('federalWithholding') || 0);
   const stateWithholding = Number(pick('stateWithholding') || 0);
   if (!Number.isFinite(federalWithholding) || federalWithholding < 0) return fail('BAD_AMOUNT', { name: 'federalWithholding' });
@@ -113,8 +115,10 @@ export function planEmployee(state, args = {}) {
   if (!joinedOn) return fail('INVALID_DATE', { date: args.joinedOn });
   const pay = componentsOf(args.components);
   if (!pay.ok) return pay;
-  const more = detailsOf(args);
+  const more = detailsOf(state, args);
   if (!more.ok) return more;
+  const companyState = String(state.company?.state || '').trim();
+  if (args.ptState === undefined && /^[0-9]{2}$/.test(companyState)) more.details.ptState = companyState;
   const same = (state.employees || []).find((item) => item.name.toLowerCase() === name.toLowerCase() && !item.leftOn);
   if (same) return fail('ALREADY_EMPLOYED', { id: same.id, name: same.name });
   return { ok: true, employee: { name, joinedOn, ...more.details, salary: [{ from: joinedOn, components: pay.components, monthly: pay.monthly }] } };
@@ -172,7 +176,7 @@ export function planEmployeeBank(state, args = {}) {
   if (salaryPrivate(state)) return fail('SALARIES_PRIVATE');
   const employee = findEmployee(state, args.id);
   if (!employee) return fail('EMPLOYEE_NOT_FOUND', { id: args.id });
-  const more = detailsOf({ bankAccount: args.bankAccount, ifsc: args.ifsc }, employee);
+  const more = detailsOf(state, { bankAccount: args.bankAccount, ifsc: args.ifsc }, employee);
   if (!more.ok) return more;
   if (!more.details.bankAccount || !more.details.ifsc) return fail('BANK_DETAILS_REQUIRED');
   return { ok: true, employee, bankAccount: more.details.bankAccount, ifsc: more.details.ifsc };
@@ -204,7 +208,7 @@ export function listEmployees(state, { today, include = 'current' } = {}) {
     data: {
       employees: rows,
       monthlyTotal: round2(rows.filter((item) => item.active).reduce((sum, item) => sum + item.monthly, 0)),
-      note: 'Monthly pay before any deduction. Provident fund, state insurance, professional tax and TDS are not worked out yet.',
+      note: countryOf(state) === 'IN' ? 'Monthly pay before any deduction. Provident fund, state insurance, professional tax and TDS are worked out in the month’s payroll.' : 'Monthly pay before any deduction.',
     },
   };
 }

@@ -329,7 +329,7 @@ void main() {
       file.parent.createSync(recursive: true);
       file.writeAsStringSync('$recorded\n');
     }
-    expect(file.readAsStringSync().trim(), recorded, reason: 'The app now sends different US tool arguments. Run UPDATE_US_TOOL_CALLS=1 flutter test test/us_tool_contract_test.dart, then cd platform && node --test test/us-app-tool-calls.test.mjs.');
+    expect(file.readAsStringSync().replaceAll('\r\n', '\n').trim(), recorded, reason: 'The app now sends different US tool arguments. Run UPDATE_US_TOOL_CALLS=1 flutter test test/us_tool_contract_test.dart, then cd platform && node --test test/us-app-tool-calls.test.mjs.');
     final tools = {for (final c in calls.values) c['tool']};
     expect(tools, containsAll(['set_us_state_answers', 'set_us_state_residency', 'us_state_returns', 'us_state_questions', 'us_state_coverage', 'us_state_filing_package', 'set_us_taxpayer', 'add_us_tax_form', 'remove_us_tax_form', 'answer_us_interview', 'sign_us_return', 'file_us_return', 'import_us_prior_year', 'us_return_status', 'us_efile_status', 'read_us_tax_document', 'start_us_amended_return', 'set_us_amended_return', 'us_amended_return']));
   });

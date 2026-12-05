@@ -33,13 +33,9 @@ class _YearCloseScreenState extends State<YearCloseScreen> with ProposalFlow {
   }
 
   Future<Map<String, dynamic>> _load() async {
-    try {
-      final data = toolData(await api.query('list_year_closings'));
-      if (_year.text.isEmpty && data['nextYear'] is String) _year.text = data['nextYear'] as String;
-      return data;
-    } on MycaApiException {
-      return const <String, dynamic>{};
-    }
+    final data = toolData(await api.query('list_year_closings'));
+    if (_year.text.isEmpty && data['nextYear'] is String) _year.text = data['nextYear'] as String;
+    return data;
   }
 
   @override
@@ -65,6 +61,11 @@ class _YearCloseScreenState extends State<YearCloseScreen> with ProposalFlow {
       body: FutureBuilder<Map<String, dynamic>>(
         future: _closings,
         builder: (context, snap) {
+          if (snap.connectionState == ConnectionState.done && snap.hasError) {
+            return LoadFailed(onRetry: () => setState(() {
+              _closings = _load();
+            }));
+          }
           final closings = [for (final row in (snap.data?['closings'] as List? ?? const [])) if (row is Map) Map<String, dynamic>.from(row)];
           return Column(
             children: [

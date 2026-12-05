@@ -82,7 +82,7 @@ class _InviteScreenState extends State<InviteScreen> {
         builder: (context, loaded) {
           final info = loaded.data;
           if (info == null) {
-            return Center(child: loaded.hasError ? Text(s.cloudSaid('${loaded.error}'), textAlign: TextAlign.center) : const CircularProgressIndicator());
+            return Center(child: loaded.hasError ? LoadFailed(message: s.cloudSaid('${loaded.error}'), onRetry: () => setState(() { _info = AppScope.of(context).cloud!.referral(); })) : const CircularProgressIndicator());
           }
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),

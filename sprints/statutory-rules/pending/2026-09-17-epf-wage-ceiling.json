@@ -1,0 +1,36 @@
+{
+  "id": "2026-09-17-epf-wage-ceiling",
+  "title": "Provident fund wage ceiling raised to ₹25,000 a month from 17 September 2026",
+  "from": "2026-09-17",
+  "to": null,
+  "affects": [
+    "payroll.epf.wage-ceiling"
+  ],
+  "notice": "The government raised the provident fund wage ceiling from 17 September 2026 (notification S.O. 5109(E)). MyCA has not applied it yet: it is waiting for your CA's approval, so provident fund figures from that date use the old ceiling and are likely too low. Check them with your CA before paying.",
+  "documents": [
+    "https://pmvbry-cdn.epfindia.gov.in/wp-content/uploads/2026/09/Wage-Ceiling-Circular-28.09.2026.pdf",
+    "https://pmvbry-cdn.epfindia.gov.in/wp-content/uploads/2026/09/EPFO_Wage_Ceiling_FAQs.pdf"
+  ],
+  "questions": [
+    "September 2026 is worked out in two parts (1 to 16 at the old ceiling, 17 to 30 at the new one), as in EPFO FAQ questions 7 and 9. The FAQ shows full months only: for joiners, leavers and loss-of-pay days MyCA spreads the month's wages over the days worked and prorates each ceiling by calendar days. Is that right?",
+    "MyCA treats every employee marked as a provident fund member as one for the whole month. An employee newly covered from 17 September owes nothing for 1 to 16 (FAQ question 7, scenario A); those rows carry a note and must be checked by hand. Is a note enough?",
+    "MyCA diverts the pension share on the same capped wages for every member. It does not handle members outside the pension scheme (FAQ question 13: wages above the ceiling at joining) or contributions on wages above the ceiling (questions 7 scenario B and 22). Should payroll be refused for them until it does?",
+    "Provident fund wages are taken as the Basic and DA parts of the salary. Does the definition of wages in section 2(88) of the Code on Social Security 2020 need more?",
+    "Months from September 2026 that were already approved used the old ceiling. What should the business do about the difference and any interest?"
+  ],
+  "records": [
+    {
+      "id": "payroll.epf.wage-ceiling",
+      "value": {
+        "monthlyWagesPaise": 2500000
+      },
+      "basis": "monthly_pay_wages_paise_up_to_which_contributions_are_mandatory",
+      "effectiveFrom": "2026-09-17",
+      "effectiveTo": null,
+      "act": "CoSS-2020",
+      "section": "Code on Social Security 2020 s.2(89), Chapter III",
+      "source": "Ministry of Labour and Employment notification S.O. 5109(E) dated 17.09.2026 (F. No. R-12025/01/2026-SS-II), in supersession of S.O. 2702(E) dated 29.05.2026: twenty-five thousand rupees a month is the wage ceiling for Chapter III of the Code from the date of publication, 17.09.2026. Gazette text read on 3.12.2026 as annexed to EPFO circular No. Compliance/Enhancement of wage ceiling/2026/E-1345653 dated 25.09.2026; EPFO FAQ on the revision (question 5) applies it to EPF, EPS and EDLI",
+      "attestations": []
+    }
+  ]
+}

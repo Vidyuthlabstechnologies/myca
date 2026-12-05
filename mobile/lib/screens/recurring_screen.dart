@@ -39,13 +39,7 @@ class _RecurringScreenState extends State<RecurringScreen> with ProposalFlow {
     _entries ??= _load();
   }
 
-  Future<List<RecurringEntry>> _load() async {
-    try {
-      return recurringFrom(await api.query('list_recurring'));
-    } on MycaApiException {
-      return const <RecurringEntry>[];
-    }
-  }
+  Future<List<RecurringEntry>> _load() async => recurringFrom(await api.query('list_recurring'));
 
   @override
   Future<void> onPosted() async {
@@ -118,6 +112,10 @@ class _RecurringScreenState extends State<RecurringScreen> with ProposalFlow {
                     const SizedBox(height: 16),
                     if (snap.connectionState != ConnectionState.done)
                       const Center(child: CircularProgressIndicator())
+                    else if (snap.hasError)
+                      LoadFailed(onRetry: () => setState(() {
+                        _entries = _load();
+                      }))
                     else if (rows.isEmpty)
                       Text(s.nothingRepeats, style: text.bodyMedium)
                     else

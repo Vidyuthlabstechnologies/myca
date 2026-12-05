@@ -9,12 +9,12 @@ const GOLDEN = fileURLToPath(new URL('../../statutory-rules/golden/deadlines.jso
 test('H2: every golden due date resolves exactly, with no weekend or holiday rollover', async () => {
   const report = await runGolden(GOLDEN, (input) => dueDateFor(input));
   assert.equal(report.ok, true, JSON.stringify(report.failures, null, 1));
-  assert.equal(report.total, 130);
+  assert.equal(report.total, 134);
 });
 
 test('H2: a due date that falls on a weekend stays on that day', () => {
-  assert.equal(dueDateFor({ rule: 'due-date.income-tax.return.audit', periodEnd: '2026-03-31' }).dueDate, '2026-10-31');
-  assert.equal(new Date('2026-10-31T00:00:00Z').getUTCDay(), 6);
+  assert.equal(dueDateFor({ rule: 'due-date.income-tax.return.audit', periodEnd: '2027-03-31' }).dueDate, '2027-10-31');
+  assert.equal(new Date('2027-10-31T00:00:00Z').getUTCDay(), 0);
   assert.equal(dueDateFor({ rule: 'due-date.gst.gstr-1.monthly', periodEnd: '2026-09-30' }).dueDate, '2026-10-11');
   assert.equal(new Date('2026-10-11T00:00:00Z').getUTCDay(), 0);
 });

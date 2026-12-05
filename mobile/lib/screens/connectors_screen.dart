@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/glass.dart';
 
 import '../api/myca_api.dart';
 import '../app_state.dart';
@@ -145,14 +146,9 @@ class _ConnectorsScreenState extends State<ConnectorsScreen> {
         ],
       ),
       body: list == null
-          ? Center(
-              child: _error.isEmpty
-                  ? const CircularProgressIndicator()
-                  : Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(_error, textAlign: TextAlign.center, style: text.bodyMedium?.copyWith(color: Palette.danger)),
-                    ),
-            )
+          ? _error.isEmpty
+              ? const Center(child: CircularProgressIndicator())
+              : LoadFailed(message: _error, onRetry: _reload)
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
               children: [
@@ -264,7 +260,8 @@ class _ConnectorCardState extends State<ConnectorCard> {
         final fields = <String, Object?>{};
         for (final entry in _controllers.entries) {
           final value = entry.value.text.trim();
-          if (value.isNotEmpty) fields[entry.key] = value;
+          final emptied = view.optional.contains(entry.key) && !view.isSecret(entry.key) && (view.values[entry.key] ?? '').isNotEmpty;
+          if (value.isNotEmpty || emptied) fields[entry.key] = value;
         }
         if (_environment.isNotEmpty) fields['environment'] = _environment;
         final saved = await cloud.saveConnector(view.channel, fields);
@@ -356,14 +353,7 @@ class _ConnectorCardState extends State<ConnectorCard> {
     final fields = editableFields(view);
     final status = connectorStatus(context, view);
     final pullLabel = connectorPullLabel(context, view.channel);
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Palette.surface,
-        borderRadius: BorderRadius.circular(radiusCard),
-        border: Border.all(color: Palette.line),
-      ),
-      child: Column(
+    return GlassSurface(padding: const EdgeInsets.all(16), child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(view.title, style: text.titleMedium),
@@ -445,7 +435,6 @@ class _ConnectorCardState extends State<ConnectorCard> {
             ),
           ],
         ],
-      ),
-    );
+      ));
   }
 }

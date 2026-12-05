@@ -87,6 +87,7 @@ const hiRetail = <String, String>{
   'points held by customers, worth': 'पॉइंट ग्राहकों के पास हैं, जिनकी क़ीमत',
   'points on this bill': 'पॉइंट इस बिल पर',
   'Points earned': 'मिलने वाले पॉइंट',
+  'Check the number in “{field}”.': '“{field}” में लिखी संख्या जाँचें।',
   'For every ₹': 'हर ₹ पर',
   'Value of one point (₹)': 'एक पॉइंट की क़ीमत (₹)',
   'Fewest points used at a time': 'एक बार में कम से कम पॉइंट',

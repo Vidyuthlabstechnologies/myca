@@ -82,4 +82,37 @@ void main() {
     await tester.pumpAndSettle();
     expect(api.queryArgs.any((q) => q.name == 'gst_period_summary' && q.args['gstin'] == '29AABCU9603R1ZJ'), isTrue);
   });
+
+  testWidgets('stock movements that cannot be fetched are reported, not ignored', (tester) async {
+    final api = FakeMycaApi(signedIn: true)..failingQueries.add('stock_moves');
+    await tester.pumpWidget(MycaApp(state: testState(api)));
+    await tester.pumpAndSettle();
+    await tapRow(tester, 'Marketplace');
+    await tester.tap(find.text('SKU-A at amazon: 58'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.scrollUntilVisible(find.text('Cannot reach MyCA. Check your connection and try again.'), 300, scrollable: find.byType(Scrollable).last);
+  });
+
+  testWidgets('a GST rate that cannot be read is asked for again, not dropped', (tester) async {
+    final api = FakeMycaApi(signedIn: true);
+    await tester.pumpWidget(MycaApp(state: testState(api)));
+    await tester.pumpAndSettle();
+    await tapRow(tester, 'Marketplace');
+    final set = find.widgetWithText(ActionChip, 'Set a cost');
+    await tester.scrollUntilVisible(set, 200, scrollable: find.byType(Scrollable).first);
+    await tester.tap(set);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'SKU'), 'sku-a');
+    await tester.enterText(find.widgetWithText(TextField, 'Cost per unit'), '120');
+    await tester.enterText(find.widgetWithText(TextField, 'GST rate % (optional)'), '18 percent');
+    await tester.tap(find.text('Preview'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter the GST rate as a number, for example 18.'), findsOneWidget);
+    expect(api.proposals, isEmpty);
+    await tester.enterText(find.widgetWithText(TextField, 'GST rate % (optional)'), '18%');
+    await tester.tap(find.text('Preview'));
+    await tester.pumpAndSettle();
+    expect(api.proposals.last.args, {'sku': 'SKU-A', 'cost': 120, 'gstRate': 18});
+  });
 }

@@ -553,7 +553,7 @@ void main() {
       expect(find.text('Pay Gupta on Wheels ₹2,500.50 on BILL-0007'), findsOneWidget);
       expect(find.text('Pay Micro Dyes ₹11,800.00 on BILL-0002 (MSME)'), findsOneWidget);
       expect(find.text('Gujarat Weaves owes ₹2,77,600.00 on INV-0002'), findsOneWidget);
-      expect(find.text('GSTR-1 (monthly) for 2026-09'), findsOneWidget);
+      expect(find.text('GSTR-1 (monthly) for September 2026'), findsOneWidget);
       expect(find.textContaining('105000'), findsNothing);
       expect(find.textContaining('2500.5 '), findsNothing);
     });
@@ -712,7 +712,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.descendant(of: find.byType(BottomSheet), matching: find.text('Save')));
       await tester.pumpAndSettle();
-      final preview = find.textContaining('as accepted in IMS for 2026-10');
+      final preview = find.textContaining('as accepted in IMS for October 2026');
       expect(preview, findsOneWidget);
       expect(screen.contains(tester.getCenter(preview)), isTrue);
     });
@@ -722,7 +722,7 @@ void main() {
       await openIms(tester, testState(api));
       await tester.tap(find.widgetWithText(ActionChip, 'Accept all matched'));
       await tester.pumpAndSettle();
-      final preview = find.textContaining('Mark 200 invoices in IMS for 2026-10 as accepted');
+      final preview = find.textContaining('Mark 200 invoices in IMS for October 2026 as accepted');
       expect(preview, findsOneWidget);
       final screen = tester.getRect(find.byType(Scrollable).last);
       expect(screen.contains(tester.getCenter(preview)), isTrue);

@@ -10,6 +10,7 @@ import '../theme.dart';
 import '../uae/uae_strings.dart';
 import '../widgets.dart';
 import 'pay_bills_screen.dart';
+import '../widgets/glass.dart';
 
 class CashScreen extends StatefulWidget {
   const CashScreen({super.key});
@@ -88,7 +89,7 @@ class _CashScreenState extends State<CashScreen> {
   }
 
   Future<void> _updateBalance(CashForecast forecast) async {
-    final entered = await showModalBottomSheet<(num?, num?)>(
+    final entered = await showMycaSheet<(num?, num?)>(
       context: context,
       isScrollControlled: true,
       builder: (sheet) =>
@@ -260,9 +261,9 @@ class _CashScreenState extends State<CashScreen> {
                         start: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(s.accountName(row.label), style: text.bodyMedium),
+                            Text(humanDates(s.accountName(row.label)), style: text.bodyMedium),
                             Text(
-                              '${s.longDate(row.date)} · ${row.basis}',
+                              '${s.longDate(row.date)} · ${humanDates(row.basis)}',
                               style: text.bodySmall,
                             ),
                           ],
@@ -373,7 +374,7 @@ class _Line extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: AmountRow(
         start: Text(label, style: style),
-        amount: rupees(amount),
+        amount: amount < 0 ? '−${rupees(-amount)}' : rupees(amount),
         style: style,
       ),
     );
@@ -387,18 +388,10 @@ class _Card extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Palette.surface,
-        borderRadius: BorderRadius.circular(radiusCard),
-        border: Border.all(color: Palette.line),
-      ),
-      child: Column(
+    return GlassSurface(padding: const EdgeInsets.all(18), child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: children,
-      ),
-    );
+      ));
   }
 }
 

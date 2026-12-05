@@ -10,6 +10,7 @@ import '../theme.dart';
 import '../uae/uae_cloud_strings.dart';
 import '../uae/uae_strings.dart';
 import '../widgets.dart';
+import '../widgets/glass.dart';
 
 const _sourceHelp = {
   'pos': 'A billing counter or POS posts each sale straight into the books. No confirmation per sale; you see the day\'s total here.',
@@ -44,12 +45,12 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
 
   Future<void> _add() async {
     final cloud = AppScope.of(context).cloud!;
-    final made = await showModalBottomSheet<bool>(
+    await showMycaSheet<void>(
       context: context,
       isScrollControlled: true,
       builder: (_) => _NewKeySheet(cloud: cloud),
     );
-    if (made == true && mounted) _reload();
+    if (mounted) _reload();
   }
 
   Future<void> _copyAddress(String email) async {
@@ -93,13 +94,13 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
         icon: const Icon(Icons.add, size: 20),
         label: Text(s.connectSomething),
       ),
-      body: FutureBuilder<List<InboundKey>>(
+      body: FabFade(child: FutureBuilder<List<InboundKey>>(
         future: _keys,
         builder: (context, loaded) {
           final keys = loaded.data;
           if (keys == null) {
             return Center(
-              child: loaded.hasError ? Text(s.cloudSaid('${loaded.error}'), textAlign: TextAlign.center) : const CircularProgressIndicator(),
+              child: loaded.hasError ? LoadFailed(message: s.cloudSaid('${loaded.error}'), onRetry: _reload) : const CircularProgressIndicator(),
             );
           }
           final on = keys.where((k) => k.enabled).toList();
@@ -154,7 +155,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
             ],
           );
         },
-      ),
+      )),
     );
   }
 }
@@ -263,7 +264,7 @@ class _NewKeySheetState extends State<_NewKeySheet> {
                       },
                       child: Text(_copied ? s.copied : s.copyKey),
                     ),
-                    FilledButton(onPressed: () => Navigator.of(context).pop(true), child: Text(s.done)),
+                    FilledButton(onPressed: () => Navigator.of(context).pop(), child: Text(s.done)),
                   ],
                 ),
               ],

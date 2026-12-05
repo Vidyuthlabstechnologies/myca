@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/glass.dart';
 
 import '../api/models.dart';
 import '../api/myca_api.dart';
@@ -76,7 +77,7 @@ class _TdsCreditScreenState extends State<TdsCreditScreen> with ProposalFlow {
     try {
       sha = await api.upload(picked.name, picked.content);
     } on MycaApiException catch (err) {
-      setState(() => entries.add(ThreadEntry(text: err.message, tone: BubbleTone.problem)));
+      if (mounted) setState(() => entries.add(ThreadEntry(text: err.message, tone: BubbleTone.problem)));
       return;
     }
     if (!mounted) return;
@@ -197,14 +198,7 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Palette.surface,
-        borderRadius: BorderRadius.circular(radiusCard),
-        border: Border.all(color: Palette.line),
-      ),
-      child: Column(
+    return GlassSurface(padding: const EdgeInsets.all(18), child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(check.fy.isEmpty ? inText(context, 'THIS FINANCIAL YEAR') : inFormat(context, 'FINANCIAL YEAR {fy}', {'fy': check.fy}), style: text.labelSmall),
@@ -223,8 +217,7 @@ class _Header extends StatelessWidget {
             Text(check.source, style: text.bodySmall),
           ],
         ],
-      ),
-    );
+      ));
   }
 }
 

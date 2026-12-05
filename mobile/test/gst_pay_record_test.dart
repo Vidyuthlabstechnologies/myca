@@ -42,7 +42,7 @@ void main() {
     expect(api.proposals.single.args, {'period': '2026-10', 'date': '2026-10-05', 'mode': 'bank', 'cpin': '26100012345678'});
     await tester.tap(find.text('Post it'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Recorded the GST payment for 2026-10'), findsOneWidget);
+    expect(find.textContaining('Recorded the GST payment for October 2026'), findsOneWidget);
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
 

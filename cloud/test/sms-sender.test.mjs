@@ -32,11 +32,13 @@ test('twilio sends the code by basic-auth form post and logs only a masked numbe
 
 test('msg91 posts the code to the OTP template and a provider error surfaces', async () => {
   const calls = [];
-  const sender = smsSenderFromEnv({ MYCA_SMS_PROVIDER: 'msg91', MYCA_SMS_MSG91_AUTHKEY: 'key', MYCA_SMS_MSG91_TEMPLATE_ID: 'tpl' }, { fetchImpl: fakeFetch(calls) });
+  const answering = (body) => async (url, init) => { calls.push({ url, init }); return { ok: true, status: 200, text: async () => body }; };
+  const sender = smsSenderFromEnv({ MYCA_SMS_PROVIDER: 'msg91', MYCA_SMS_MSG91_AUTHKEY: 'key', MYCA_SMS_MSG91_TEMPLATE_ID: 'tpl' }, { fetchImpl: answering('{"type":"success","request_id":"r1"}') });
   await sender.send('+919200000001', '654321');
-  assert.match(calls[0].url, /control\.msg91\.com\/api\/v5\/otp\?template_id=tpl&mobile=919200000001/);
+  assert.match(calls[0].url, /control\.msg91\.com\/api\/v5\/otp\?template_id=tpl&mobile=919200000001&otp=654321/);
   assert.equal(calls[0].init.headers.authkey, 'key');
-  assert.deepEqual(JSON.parse(calls[0].init.body), { OTP: '654321' });
+  const refused = smsSenderFromEnv({ MYCA_SMS_PROVIDER: 'msg91', MYCA_SMS_MSG91_AUTHKEY: 'key', MYCA_SMS_MSG91_TEMPLATE_ID: 'tpl' }, { fetchImpl: answering('{"message":"The provided flow ID or template ID is invalid.","type":"error"}') });
+  await assert.rejects(() => refused.send('+919200000001', '1'), /sms provider refused the code: The provided flow ID/);
   const failing = smsSenderFromEnv({ MYCA_SMS_PROVIDER: 'msg91', MYCA_SMS_MSG91_AUTHKEY: 'key', MYCA_SMS_MSG91_TEMPLATE_ID: 'tpl' }, { fetchImpl: fakeFetch([], 500) });
   await assert.rejects(() => failing.send('+919200000001', '1'), /sms provider answered 500/);
 });
