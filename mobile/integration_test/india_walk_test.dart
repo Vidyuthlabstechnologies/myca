@@ -127,7 +127,7 @@ void main() {
         await tapText(tester, 'Sign in');
         continue;
       }
-      if (find.text('How MyCA uses your information').evaluate().isNotEmpty && find.text('I agree').evaluate().isEmpty && find.byType(Scrollable).evaluate().isNotEmpty) {
+      if (find.byKey(const ValueKey('consent.list')).evaluate().isNotEmpty && find.text('I agree').evaluate().isEmpty && find.byType(Scrollable).evaluate().isNotEmpty) {
         await tester.drag(find.byType(Scrollable).first, const Offset(0, -2500));
         await settle(tester, 1);
       }
