@@ -605,7 +605,7 @@ export function createPurchase(state, input) {
     selfInvoiceNo = selfName(state.selfInvoiceSeq);
   }
   const linked = TRANSFER_FLAGS.LINKED;
-  const itcEligible = input.itcEligible !== false;
+  const itcEligible = input.itcEligible !== false && company?.composition !== true && (Boolean(vendor.gstin) || Boolean(rcm));
   const taxTo = rcm ? null : vendor.accountId;
   const OUTPUT_OF = { cgst: 2100, sgst: 2101, igst: 2102, cess: OUTPUT_CESS_ACCOUNT_ID };
   if (cess > 0) ensureCessAccounts(state);
@@ -654,7 +654,11 @@ export function createPurchase(state, input) {
   }
   state.purchases = state.purchases || [];
   state.purchases.push(bill);
-  return { ok: true, invoice: bill, posted };
+  const taxCharged = cgst + sgst + igst + cess > 0;
+  const itcNote = !taxCharged || itcEligible || input.itcEligible === false || rcm ? '' : company?.composition === true
+    ? 'You are a composition dealer, so the GST on this bill is not claimable as input credit (section 10(4) and 10(2)(d)); it is part of the cost.'
+    : 'The supplier has no GSTIN, so this GST cannot be claimed as input credit (section 16(2)(a)); it is part of the cost. Add the supplier GSTIN if they are registered.';
+  return { ok: true, invoice: bill, posted, ...(itcNote ? { itcNote } : {}) };
 }
 
 export function planBillTds(state, args = {}) {

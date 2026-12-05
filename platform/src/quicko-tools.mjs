@@ -260,7 +260,7 @@ export const QUICKO_TOOLS = [
   {
     name: 'check_206ab',
     title: 'Section 206AB check',
-    description: 'Whether a payee is a specified person under sections 206AB and 206CCA (a non-filer, so TDS or TCS is due at the higher rate), from the Income Tax Department through Sandbox. Run it before deducting TDS on a new vendor. Needs consent (consent true).',
+    description: 'Whether a payee was a specified person under sections 206AB and 206CCA (a non-filer), from the Income Tax Department through Sandbox. Both sections were omitted by the Finance Act 2025 from 1 April 2025, so no higher TDS or TCS applies to payments from that date; the answer matters only for deductions made before it. Needs consent (consent true).',
     args: ['pan', 'consent', 'reason', 'actorId'],
     run: async (state, args = {}) => {
       const pan = upper(args.pan);
@@ -274,6 +274,7 @@ export const QUICKO_TOOLS = [
         financialYear: data?.financial_year || '',
         specifiedPerson: String(data?.['specified_person_us_206ab_&_206cca'] || ''),
         panStatus: data?.pan_status || '',
+        note: 'Sections 206AB and 206CCA were omitted from 1 April 2025 (Finance Act 2025): this status does not raise the TDS or TCS rate on payments made from that date.',
         result: data,
       }));
     },
