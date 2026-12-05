@@ -74,6 +74,7 @@ const TOOL_RISK = {
   record_tds_deposit: 'writes_books',
   change_salary: 'writes_books',
   set_payroll_adjustment: 'writes_books',
+  mark_attendance: 'writes_books',
   end_employment: 'writes_books',
   set_employee_bank: 'writes_books',
   set_payment_terms: 'writes_books',
