@@ -1,0 +1,115 @@
+name: India app on an Android emulator
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_level:
+        description: "Android API level of the emulator"
+        type: string
+        default: "34"
+
+permissions:
+  contents: read
+
+jobs:
+  walk:
+    name: Walk the India app on an emulator and keep screenshots
+    runs-on: ${{ vars.MYCA_CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 60
+    env:
+      API_LEVEL: ${{ inputs.api_level || '34' }}
+      MYCA_API_TOKEN: emulator-walk-token
+      MYCA_SHOT_DIR: ${{ github.workspace }}/emulator-shots
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+      - name: Install Flutter at the pinned version
+        shell: bash
+        env:
+          FLUTTER_VERSION: "3.44.9"
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Let the emulator use hardware acceleration
+        shell: bash
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install the emulator and a system image
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" "emulator" "platform-tools" "system-images;android-${API_LEVEL};google_apis;x86_64" > /dev/null
+          echo "no" | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n walk -k "system-images;android-${API_LEVEL};google_apis;x86_64" -d pixel_6 --force
+          echo "$SDK/emulator" >> "$GITHUB_PATH"
+          echo "$SDK/platform-tools" >> "$GITHUB_PATH"
+      - name: Start the local API on the runner
+        shell: bash
+        working-directory: platform
+        run: |
+          set -euo pipefail
+          MYCA_TOKEN_IN_PAGE=0 PORT=4780 nohup node src/server.mjs > "$RUNNER_TEMP/api.log" 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fs http://127.0.0.1:4780/api/health > /dev/null 2>&1 || curl -s -o /dev/null http://127.0.0.1:4780/; then break; fi
+            sleep 1
+          done
+          tail -5 "$RUNNER_TEMP/api.log"
+      - name: Fetch app packages
+        shell: bash
+        working-directory: mobile
+        run: flutter pub get --enforce-lockfile
+      - name: Boot the emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          nohup emulator -avd walk -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -accel on > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          adb wait-for-device
+          for i in $(seq 1 120); do
+            if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; then break; fi
+            sleep 3
+          done
+          adb shell input keyevent 82
+          adb reverse tcp:4780 tcp:4780
+          adb devices
+      - name: Walk the app and take screenshots
+        shell: bash
+        working-directory: mobile
+        run: |
+          set -euo pipefail
+          flutter drive \
+            --driver=test_driver/integration_test.dart \
+            --target=integration_test/india_walk_test.dart \
+            --flavor india \
+            -d emulator-5554 \
+            --dart-define=MYCA_API_URL=http://127.0.0.1:4780 \
+            --dart-define=MYCA_API_TOKEN="$MYCA_API_TOKEN"
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: india-emulator-screenshots
+          path: |
+            emulator-shots
+            mobile/build/emulator-shots
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Keep the logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: india-emulator-logs
+          path: ${{ runner.temp }}/*.log
+          if-no-files-found: ignore
+          retention-days: 7
