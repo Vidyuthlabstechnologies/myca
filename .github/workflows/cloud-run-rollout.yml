@@ -43,6 +43,7 @@ jobs:
   rollout:
     name: Build the image and roll out
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     environment: ${{ inputs.environment }}
     permissions:
       contents: read

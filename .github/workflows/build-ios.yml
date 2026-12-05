@@ -18,6 +18,7 @@ jobs:
   build:
     name: iOS app ${{ inputs.app || 'india' }} (signed and sent to TestFlight when the Apple secrets exist)
     runs-on: macos-latest
+    timeout-minutes: 90
     env:
       APP: ${{ inputs.app || 'india' }}
       CLOUD_URL: ${{ (inputs.app == 'us' && vars.MYCA_CLOUD_URL_US) || vars.MYCA_CLOUD_URL }}

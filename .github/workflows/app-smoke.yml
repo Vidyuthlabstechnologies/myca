@@ -12,6 +12,7 @@ jobs:
   smoke:
     name: App against the staging API
     runs-on: ${{ vars.MYCA_CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 30
     env:
       MYCA_SMOKE_URL: ${{ vars.MYCA_CLOUD_URL_STAGING }}
       MYCA_SMOKE_PHONE: ${{ secrets.MYCA_SMOKE_PHONE }}
