@@ -127,6 +127,10 @@ void main() {
         await tapText(tester, 'Sign in');
         continue;
       }
+      if (find.text('How MyCA uses your information').evaluate().isNotEmpty && find.text('I agree').evaluate().isEmpty && find.byType(Scrollable).evaluate().isNotEmpty) {
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, -2500));
+        await settle(tester, 1);
+      }
       if (find.text('I agree').evaluate().isNotEmpty) {
         for (final box in find.byType(CheckboxListTile).evaluate().toList()) {
           final tile = find.byWidget(box.widget).first;
