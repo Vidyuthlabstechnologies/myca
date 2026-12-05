@@ -69,6 +69,32 @@ void main() {
     await settle(tester, 1);
   }
 
+  const mode = String.fromEnvironment('MYCA_WALK_MODE', defaultValue: 'english');
+
+  Future<void> switchToHindi(WidgetTester tester) async {
+    final avatar = find.text('D');
+    if (avatar.evaluate().isEmpty) return;
+    await tester.tap(avatar.first);
+    await settle(tester, 2);
+    if (await tapText(tester, 'Language')) {
+      await tapText(tester, 'हिन्दी');
+    }
+    await back(tester);
+    await settle(tester, 2);
+  }
+
+  Future<void> tapNth(WidgetTester tester, int index, String name) async {
+    if (clock.elapsed > const Duration(minutes: 14)) return;
+    final tiles = find.byType(ListTile);
+    if (tiles.evaluate().length <= index) return;
+    await tester.ensureVisible(tiles.at(index));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(tiles.at(index), warnIfMissed: false);
+    await settle(tester, 3);
+    await shot(tester, name);
+    await back(tester);
+  }
+
   testWidgets('India app walk: first run, setup, home and the main screens', (tester) async {
     app.main();
     await settle(tester, 4);
@@ -127,6 +153,42 @@ void main() {
     }
     expect(find.text('New entry'), findsWidgets, reason: 'the walk should reach the home screen');
     await shot(tester, 'home');
+
+    if (mode == 'hindi-dark') {
+      await switchToHindi(tester);
+      await shot(tester, 'hi-home');
+      if (find.byType(Scrollable).evaluate().isNotEmpty) {
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, -700));
+        await settle(tester, 1);
+        await shot(tester, 'hi-home-scrolled');
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, 1400));
+        await settle(tester, 1);
+      }
+      final fab = find.byType(FloatingActionButton);
+      if (fab.evaluate().isNotEmpty) {
+        await tester.tap(fab.first);
+        await settle(tester, 2);
+        await shot(tester, 'hi-new-entry');
+        await back(tester);
+      }
+      for (var i = 0; i < 8; i++) {
+        await tapNth(tester, i, 'hi-home-item-$i');
+      }
+      final avatar = find.text('D');
+      if (avatar.evaluate().isNotEmpty) {
+        await tester.tap(avatar.first);
+        await settle(tester, 2);
+        await shot(tester, 'hi-business-menu');
+        for (var i = 1; i < 8; i++) {
+          await tapNth(tester, i, 'hi-menu-item-$i');
+          if (find.byType(Scrollable).evaluate().isEmpty || find.byType(ListTile).evaluate().length <= i) {
+            await tester.tap(avatar.first, warnIfMissed: false);
+            await settle(tester, 2);
+          }
+        }
+      }
+      return;
+    }
 
     for (final label in ['I sold something', 'I bought something', 'I paid an expense', 'Counter sale', 'Just ask']) {
       if (await tapText(tester, 'New entry')) {

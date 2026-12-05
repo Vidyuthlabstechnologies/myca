@@ -18,7 +18,11 @@ permissions:
 
 jobs:
   walk:
-    name: Walk the India app on an emulator and keep screenshots
+    name: Walk the India app on an emulator (${{ matrix.mode }})
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [english, hindi-dark]
     runs-on: ${{ vars.MYCA_CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 45
     services:
@@ -36,6 +40,7 @@ jobs:
     env:
       API_LEVEL: ${{ inputs.api_level || '34' }}
       MYCA_SHOT_DIR: ${{ github.workspace }}/emulator-shots
+      WALK_MODE: ${{ matrix.mode }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -108,6 +113,7 @@ jobs:
             exit 1
           fi
           adb shell input keyevent 82
+          if [ "$WALK_MODE" = "hindi-dark" ]; then adb shell cmd uimode night yes; fi
           adb reverse tcp:8080 tcp:8080
           adb devices
       - name: Walk the app and take screenshots
@@ -121,12 +127,13 @@ jobs:
             --target=integration_test/india_walk_test.dart \
             --flavor india \
             -d emulator-5554 \
-            --dart-define=MYCA_CLOUD_URL=http://127.0.0.1:8080/in
+            --dart-define=MYCA_CLOUD_URL=http://127.0.0.1:8080/in \
+            --dart-define=MYCA_WALK_MODE="$WALK_MODE"
       - name: Keep the screenshots
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: india-emulator-screenshots
+          name: india-emulator-screenshots-${{ matrix.mode }}
           path: |
             emulator-shots
             mobile/build/emulator-shots
@@ -136,7 +143,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: india-emulator-logs
+          name: india-emulator-logs-${{ matrix.mode }}
           path: ${{ runner.temp }}/*.log
           if-no-files-found: ignore
           retention-days: 7
