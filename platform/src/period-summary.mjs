@@ -62,7 +62,7 @@ function lessPurchaseNotes(itc, notes, rule42) {
     grossAvailable: available,
     available: { ...available, igst: r2(available.igst - reversed.igst - (rule42?.igst || 0)), cgst: r2(available.cgst - reversed.cgst - (rule42?.cgst || 0)), sgst: r2(available.sgst - reversed.sgst - (rule42?.sgst || 0)) },
     purchaseNotes: reversed,
-    ...(rule42?.total > 0 ? { rule42 } : {}),
+    ...(rule42 && (rule42.total !== 0 || rule42.bills || rule42.capitalBills) ? { rule42 } : {}),
   };
 }
 
@@ -146,7 +146,7 @@ export function gstr3bFor(state, docs, inwardOverride) {
   const result = filingPrep({ inwardText, supplierState });
   const draft = result.gstr3b || {};
   const outward = outwardOf((docs.invoices || []).filter((inv) => !isSezSupply(inv)), supplierState);
-  return { ...draft, outward: netOfNotes(withSezSupplies(outward, sezInvoices), docs.creditNotes || [], docs.debitNotes || [], supplierState), itc: lessPurchaseNotes(draft.itc, docs.purchaseNotes || [], commonCreditReversal(docs)), period: docs.period, missingHsn: invoicesMissingHsn(docs.invoices) };
+  return { ...draft, outward: netOfNotes(withSezSupplies(outward, sezInvoices), docs.creditNotes || [], docs.debitNotes || [], supplierState), itc: lessPurchaseNotes(draft.itc, docs.purchaseNotes || [], commonCreditReversal(docs, state)), period: docs.period, missingHsn: invoicesMissingHsn(docs.invoices) };
 }
 
 export function periodSummary(state, period, gstin) {

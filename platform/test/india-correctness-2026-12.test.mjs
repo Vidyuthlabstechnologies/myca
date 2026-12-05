@@ -147,3 +147,37 @@ test('interest on credit reversed is 24% from use when wrongly taken and 18% fro
   assert.equal(r37.data.interest, 902.47);
   assert.equal((await runTool(state, 'itc_interest', { amount: 10000, from: '2026-10-01', to: '2026-04-01', reason: 'rule-37-unpaid-supplier' })).error, 'BAD_DATES');
 });
+
+async function mixedBooks() {
+  const state = books();
+  const sale = (date, rate, extra = {}) => runTool(state, 'create_invoice', { partyName: 'A', partyGstin: '27AAACH7409R1Z1', date, lines: [{ description: 'Goods', hsn: '8708', qty: 1, rate, gstRate: extra.supply ? 0 : 18, ...extra }] });
+  assert.equal((await sale('2026-10-05', 80000)).ok, true);
+  assert.equal((await sale('2026-10-06', 20000, { supply: 'exempt' })).ok, true);
+  assert.equal((await sale('2026-11-05', 100000)).ok, true);
+  return state;
+}
+
+test('rule 43 spreads common credit on capital goods over 60 months and reverses the exempt share each month', async () => {
+  const state = await mixedBooks();
+  const bill = await runTool(state, 'create_purchase', { ...bill27(), itcUse: 'common', capitalGoods: true, lines: [{ description: 'Machine', hsn: '8479', qty: 1, rate: 600000, gstRate: 18 }] });
+  assert.equal(bill.invoice.capitalGoods, true);
+  const october = (await runTool(state, 'prepare_gstr3b', { period: '2026-10' })).data.itc.rule42;
+  assert.equal(october.cgst, 180);
+  assert.equal(october.sgst, 180);
+  const november = await runTool(state, 'prepare_gstr3b', { period: '2026-11' });
+  assert.equal(november.data.itc.rule42.cgst, 0);
+});
+
+test('rule 42 annual true-up lands in the September return and reclaims an over-reversal', async () => {
+  const state = await mixedBooks();
+  await runTool(state, 'create_purchase', { ...bill27(), itcUse: 'common', lines: [{ description: 'Rent', hsn: '9972', qty: 1, rate: 10000, gstRate: 18 }] });
+  const october = (await runTool(state, 'prepare_gstr3b', { period: '2026-10' })).data.itc.rule42;
+  assert.equal(october.cgst, 180);
+  const september = (await runTool(state, 'prepare_gstr3b', { period: '2027-09' })).data.itc.rule42;
+  assert.equal(september.trueUp.cgstAnnual, 90);
+  assert.equal(september.cgst, -90);
+});
+
+function bill27() {
+  return { partyName: 'Supplier', partyGstin: '27AAACH7409R1Z1', date: '2026-10-10' };
+}

@@ -652,8 +652,8 @@ export const TOOLS = [
   {
     name: 'create_purchase',
     title: 'Record purchase bill',
-    description: 'Book a supplier invoice (itcUse says what the goods or services are for: taxable supplies, the default; exempt supplies only, so no credit; or common to both, so credit is reversed in proportion to exempt turnover under rule 42): purchases + AP (with GST input credit in India; in the US any sales tax paid is part of the cost). In India set reverseCharge for a purchase where you pay the GST (an unregistered supplier or a notified service), or originCountry for an import of services; MyCA then books the tax as payable by you and numbers a self-invoice (SI-nnnn) that can get an IRN as RCMDOM or RCMIMP.',
-    args: ['partyName', 'partyGstin', 'lines', 'date', 'supplierInvoiceNo', 'salesTaxPaid', 'documentSha256', 'reverseCharge', 'originCountry', 'partyAddress', 'itcUse'],
+    description: 'Book a supplier invoice (itcUse says what the goods or services are for: taxable supplies, the default; exempt supplies only, so no credit; or common to both, so credit is reversed in proportion to exempt turnover under rule 42, or under rule 43 over 60 months when capitalGoods is true): purchases + AP (with GST input credit in India; in the US any sales tax paid is part of the cost). In India set reverseCharge for a purchase where you pay the GST (an unregistered supplier or a notified service), or originCountry for an import of services; MyCA then books the tax as payable by you and numbers a self-invoice (SI-nnnn) that can get an IRN as RCMDOM or RCMIMP.',
+    args: ['partyName', 'partyGstin', 'lines', 'date', 'supplierInvoiceNo', 'salesTaxPaid', 'documentSha256', 'reverseCharge', 'originCountry', 'partyAddress', 'itcUse', 'capitalGoods'],
     run: (state, args) => {
       const own = engineBooks(countryOf(state), 'create_purchase')?.(state, args);
       if (own != null) return own;
