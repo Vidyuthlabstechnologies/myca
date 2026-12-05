@@ -3610,9 +3610,17 @@ function withTrustedActor(state, tool, args) {
   return trusted;
 }
 
+export const OWNER_OR_CA_TOOLS = Object.freeze(new Set(['set_tds_deductor', 'set_registration', 'retire_registration', 'set_business_address', 'set_costing_method', 'close_year', 'set_channel_identity', 'set_sales_tax_nexus', 'set_suta_rate']));
+
+export function staffBarredFrom(state, name) {
+  const actor = state && state.__actor;
+  return Boolean(actor && actor.userId && actor.role === 'staff' && OWNER_OR_CA_TOOLS.has(name));
+}
+
 export async function runTool(state, name, args = {}) {
   const tool = TOOL_MAP[name];
   if (!tool) return fail(`Unknown tool ${name}`);
+  if (staffBarredFrom(state, name)) return fail('OWNER_OR_CA_ONLY', { tool: name, hint: 'The owner or the accountant changes this setting.' });
   const country = countryOf(state);
   if (!toolServesCountry(name, country)) return fail('NOT_FOR_COUNTRY', { tool: name, country });
   try {
