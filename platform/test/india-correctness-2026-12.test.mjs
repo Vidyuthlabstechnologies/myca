@@ -70,3 +70,17 @@ test('CMP-08 taxes net turnover at the composition rate and needs the category',
   const normal = books();
   assert.equal((await runTool(normal, 'composition_return', { category: 'trader' })).error, 'NOT_COMPOSITION');
 });
+
+test('a sale to a registered buyer says an IRN is needed once turnover is above five crore', async () => {
+  const sale = { partyName: 'Rao', partyGstin: '27AAACH7409R1Z1', date: '2026-10-10', lines: [{ description: 'W', hsn: '8708', qty: 1, rate: 1000, gstRate: 18 }] };
+  const big = books({ aato: 60000000 });
+  const out = await runTool(big, 'create_invoice', sale);
+  assert.equal(out.eInvoice.required, true);
+  assert.match(out.eInvoice.words, /IRN/);
+  const retail = await runTool(big, 'create_invoice', { ...sale, partyGstin: undefined, partyName: 'Walk-in' });
+  assert.equal(retail.eInvoice, undefined);
+  const small = books({ aato: 30000000 });
+  assert.equal((await runTool(small, 'create_invoice', sale)).eInvoice, undefined);
+  const composition = books({ aato: 60000000, composition: true });
+  assert.equal((await runTool(composition, 'create_invoice', { ...sale, lines: [{ description: 'W', hsn: '8708', qty: 1, rate: 1000, gstRate: 0 }] })).eInvoice, undefined);
+});

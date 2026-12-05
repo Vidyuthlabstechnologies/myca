@@ -161,7 +161,8 @@ export const RULES = [
     section: 'Rule 37A, CGST Rules 2017',
     source: 'Notification 26/2022-Central Tax dated 26.12.2022 inserting rule 37A: where the supplier has not furnished FORM GSTR-3B for the period by the 30th day of September following the end of the financial year in which the credit was availed, the recipient reverses it in FORM GSTR-3B on or before the 30th day of November following the end of that financial year',
     attestations: []
-  },
+  }
+,
   {
     id: 'gst.setoff.order',
     value: { ownHeadFirst: true, igstCreditExhaustedFirst: false, igstRemainder: 'any-order', crossHeads: { cgst: ['cgst', 'igst'], sgst: ['sgst', 'igst'] } },
@@ -362,6 +363,17 @@ export const RULES = [
     act: 'CGST',
     section: 'Rule 46 first proviso, CGST Rules 2017',
     source: 'Notification No. 78/2020-Central Tax dated 15.10.2020, w.e.f. 01.04.2021, amending Notification No. 12/2017-Central Tax (G.S.R. 660(E)): aggregate turnover in the preceding financial year up to rupees five crores, 4 digits of HSN; more than rupees five crores, 6 digits; proviso: a registered person with aggregate turnover up to five crores in the previous financial year may not mention the HSN digits in a tax invoice for supplies made to unregistered persons (gstcouncil.gov.in, notfctn-78-central-tax-english-2020.pdf)',
+    attestations: []
+  },
+  {
+    id: 'gst.einvoice.applicability',
+    value: { aatoPaiseMoreThan: 5 * CRORE, anyPrecedingYearFrom: '2017-18', documents: ['INV', 'CRN', 'DBN'], recipients: 'registered persons, exports and SEZ supplies' },
+    basis: 'aggregate_turnover_paise_in_any_preceding_financial_year_from_2017_18',
+    effectiveFrom: '2023-08-01',
+    effectiveTo: null,
+    act: 'CGST',
+    section: 'Rule 48(4), CGST Rules 2017',
+    source: 'Notification 10/2023-Central Tax dated 10.05.2023 w.e.f. 01.08.2023: e-invoicing applies to a registered person, other than the exempted classes, whose aggregate turnover in any preceding financial year from 2017-18 exceeded five crore rupees; invoices, credit notes and debit notes to registered persons, and exports, need an IRN; supplies to unregistered persons do not',
     attestations: []
   },
   {

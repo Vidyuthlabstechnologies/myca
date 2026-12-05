@@ -2,7 +2,8 @@ import { createAccounts, createTransfers, listAccounts, paise, TRANSFER_FLAGS } 
 import { gstSplit, nextPartyId, partyStateOf, INVOICE_SUPPLY_TYPES, cessOf, hasCessInput, badCessInput, ensureCessAccounts, INPUT_CESS_ACCOUNT_ID, OUTPUT_CESS_ACCOUNT_ID } from './chart.mjs';
 import { csvRows, htmlEscape } from './text-safe.mjs';
 import { isPeriodLocked } from './period-lock.mjs';
-import { postingDate } from './dates.mjs';
+import { postingDate, localToday } from './dates.mjs';
+import { eInvoiceDuty } from './aato.mjs';
 import { invoiceTerms, dueDateOf } from './payment-terms.mjs';
 import { billPayBy, completeMsmeReminders } from './supplier-dues.mjs';
 import { invoiceTemplateOf, bankWords } from './invoice-template.mjs';
@@ -439,7 +440,9 @@ export function createInvoice(state, input, { loyaltyDiscountPaise = 0, loyaltyP
   state.invoices = state.invoices || [];
   state.invoices.push(invoice);
   const hsnWarnings = hsnDigitIssues(state, invoice);
-  return { ok: true, invoice, posted, ...(buyerDetails ? { buyerDetails } : {}), ...(hsnWarnings.length ? { hsnWarnings } : {}) };
+  const duty = eInvoiceDuty(state, invoice, localToday());
+  const eInvoice = duty.status === 'required' && !invoice.irn ? { required: true, words: `Your turnover is above ₹${duty.thresholdRupees.toLocaleString('en-IN')}, so this invoice needs an IRN from the e-invoice portal before you give it to the buyer (rule 48(4)); an invoice without one is not a valid tax invoice.` } : null;
+  return { ok: true, invoice, posted, ...(buyerDetails ? { buyerDetails } : {}), ...(hsnWarnings.length ? { hsnWarnings } : {}), ...(eInvoice ? { eInvoice } : {}) };
 }
 
 export function planReceipt(state, { invoiceId, amount, date, mode, advance } = {}) {

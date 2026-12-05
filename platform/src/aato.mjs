@@ -100,3 +100,18 @@ export function booksAatoOpts(state, fp) {
   const aato = aatoForPeriod(state, fp);
   return aato.source === 'books' ? { aato: aato.rupees, aatoEstimated: true } : {};
 }
+
+export function eInvoiceDuty(state, doc, today) {
+  const found = rule('gst.einvoice.applicability', today);
+  if (!found.ok || state?.company?.composition === true) return { status: 'none' };
+  const buyerRegistered = Boolean(String(doc?.partyGstin || '').trim()) || Boolean(doc?.export) || Boolean(doc?.supplyType);
+  if (!buyerRegistered) return { status: 'not-applicable', why: 'the buyer is not registered' };
+  const thresholdRupees = found.value.aatoPaiseMoreThan / 100;
+  const company = state?.company || {};
+  const known = [...Object.values(company.aatoByFy || {}), company.aato, company.grossTurnoverPrevFy].filter((value) => value != null && value !== '' && Number.isFinite(Number(value))).map(Number);
+  const prior = aatoFor(state, today);
+  const best = Math.max(0, ...known, prior.rupees ?? 0);
+  if (best > thresholdRupees) return { status: 'required', thresholdRupees, aatoRupees: best, ruleId: found.record.id };
+  if (!known.length && prior.rupees == null) return { status: 'unknown', thresholdRupees };
+  return { status: 'not-applicable', thresholdRupees, aatoRupees: best, why: 'turnover is within the limit' };
+}
