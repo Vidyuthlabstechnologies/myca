@@ -1,9 +1,10 @@
 # India app languages
 
 The India app has tables for English, Hindi, Marathi, Gujarati, Tamil, Telugu, Kannada and Bengali. **It launches with
-English and Hindi only** (owner decision, 22 Nov 2026). The six regional languages stay in the code but are not offered
-in the language switch, and a phone set to one of them opens the app in English, until a native speaker has reviewed
-that language. The app follows the phone's language when it is offered, and the owner can pick another one from the
+English, Hindi, Marathi, Tamil, Telugu and Kannada** (`launch: true`, PR #417, 29 Nov 2026, which replaced the 22 Nov
+English-and-Hindi-only decision). Gujarati and Bengali stay in the code but are not offered, and a phone set to either
+opens the app in English, until a native speaker has reviewed that language. Malayalam is used for the app tour only.
+The app follows the phone's language when it is offered, and the owner can pick another one from the
 translate button on the home screen (or "Same as my phone").
 
 ## Native review status
@@ -15,11 +16,11 @@ launch each language needs one native speaker who runs a business to read every 
 | Language | Code | Lines | Native review | In the app |
 | --- | --- | --- | --- | --- |
 | Hindi | hi | all India lines (about 1,990) | needed | yes, launched before review (`launch: true`) |
-| Marathi | mr | all of Hindi's lines | needed | hidden |
+| Marathi | mr | all of Hindi's lines | needed | yes, launched before review (`launch: true`) |
 | Gujarati | gu | all of Hindi's lines | needed | hidden |
-| Tamil | ta | all of Hindi's lines | needed | hidden |
-| Telugu | te | all of Hindi's lines | needed | hidden |
-| Kannada | kn | all of Hindi's lines | needed | hidden |
+| Tamil | ta | all of Hindi's lines | needed | yes, launched before review (`launch: true`) |
+| Telugu | te | all of Hindi's lines | needed | yes, launched before review (`launch: true`) |
+| Kannada | kn | all of Hindi's lines | needed | yes, launched before review (`launch: true`) |
 | Bengali | bn | all of Hindi's lines | needed | hidden |
 
 Lines the translators flagged as uncertain (greetings like "Good afternoon", short month names, reminder tone words that are
@@ -29,8 +30,8 @@ button's own translation.
 
 When a reviewer signs off a language, set `reviewed: true` for it in `mobile/lib/india/india_strings.dart` and update
 this table. That one flag switches the language on: a language is offered when its table is filled and it is either
-`reviewed` or has `launch: true` (only Hindi has that). Then add its code to the expected list in the test
-"India launches with English and Hindi, ..." in `mobile/test/india_languages_test.dart`. Hidden languages are still
+`reviewed` or has `launch: true` (Hindi, Marathi, Tamil, Telugu and Kannada have that). Then add its code to the expected list in the test
+"India launches with English, Hindi, Marathi, Tamil, Telugu and Kannada, ..." in `mobile/test/india_languages_test.dart`. Hidden languages are still
 checked for script, `{part}` and coverage by the same test file.
 
 ## How it works
