@@ -146,7 +146,8 @@ export function gstr3bPortalJson(state, period, gstin) {
   const rcm = reverseChargeTotals(docs.purchases);
   const importServices = rcm.eligibleImport.igst;
   const otherRcm = rcm.eligibleOther;
-  const others = taxOnly(Number(available.igst || 0) - importServices - otherRcm.igst, Number(available.cgst || 0) - otherRcm.cgst, Number(available.sgst || 0) - otherRcm.sgst, cess.input);
+  const rule42 = itc.rule42 || { igst: 0, cgst: 0, sgst: 0 };
+  const others = taxOnly(Number(available.igst || 0) - importServices - otherRcm.igst + rule42.igst, Number(available.cgst || 0) - otherRcm.cgst + rule42.cgst, Number(available.sgst || 0) - otherRcm.sgst + rule42.sgst, cess.input);
   const net = taxOnly(available.igst, available.cgst, available.sgst, cess.input);
   const payment = paymentFor(state, docs.period, { gstin: regd.gstin });
   const late = payment.ok ? payment.data.late : null;
@@ -178,7 +179,7 @@ export function gstr3bPortalJson(state, period, gstin) {
         { ty: 'OTH', ...others },
       ],
       itc_rev: [
-        { ty: 'RUL', ...taxOnly(0, 0, 0) },
+        { ty: 'RUL', ...taxOnly(rule42.igst, rule42.cgst, rule42.sgst) },
         { ty: 'OTH', ...taxOnly(0, 0, 0) },
       ],
       itc_net: net,

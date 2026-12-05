@@ -12,6 +12,7 @@ jobs:
   build:
     name: Package MyCA for Windows
     runs-on: windows-latest
+    timeout-minutes: 90
     permissions:
       contents: read
     env:
@@ -70,6 +71,7 @@ jobs:
   sbom:
     name: Software bill of materials
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     permissions:
       contents: read
     steps:
@@ -95,6 +97,7 @@ jobs:
     needs: [build, sbom]
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     permissions:
       contents: write
       id-token: write

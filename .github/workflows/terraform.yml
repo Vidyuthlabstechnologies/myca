@@ -35,6 +35,7 @@ jobs:
   check:
     name: Format and validate (no cloud access)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -64,6 +65,7 @@ jobs:
     needs: check
     if: github.event_name == 'pull_request' && vars.GCP_WIF_PLAN_PROVIDER != '' && vars.MYCA_MANAGE_SITE == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
       id-token: write
@@ -96,6 +98,7 @@ jobs:
     needs: check
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.GCP_WIF_PROVIDER != '' && vars.MYCA_MANAGE_SITE == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     environment: production
     permissions:
       contents: read

@@ -2,7 +2,8 @@ import { createAccounts, createTransfers, listAccounts, paise, TRANSFER_FLAGS } 
 import { gstSplit, nextPartyId, partyStateOf, INVOICE_SUPPLY_TYPES, cessOf, hasCessInput, badCessInput, ensureCessAccounts, INPUT_CESS_ACCOUNT_ID, OUTPUT_CESS_ACCOUNT_ID } from './chart.mjs';
 import { csvRows, htmlEscape } from './text-safe.mjs';
 import { isPeriodLocked } from './period-lock.mjs';
-import { postingDate } from './dates.mjs';
+import { postingDate, localToday } from './dates.mjs';
+import { eInvoiceDuty } from './aato.mjs';
 import { invoiceTerms, dueDateOf } from './payment-terms.mjs';
 import { billPayBy, completeMsmeReminders } from './supplier-dues.mjs';
 import { invoiceTemplateOf, bankWords } from './invoice-template.mjs';
@@ -439,7 +440,9 @@ export function createInvoice(state, input, { loyaltyDiscountPaise = 0, loyaltyP
   state.invoices = state.invoices || [];
   state.invoices.push(invoice);
   const hsnWarnings = hsnDigitIssues(state, invoice);
-  return { ok: true, invoice, posted, ...(buyerDetails ? { buyerDetails } : {}), ...(hsnWarnings.length ? { hsnWarnings } : {}) };
+  const duty = eInvoiceDuty(state, invoice, localToday());
+  const eInvoice = duty.status === 'required' && !invoice.irn ? { required: true, words: `Your turnover is above ₹${duty.thresholdRupees.toLocaleString('en-IN')}, so this invoice needs an IRN from the e-invoice portal before you give it to the buyer (rule 48(4)); an invoice without one is not a valid tax invoice.` } : null;
+  return { ok: true, invoice, posted, ...(buyerDetails ? { buyerDetails } : {}), ...(hsnWarnings.length ? { hsnWarnings } : {}), ...(eInvoice ? { eInvoice } : {}) };
 }
 
 export function planReceipt(state, { invoiceId, amount, date, mode, advance } = {}) {
@@ -605,7 +608,8 @@ export function createPurchase(state, input) {
     selfInvoiceNo = selfName(state.selfInvoiceSeq);
   }
   const linked = TRANSFER_FLAGS.LINKED;
-  const itcEligible = input.itcEligible !== false;
+  const itcUse = ['exempt', 'common'].includes(input.itcUse) ? input.itcUse : 'taxable';
+  const itcEligible = input.itcEligible !== false && company?.composition !== true && (Boolean(vendor.gstin) || Boolean(rcm)) && itcUse !== 'exempt';
   const taxTo = rcm ? null : vendor.accountId;
   const OUTPUT_OF = { cgst: 2100, sgst: 2101, igst: 2102, cess: OUTPUT_CESS_ACCOUNT_ID };
   if (cess > 0) ensureCessAccounts(state);
@@ -640,6 +644,8 @@ export function createPurchase(state, input) {
     lines, taxable, cgst, sgst, igst, ...(withCess ? { cess } : {}), total, status: 'posted', kind: 'purchase',
     ...docFieldsFor(reg),
     itcEligible,
+    ...(itcUse !== 'taxable' ? { itcUse } : {}),
+    ...(itcUse === 'common' && input.capitalGoods === true ? { capitalGoods: true } : {}),
     ...(rcm ? { reverseCharge: rcm } : {}),
     ...(selfInvoiceNo ? { selfInvoiceNo } : {}),
     ...(rcm && String(input.partyAddress ?? '').trim() ? { partyAddress: String(input.partyAddress).trim().slice(0, 200) } : {}),
@@ -654,7 +660,14 @@ export function createPurchase(state, input) {
   }
   state.purchases = state.purchases || [];
   state.purchases.push(bill);
-  return { ok: true, invoice: bill, posted };
+  const taxCharged = cgst + sgst + igst + cess > 0;
+  let itcNote = '';
+  if (taxCharged && !itcEligible && input.itcEligible !== false && !rcm) {
+    if (company?.composition === true) itcNote = 'You are a composition dealer, so the GST on this bill is not claimable as input credit (section 10(4) and 10(2)(d)); it is part of the cost.';
+    else if (itcUse === 'exempt') itcNote = 'These goods or services are used only for exempt supplies, so the GST on this bill cannot be claimed (section 17(2)); it is part of the cost.';
+    else itcNote = 'The supplier has no GSTIN, so this GST cannot be claimed as input credit (section 16(2)(a)); it is part of the cost. Add the supplier GSTIN if they are registered.';
+  }
+  return { ok: true, invoice: bill, posted, ...(itcNote ? { itcNote } : {}) };
 }
 
 export function planBillTds(state, args = {}) {

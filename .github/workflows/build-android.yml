@@ -10,6 +10,14 @@ on:
         type: choice
         options: [live, test]
         default: live
+      sandbox_url:
+        description: "Test builds only: the sandbox server's public https address (scripts/sandbox-server.mjs). Each app gets its country path: <url>/in, /us, /my, /uk or /uae. Empty uses MYCA_CLOUD_URL_STAGING."
+        type: string
+        default: ""
+      guest_test:
+        description: "Test builds only: show Continue without signing in (signs in as the sandbox test phone). Ignored for live builds."
+        type: boolean
+        default: false
       cloud_url:
         description: "Optional: the https address of the hosted API, used instead of the repository variable (for when MYCA_CLOUD_URL is out of date)"
         type: string
@@ -27,6 +35,7 @@ jobs:
   build:
     name: Release APK and app bundle
     runs-on: ${{ vars.MYCA_CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 90
     permissions:
       contents: read
       id-token: write
@@ -34,6 +43,8 @@ jobs:
       BACKEND: ${{ inputs.backend || 'live' }}
       EDITION: ${{ inputs.edition || 'all' }}
       CLOUD_URL: ${{ inputs.cloud_url || (inputs.backend == 'test' && vars.MYCA_CLOUD_URL_STAGING || vars.MYCA_CLOUD_URL) }}
+      SANDBOX_URL: ${{ inputs.backend == 'test' && inputs.sandbox_url || '' }}
+      GUEST_TEST: ${{ inputs.backend == 'test' && inputs.guest_test && 'true' || '' }}
       GOOGLE_SERVER_CLIENT_ID: ${{ vars.MYCA_GOOGLE_SERVER_CLIENT_ID }}
       OIDC_CLIENT_ID: ${{ vars.MYCA_OIDC_CLIENT_ID }}
       WIF_PROVIDER: ${{ vars.GCP_WIF_PROVIDER }}
@@ -171,10 +182,21 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then name="${GITHUB_REF_NAME#v}"; define+=(--build-name="$name"); fi
           define+=(--dart-define="MYCA_APP_VERSION=$name+$GITHUB_RUN_NUMBER")
           if [ "$BACKEND" = "test" ]; then
-            if [ -z "$CLOUD_URL" ]; then echo "::error::A test build needs the MYCA_CLOUD_URL_STAGING repository variable (the staging API address)."; exit 1; fi
+            case "$SANDBOX_URL" in
+              "") ;;
+              https://*) ;;
+              *) echo "::error::sandbox_url must start with https://"; exit 1 ;;
+            esac
+            if [ -z "$CLOUD_URL" ] && [ -z "$SANDBOX_URL" ]; then echo "::error::A test build needs the MYCA_CLOUD_URL_STAGING repository variable (the staging API address)."; exit 1; fi
             define+=(-P mycaTest=true)
           fi
-          if [ -n "$CLOUD_URL" ]; then define+=(--dart-define="MYCA_CLOUD_URL=$CLOUD_URL"); fi
+          url_for() {
+            if [ -z "$SANDBOX_URL" ]; then echo "$CLOUD_URL"; return; fi
+            local path="$1"
+            if [ "$path" = india ]; then path=in; fi
+            echo "${SANDBOX_URL%/}/$path"
+          }
+          if [ "$GUEST_TEST" = true ]; then define+=(--dart-define="MYCA_GUEST_TEST=true"); fi
           if [ -n "$GOOGLE_SERVER_CLIENT_ID" ]; then define+=(--dart-define="MYCA_GOOGLE_SERVER_CLIENT_ID=$GOOGLE_SERVER_CLIENT_ID"); fi
           if [ -n "$OIDC_CLIENT_ID" ]; then define+=(--dart-define="MYCA_OIDC_CLIENT_ID=$OIDC_CLIENT_ID"); fi
           case "$EDITION" in
@@ -184,8 +206,11 @@ jobs:
           esac
           mkdir -p ../dist
           for flavor in "${flavors[@]}"; do
-            flutter build apk --release --flavor "$flavor" "${define[@]}"
-            flutter build appbundle --release --flavor "$flavor" "${define[@]}"
+            url="$(url_for "$flavor")"
+            extra=()
+            if [ -n "$url" ]; then extra+=(--dart-define="MYCA_CLOUD_URL=$url"); fi
+            flutter build apk --release --flavor "$flavor" "${define[@]}" "${extra[@]}"
+            flutter build appbundle --release --flavor "$flavor" "${define[@]}" "${extra[@]}"
             if [ "$flavor" = india ]; then out=myca-android; else out="myca-$flavor-android"; fi
             cp "build/app/outputs/flutter-apk/app-$flavor-release.apk" "../dist/$out.apk"
             cp "build/app/outputs/bundle/${flavor}Release/app-$flavor-release.aab" "../dist/$out.aab"
@@ -214,7 +239,7 @@ jobs:
             echo "### Android build"
             if [ "${HAS_KEYSTORE:-}" = "true" ]; then echo "- Signed with the upload key: ready for Play."; else echo "- Signed with the debug key: installable for testing, not uploadable to Play. Add the four myca-android-* secret versions in Secret Manager to sign."; fi
             echo "- Edition: $EDITION"
-            if [ -n "$CLOUD_URL" ]; then echo "- Hosted mode: \`$CLOUD_URL\`"; else echo "- Local mode: no MYCA_CLOUD_URL variable set."; fi
+            if [ -n "$SANDBOX_URL" ]; then echo "- Sandbox server: \`$SANDBOX_URL\`"; elif [ -n "$CLOUD_URL" ]; then echo "- Hosted mode: \`$CLOUD_URL\`"; else echo "- Local mode: no MYCA_CLOUD_URL variable set."; fi
           } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -226,6 +251,7 @@ jobs:
   sbom:
     name: Software bill of materials
     runs-on: ${{ vars.MYCA_CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 90
     permissions:
       contents: read
     steps:
@@ -251,6 +277,7 @@ jobs:
     needs: [build, sbom]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ${{ vars.MYCA_CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 90
     permissions:
       contents: write
       id-token: write
@@ -291,6 +318,7 @@ jobs:
     needs: build
     if: ${{ startsWith(github.ref, 'refs/tags/v') && vars.PLAY_TRACK != '' && vars.GCP_WIF_PROVIDER != '' }}
     runs-on: ${{ vars.MYCA_CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 90
     environment: production
     permissions:
       contents: read

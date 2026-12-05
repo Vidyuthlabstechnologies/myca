@@ -11,6 +11,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import '../widgets/glass.dart';
 import '../registers.dart';
+import 'attendance_screen.dart';
 import 'counter_items.dart' show qtyText;
 
 class PayrollScreen extends StatefulWidget {
@@ -270,6 +271,23 @@ class _PayrollScreenState extends State<PayrollScreen> with ProposalFlow {
                           ),
                       ],
                     ),
+                    if (run.status != 'approved' && !run.isUs && run.employees > 0) ...[
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: ActionChip(
+                          key: const Key('payroll-attendance'),
+                          avatar: const Icon(Icons.event_available, size: 18),
+                          label: Text(inText(context, 'Mark attendance')),
+                          onPressed: busy
+                              ? null
+                              : () async {
+                                  final changed = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => AttendanceScreen(period: run.period)));
+                                  if (changed == true && mounted) setState(() => _run = _load());
+                                },
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 16),
                     _Totals(totals: run.totals),
                     for (final note in run.notes) ...[

@@ -117,6 +117,7 @@ export function newBook(company = {}) {
     tdsReviews: {},
     payrollRuns: {},
     payrollAdjustments: {},
+    attendance: {},
     usReturns: {},
     salesTaxRates: [],
     salesTaxNexus: [],
@@ -218,6 +219,7 @@ export function serializeBook(book) {
     tdsReviews: book.tdsReviews || {},
     payrollRuns: book.payrollRuns || {},
     payrollAdjustments: book.payrollAdjustments || {},
+    attendance: book.attendance || {},
     usReturns: book.usReturns || {},
     salesTaxRates: book.salesTaxRates || [],
     salesTaxNexus: book.salesTaxNexus || [],
@@ -316,6 +318,7 @@ export function deserializeBook(raw) {
   book.tdsReviews = raw.tdsReviews && typeof raw.tdsReviews === 'object' ? raw.tdsReviews : {};
   book.payrollRuns = raw.payrollRuns && typeof raw.payrollRuns === 'object' ? raw.payrollRuns : {};
   book.payrollAdjustments = raw.payrollAdjustments && typeof raw.payrollAdjustments === 'object' ? raw.payrollAdjustments : {};
+  book.attendance = raw.attendance && typeof raw.attendance === 'object' && !Array.isArray(raw.attendance) ? raw.attendance : {};
   book.usReturns = raw.usReturns && typeof raw.usReturns === 'object' && !Array.isArray(raw.usReturns) ? raw.usReturns : {};
   book.salesTaxRates = Array.isArray(raw.salesTaxRates) ? raw.salesTaxRates : [];
   book.salesTaxNexus = Array.isArray(raw.salesTaxNexus) ? raw.salesTaxNexus : [];

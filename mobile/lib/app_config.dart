@@ -1,3 +1,7 @@
+/// Test builds only (--dart-define=MYCA_GUEST_TEST=true): shows "Continue
+/// without signing in" on the sign-in screen. Never set for Play builds.
+const guestTestBuild = bool.fromEnvironment('MYCA_GUEST_TEST');
+
 class AppConfig {
   const AppConfig({
     required this.baseUrl,

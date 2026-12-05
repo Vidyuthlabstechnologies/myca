@@ -223,8 +223,8 @@ Only `gh-deployer` can read them, and only from `main` or `v*` tags. Play upload
 for `gh-deployer`, so invite `gh-deployer@myca-prod-in.iam.gserviceaccount.com` in Play Console > Users and
 permissions with release rights instead of creating a key; `PLAY_SERVICE_ACCOUNT_JSON` is no longer read.
 
-Leave `MYCA_MANAGE_SITE` unset: the root module's load balancer is not used. The AWS deploy is now the
-manual `deploy-aws` workflow.
+Leave `MYCA_MANAGE_SITE` unset: the root module's load balancer is not used. The AWS deploy workflow
+(`deploy-aws`) has been removed; production runs on Cloud Run.
 
 ### Staging (test) backend
 
@@ -270,6 +270,17 @@ GitHub repository **variables** that turn on the staging rollout:
 | `GCP_PROJECT_ID_STAGING` | the staging project (`myca-prod-in` when it lives beside production); empty keeps the staging job off |
 | `GCP_API_REGION_STAGING`, `GCP_WIF_PROVIDER_STAGING`, `GCP_DEPLOY_SA_STAGING` | only when staging is in its own project; empty uses the production values |
 | `MYCA_CLOUD_URL_STAGING` | the staging `api_url` output, for `test` Android builds and the nightly app smoke |
+
+Sandbox (`myca-sandbox`, all five country apps from `develop`, test data only; set up once with
+`scripts/sandbox-cloud-setup.sh` in Cloud Shell, see `docs/release/SANDBOX-APKS.md`). The
+**Deploy the sandbox (develop)** workflow has working defaults. Set these optional variables only
+to move it:
+
+| Variable | Value |
+|---|---|
+| `GCP_SANDBOX_PROJECT_ID`, `GCP_SANDBOX_REGION` | where `myca-sandbox` runs; default `myca-prod-in`, `asia-south1` |
+| `GCP_SANDBOX_WIF_PROVIDER`, `GCP_SANDBOX_DEPLOY_SA` | the sandbox-only identity pool provider (admits `develop` only) and `myca-sandbox-deployer`; defaults are what the setup script creates |
+| `MYCA_SANDBOX_URL` | the sandbox address; default `https://myca-sandbox-tvfsqs2oha-el.a.run.app` |
 
 Create a `staging` GitHub environment. With staging on, a push to `main` runs the hosted API suite,
 rolls out to staging, and checks that `/v1/health` reports `environment: staging` and that `/v1/plans`

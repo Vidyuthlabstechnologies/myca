@@ -2901,6 +2901,16 @@ class FakeMycaApi implements MycaApi {
             'csv': 'Beneficiary Name,Account Number,IFSC,Amount,Narration\nRavi Kumar,,,27450.00,SAL-${args['period']}\n',
           },
         };
+      case 'attendance_sheet':
+        return {
+          'ok': true,
+          'data': {
+            'period': args['period'],
+            'rows': [
+              {'id': 'EMP-0001', 'name': 'Ravi Kumar', 'daysEmployed': 31, 'absent': 1, 'half': 1, 'leave': 0, 'off': 0, 'lopDays': 1.5, 'paidDays': 29.5, 'marked': const <Object?>[]},
+            ],
+          },
+        };
       case 'payroll_run':
         if (country == 'US') {
           return {

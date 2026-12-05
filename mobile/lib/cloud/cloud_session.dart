@@ -1123,6 +1123,13 @@ class CloudSession {
     _phone = phone;
   }
 
+  /// Test builds only: signs in as the sandbox server's built-in test phone
+  /// (9000000001, code 246810) so every screen opens without an account.
+  Future<void> signInAsGuest() async {
+    await requestCode('9000000001');
+    await verifyCode('246810');
+  }
+
   void changeNumber() => _challengeId = null;
 
   Future<void> verifyCode(String code) async {

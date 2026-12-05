@@ -777,6 +777,23 @@ export const BOOKS_TOOL_SCHEMAS = {
       note: { type: 'string', maxLength: 80 },
     },
   },
+  mark_attendance: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['id', 'from', 'status'],
+    properties: {
+      id: { type: 'string', pattern: '^EMP-[0-9]{4,}$' },
+      from: { type: 'string', pattern: '^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$' },
+      to: { type: 'string', pattern: '^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$' },
+      status: { type: 'string', enum: ['present', 'absent', 'half', 'leave', 'off', 'clear'] },
+    },
+  },
+  attendance_sheet: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['period'],
+    properties: { period: { type: 'string', pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$' } },
+  },
   set_employee_bank: {
     type: 'object',
     additionalProperties: false,

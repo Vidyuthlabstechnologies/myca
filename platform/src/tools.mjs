@@ -1,3 +1,5 @@
+import { itcInterest } from './gst-setoff.mjs';
+import { compositionReturn } from './composition.mjs';
 import { usBrokerageCsv } from './us-brokerage-import.mjs';
 import { usRefundBoost } from './us-refund-boost.mjs';
 import { usStateTax } from './us-state-tax.mjs';
@@ -27,6 +29,7 @@ import { askKnowledge } from './knowledge.mjs';
 import { askTax, reviewIncomeTaxReturn, taxModules, taxPlan } from './tax-assistant.mjs';
 import { itrKnowledge } from './itr-knowledge.mjs';
 import { checkItrJson } from './itr-json-check.mjs';
+import { buildItrReturn } from './itr-return.mjs';
 import { pushZohoInvoices } from './zoho-push.mjs';
 import { booksAuditLedger } from './audit-ledger.mjs';
 import { salaryPrivate } from './employees.mjs';
@@ -72,6 +75,7 @@ import { listFilings, recordFiling } from './filings.mjs';
 import { draftSupplierReminder, recordSupplierReminder } from './supplier-reminders.mjs';
 import { addEmployee, changeSalary, endEmployment, listEmployees, setEmployeeBank } from './employees.mjs';
 import { setAdjustment } from './payroll-adjustments.mjs';
+import { markAttendance, attendanceSheet } from './attendance.mjs';
 import { payrollFor, approvePayroll, recordSalaryPayment, listPayroll, payslip } from './payroll.mjs';
 import { pfEcr, esiReturn, payrollPayoutFile } from './payroll-files.mjs';
 import { countryOf, isCountry, toolServesCountry } from './country.mjs';
@@ -648,8 +652,8 @@ export const TOOLS = [
   {
     name: 'create_purchase',
     title: 'Record purchase bill',
-    description: 'Book a supplier invoice: purchases + AP (with GST input credit in India; in the US any sales tax paid is part of the cost). In India set reverseCharge for a purchase where you pay the GST (an unregistered supplier or a notified service), or originCountry for an import of services; MyCA then books the tax as payable by you and numbers a self-invoice (SI-nnnn) that can get an IRN as RCMDOM or RCMIMP.',
-    args: ['partyName', 'partyGstin', 'lines', 'date', 'supplierInvoiceNo', 'salesTaxPaid', 'documentSha256', 'reverseCharge', 'originCountry', 'partyAddress'],
+    description: 'Book a supplier invoice (itcUse says what the goods or services are for: taxable supplies, the default; exempt supplies only, so no credit; or common to both, so credit is reversed in proportion to exempt turnover under rule 42, or under rule 43 over 60 months when capitalGoods is true): purchases + AP (with GST input credit in India; in the US any sales tax paid is part of the cost). In India set reverseCharge for a purchase where you pay the GST (an unregistered supplier or a notified service), or originCountry for an import of services; MyCA then books the tax as payable by you and numbers a self-invoice (SI-nnnn) that can get an IRN as RCMDOM or RCMIMP.',
+    args: ['partyName', 'partyGstin', 'lines', 'date', 'supplierInvoiceNo', 'salesTaxPaid', 'documentSha256', 'reverseCharge', 'originCountry', 'partyAddress', 'itcUse', 'capitalGoods'],
     run: (state, args) => {
       const own = engineBooks(countryOf(state), 'create_purchase')?.(state, args);
       if (own != null) return own;
@@ -1251,6 +1255,13 @@ export const TOOLS = [
     description: 'A draft of the annual return for a financial year from the twelve monthly figures: outward supplies and tax by head (table 4 and 5 where known), credit and debit notes, input credit availed by head (table 6), reversals (table 7), GSTR-2B against credit availed (table 8 where 2B was added), tax paid in cash and by credit (table 9), and the HSN summary (table 17). One draft per GSTIN: give gstin for a registration other than the principal one. Read-only; files nothing.',
     args: ['fy', 'gstin'],
     run: (state, args = {}) => gstr9Draft(state, args),
+  },
+  {
+    name: 'composition_return',
+    title: 'Composition dealer CMP-08',
+    description: 'For a composition dealer, the quarterly CMP-08 figures for the quarter holding the given month: turnover (net of credit notes) and the tax at the composition rate (1% trader or manufacturer, 5% restaurant, 6% other), split central and State. A composition dealer files CMP-08 each quarter and GSTR-4 once a year, not GSTR-1 or GSTR-3B.',
+    args: ['period', 'category', 'gstin'],
+    run: (state, args = {}) => compositionReturn(state, args),
   },
   {
     name: 'gst_payable',
@@ -3141,6 +3152,20 @@ export const TOOLS = [
     run: (state, args = {}) => setAdjustment(state, args),
   },
   {
+    name: 'mark_attendance',
+    title: 'Mark attendance',
+    description: 'Mark one employee present, absent, half-day, on paid leave or on a weekly off for a day or a run of days in one month, before payroll is approved. Each absent day is one day of loss of pay and each half day is half; the loss of pay in this month\'s pay changes is updated from the marks, and overtime, bonus and arrears stay as they are. Days not marked count as worked. Status clear removes marks. Owner only.',
+    args: ['id', 'from', 'to', 'status'],
+    run: (state, args = {}) => markAttendance(state, args),
+  },
+  {
+    name: 'attendance_sheet',
+    title: 'Attendance for a month',
+    description: 'For each employee employed in the month: days absent, half days, paid leave, weekly offs, the loss of pay they add up to and the days that will be paid. Owner only. Read-only.',
+    args: ['period'],
+    run: (state, args = {}) => attendanceSheet(state, args),
+  },
+  {
     name: 'set_employee_bank',
     title: 'Employee bank account',
     description: 'Record where an employee is paid: account number and IFSC (or a US routing number). Used only for the salary payout file. Owner only.',
@@ -3237,6 +3262,13 @@ export const TOOLS = [
     description: 'Check an income tax return JSON (ITR-1 to ITR-6, as generated for upload) against the CBDT schema for AY 2025-26: missing required fields, wrong types, values outside the allowed list, wrong formats (PAN, dates, IFSC) and amounts over the limits, with the validation rule each problem relates to and a reminder of the Category B and D rules. Does not upload anything. Read-only.',
     args: ['json', 'form'],
     run: (state, args = {}) => checkItrJson(state, args),
+  },
+  {
+    name: 'build_itr_json',
+    title: 'Prepare an ITR-1, ITR-2, ITR-3 or ITR-4 return JSON',
+    description: 'Prepare an income tax return JSON for upload to the e-filing portal: ITR-1 (Sahaj, salary, one house property and other income), ITR-2 (salary, any number of house properties, capital gains, other income, with losses set off and carried forward), ITR-4 (Sugam, presumptive income under 44AD and 44ADA) or ITR-3 (business or profession with books). Works out presumptive or book-based business income, salary and other income, the better of the old and new regime, tax, rebate, cess, interest under 234A/B/C, the late fee, taxes paid and the refund or balance, then checks the JSON against the official CBDT schema. With fromBooks true it reads the year profit and loss, balance sheet, advance tax and TDS from the MyCA books, and with fixedAssets it works out income-tax depreciation by block. Reports blocking problems (ITR-4 limits, missing PAN or address, unbalanced balance sheet) before anything is filed. A CA reviews it before upload.',
+    args: ['form', 'fy', 'taxpayer', 'regime', 'filingDate', 'returnSection', 'businesses', 'professions', 'declaredBusinessProfit', 'declaredProfessionProfit', 'salary', 'otherIncome', 'houseProperty', 'deductions', 'taxesPaid', 'bank', 'profitAndLoss', 'adjustments', 'balanceSheet', 'taxAudit', 'broughtForwardBusinessLoss', 'capitalGains', 'foreignAssets', 'director', 'unlistedShares', 'fromBooks', 'incomeKind', 'businessCode', 'fixedAssets', 'ltcg112A', 'relief89', 'agriIncome', 'businessIncome', 'broughtForwardLoss', 'houseProperties', 'broughtForward', 'residentialStatus'],
+    run: (state, args = {}) => buildItrReturn(state, args),
   },
   {
     name: 'tax_plan',
@@ -3359,6 +3391,13 @@ export const TOOLS = [
     description: 'For an individual or proprietor: profit for the financial year to date scaled to twelve months (both figures shown), tax under the chosen regime from the dated rules, less TDS credit from Form 26AS or marketplace settlements, split into the instalments due 15 June, 15 September, 15 December and 15 March (or the whole by 15 March when presumptive), with what is met, missed or next. Headed "for your CA to confirm" with its assumptions. Read-only.',
     args: ['regime', 'presumptive', 'otherIncome', 'dateOfBirth', 'asOf'],
     run: (state, args = {}) => advanceTax(state, args),
+  },
+  {
+    name: 'itc_interest',
+    title: 'Interest on input credit reversed',
+    description: 'Interest on input credit that has to be reversed: wrongly taken and used (24% a year from the day it was used, section 50(3) and rule 88B) or reversed because the supplier was not paid within 180 days (18% from the day it was taken, rule 37). Give the amount, the start date, the reversal date and the reason.',
+    args: ['amount', 'from', 'to', 'reason'],
+    run: (state, args = {}) => itcInterest(args),
   },
   {
     name: 'income_tax_interest',
@@ -3571,9 +3610,17 @@ function withTrustedActor(state, tool, args) {
   return trusted;
 }
 
+export const OWNER_OR_CA_TOOLS = Object.freeze(new Set(['set_tds_deductor', 'set_registration', 'retire_registration', 'set_business_address', 'set_costing_method', 'close_year', 'set_channel_identity', 'set_sales_tax_nexus', 'set_suta_rate']));
+
+export function staffBarredFrom(state, name) {
+  const actor = state && state.__actor;
+  return Boolean(actor && actor.userId && actor.role === 'staff' && OWNER_OR_CA_TOOLS.has(name));
+}
+
 export async function runTool(state, name, args = {}) {
   const tool = TOOL_MAP[name];
   if (!tool) return fail(`Unknown tool ${name}`);
+  if (staffBarredFrom(state, name)) return fail('OWNER_OR_CA_ONLY', { tool: name, hint: 'The owner or the accountant changes this setting.' });
   const country = countryOf(state);
   if (!toolServesCountry(name, country)) return fail('NOT_FOR_COUNTRY', { tool: name, country });
   try {

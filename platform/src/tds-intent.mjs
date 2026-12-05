@@ -5,7 +5,7 @@ import { outstandingOf } from './credit-notes.mjs';
 import { planExpenseFromChat } from './expense-intent.mjs';
 import { tdsCreditCheck, tdsCreditWords } from './tds-credits.mjs';
 
-const SECTION = /\b(?:u\/s|under|section|sec\.?)?\s*(194\s*-?\s*[ACIJ])\b/i;
+const SECTION = /\b(?:u\/s|under|section|sec\.?)?\s*(194\s*-?\s*[ACHIJQ])\b/i;
 const PAN = /\bPAN\s*[:#-]?\s*([A-Z]{5}\s?[0-9]{4}\s?[A-Z])\b/i;
 const TAN = /\bTAN\s*[:#-]?\s*([A-Z]{4}\s?[0-9]{5}\s?[A-Z])\b/i;
 const CHALLAN = /\b(?:challan|cin)\s*(?:no\.?|number)?\s*[:#-]?\s*([A-Z0-9][A-Z0-9 /-]{4,40}?)(?=\s*(?:,|$|\bon\b|\bfor\b|\bdated\b))/i;
@@ -133,7 +133,7 @@ const ENTRY_TOOLS = ['create_purchase', 'post_expense'];
 export function withoutTds(text) {
   return String(text || '')
     .replace(/\bPAN\s*[:#-]?\s*[A-Z]{5}\s?[0-9]{4}\s?[A-Z]\b/gi, ' ')
-    .replace(/\b(?:u\/s|under|section|sec\.?)?\s*194\s*-?\s*[ACIJ]\b/gi, ' ')
+    .replace(/\b(?:u\/s|under|section|sec\.?)?\s*194\s*-?\s*[ACHIJQ]\b/gi, ' ')
     .replace(/\b(?:with|deduct|less)?\s*tds\b/gi, ' ')
     .replace(/\s*,\s*(?=,|$)/g, '')
     .replace(/\s{2,}/g, ' ')

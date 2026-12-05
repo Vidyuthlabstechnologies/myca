@@ -127,7 +127,7 @@ test('#163 E1 and E2: an expense and a purchase bill post after confirm, input G
   assert.equal((await books.post('confirm', { token: held.body.preview.token })).body.posted, true);
   assert.equal((await books.snapshot()).expenses.length, 1);
 
-  await books.book('create_purchase', { partyName: 'Fabric Co', lines: [{ description: 'Cloth', qty: 1, rate: 2000, gstRate: 18 }] });
+  await books.book('create_purchase', { partyName: 'Fabric Co', partyGstin: '29AAACG1234F1Z0', lines: [{ description: 'Cloth', qty: 1, rate: 2000, gstRate: 18 }] });
   const payableAfter = cents((await books.query('gst_payable')).toPay);
   assert.ok(payableBefore - payableAfter >= cents(360), 'the bill\'s input GST reduces what is payable');
   await books.book('record_payment', { billId: 'BILL-0001', amount: 2360 });
