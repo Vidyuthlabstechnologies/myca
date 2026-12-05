@@ -645,6 +645,7 @@ export function createPurchase(state, input) {
     ...docFieldsFor(reg),
     itcEligible,
     ...(itcUse !== 'taxable' ? { itcUse } : {}),
+    ...(itcUse === 'common' && input.capitalGoods === true ? { capitalGoods: true } : {}),
     ...(rcm ? { reverseCharge: rcm } : {}),
     ...(selfInvoiceNo ? { selfInvoiceNo } : {}),
     ...(rcm && String(input.partyAddress ?? '').trim() ? { partyAddress: String(input.partyAddress).trim().slice(0, 200) } : {}),
