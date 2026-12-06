@@ -2191,4 +2191,7 @@ const bengali = <String, String>{
   '{inum} differs from GSTR-2B': '{inum} GSTR-2B-র সঙ্গে মেলে না',
   '{supplier} {bill} is past the MSMED pay-by date': '{supplier} {bill} MSMED-এর পরিশোধের তারিখ পেরিয়ে গেছে',
   'The ledger checksum chain is broken': 'লেজারের চেকসাম শৃঙ্খল ভাঙা',
+  'It was due on {date}, {days} days ago, and MyCA has no filing recorded. If it was filed, record it with its ARN; if not, late filing carries interest and a late fee.': '{date} তারিখে প্রদেয় ছিল, {days} দিন আগে, এবং MyCA-তে কোনো ফাইলিং নথিভুক্ত নেই। ফাইল হয়ে থাকলে ARN সহ নথিভুক্ত করুন; না হলে দেরিতে ফাইল করলে সুদ ও লেট ফি লাগে।',
+  'It is due on {date}, in {days} days.': '{date} তারিখে প্রদেয়, {days} দিনের মধ্যে।',
+  'Debits {debit} against credits {credit}. Every report built on these books is unreliable until this is explained.': 'ডেবিট {debit}, ক্রেডিট {credit}। কারণ না জানা পর্যন্ত এই হিসাবের উপর তৈরি প্রতিটি রিপোর্ট নির্ভরযোগ্য নয়।',
 };

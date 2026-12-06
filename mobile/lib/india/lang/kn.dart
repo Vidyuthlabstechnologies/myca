@@ -2415,4 +2415,7 @@ const kannada = <String, String>{
   '{inum} differs from GSTR-2B': '{inum} GSTR-2B ಗೆ ಹೊಂದಿಕೆಯಾಗುತ್ತಿಲ್ಲ',
   '{supplier} {bill} is past the MSMED pay-by date': '{supplier} {bill} MSMED ಪಾವತಿ ದಿನಾಂಕ ಮೀರಿದೆ',
   'The ledger checksum chain is broken': 'ಲೆಡ್ಜರ್ ಚೆಕ್‌ಸಮ್ ಸರಪಳಿ ಮುರಿದಿದೆ',
+  'It was due on {date}, {days} days ago, and MyCA has no filing recorded. If it was filed, record it with its ARN; if not, late filing carries interest and a late fee.': '{date} ರಂದು ಬಾಕಿ ಇತ್ತು, {days} ದಿನಗಳ ಹಿಂದೆ, ಮತ್ತು MyCA ಯಲ್ಲಿ ಫೈಲಿಂಗ್ ದಾಖಲಾಗಿಲ್ಲ. ಫೈಲ್ ಮಾಡಿದ್ದರೆ ARN ಜೊತೆ ದಾಖಲಿಸಿ; ಇಲ್ಲದಿದ್ದರೆ ತಡವಾಗಿ ಫೈಲ್ ಮಾಡಿದರೆ ಬಡ್ಡಿ ಮತ್ತು ವಿಳಂಬ ಶುಲ್ಕ ಇರುತ್ತದೆ.',
+  'It is due on {date}, in {days} days.': '{date} ರಂದು ಬಾಕಿ, {days} ದಿನಗಳಲ್ಲಿ.',
+  'Debits {debit} against credits {credit}. Every report built on these books is unreliable until this is explained.': 'ಡೆಬಿಟ್ {debit}, ಕ್ರೆಡಿಟ್ {credit}. ಇದರ ಕಾರಣ ತಿಳಿಯುವವರೆಗೆ ಈ ಲೆಕ್ಕಗಳ ಮೇಲೆ ಆಧಾರಿತ ಪ್ರತಿ ವರದಿಯೂ ನಂಬಲರ್ಹವಲ್ಲ.',
 };

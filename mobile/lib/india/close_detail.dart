@@ -67,6 +67,15 @@ final _rules = <(RegExp, _Say)>[
   (RegExp(r'^(\S+) differs from GSTR-2B$'), (c, f) => inFormat(c, '{inum} differs from GSTR-2B', {'inum': f[1]})),
   (RegExp(r'^(.+) (\S+) is past the MSMED pay-by date$'), (c, f) => inFormat(c, '{supplier} {bill} is past the MSMED pay-by date', {'supplier': f[1], 'bill': f[2]})),
   (RegExp(r'^The ledger checksum chain is broken$'), (c, f) => inText(c, 'The ledger checksum chain is broken')),
+  (
+    RegExp(r'^It was due on (.+?), (\d+) days ago, and MyCA has no filing recorded\. If it was filed, record it with its ARN; if not, late filing carries interest and a late fee\.(?: (.*))?$', dotAll: true),
+    (c, f) => [inFormat(c, 'It was due on {date}, {days} days ago, and MyCA has no filing recorded. If it was filed, record it with its ARN; if not, late filing carries interest and a late fee.', {'date': f[1], 'days': f[2]}), if (f[3] != null) f[3]!].join(' '),
+  ),
+  (
+    RegExp(r'^It is due on (.+?), in (\d+) days\.(?: (.*))?$', dotAll: true),
+    (c, f) => [inFormat(c, 'It is due on {date}, in {days} days.', {'date': f[1], 'days': f[2]}), if (f[3] != null) f[3]!].join(' '),
+  ),
+  (RegExp(r'^Debits (\S+) against credits (\S+)\. Every report built on these books is unreliable until this is explained\.$'), (c, f) => inFormat(c, 'Debits {debit} against credits {credit}. Every report built on these books is unreliable until this is explained.', {'debit': f[1], 'credit': f[2]})),
   (RegExp(r'^1 employee$'), (c, f) => inText(c, '1 employee')),
   (RegExp(r'^(\d+) employees$'), (c, f) => inFormat(c, '{n} employees', {'n': f[1]})),
   (RegExp(r'^(.+) for (\d{4}-\S+)$'), (c, f) => inFormat(c, '{return} for {period}', {'return': f[1], 'period': f[2]})),

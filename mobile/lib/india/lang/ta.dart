@@ -2415,4 +2415,7 @@ const tamil = <String, String>{
   '{inum} differs from GSTR-2B': '{inum} GSTR-2B உடன் பொருந்தவில்லை',
   '{supplier} {bill} is past the MSMED pay-by date': '{supplier} {bill} MSMED செலுத்த வேண்டிய தேதியைத் தாண்டிவிட்டது',
   'The ledger checksum chain is broken': 'லெட்ஜரின் செக்சம் சங்கிலி உடைந்துள்ளது',
+  'It was due on {date}, {days} days ago, and MyCA has no filing recorded. If it was filed, record it with its ARN; if not, late filing carries interest and a late fee.': '{date} அன்று செலுத்த வேண்டியது, {days} நாட்களுக்கு முன்பு, MyCA-வில் தாக்கல் பதிவாகவில்லை. தாக்கல் செய்திருந்தால் ARN உடன் பதிவு செய்யுங்கள்; இல்லையெனில் தாமதமாகத் தாக்கல் செய்தால் வட்டியும் தாமதக் கட்டணமும் உண்டு.',
+  'It is due on {date}, in {days} days.': '{date} அன்று செலுத்த வேண்டும், {days} நாட்களில்.',
+  'Debits {debit} against credits {credit}. Every report built on these books is unreliable until this is explained.': 'பற்று {debit}, வரவு {credit}. இதன் காரணம் தெரியும் வரை இந்தக் கணக்குகளின் அடிப்படையிலான ஒவ்வொரு அறிக்கையும் நம்பகமற்றது.',
 };

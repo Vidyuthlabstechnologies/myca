@@ -2415,4 +2415,7 @@ const telugu = <String, String>{
   '{inum} differs from GSTR-2B': '{inum} GSTR-2Bతో సరిపోలడం లేదు',
   '{supplier} {bill} is past the MSMED pay-by date': '{supplier} {bill} MSMED చెల్లింపు తేదీ దాటిపోయింది',
   'The ledger checksum chain is broken': 'లెడ్జర్ చెక్‌సమ్ గొలుసు తెగిపోయింది',
+  'It was due on {date}, {days} days ago, and MyCA has no filing recorded. If it was filed, record it with its ARN; if not, late filing carries interest and a late fee.': '{date} నాటికి చెల్లించాల్సి ఉంది, {days} రోజుల క్రితం, MyCAలో ఫైలింగ్ నమోదు కాలేదు. ఫైల్ చేసి ఉంటే ARNతో నమోదు చేయండి; లేకపోతే ఆలస్యంగా ఫైల్ చేస్తే వడ్డీ మరియు లేట్ ఫీజు ఉంటుంది.',
+  'It is due on {date}, in {days} days.': '{date} నాటికి చెల్లించాలి, {days} రోజుల్లో.',
+  'Debits {debit} against credits {credit}. Every report built on these books is unreliable until this is explained.': 'డెబిట్ {debit}, క్రెడిట్ {credit}. దీనికి కారణం తెలిసే వరకు ఈ ఖాతాలపై ఆధారపడిన ప్రతి నివేదిక నమ్మదగినది కాదు.',
 };
