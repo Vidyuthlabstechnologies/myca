@@ -2185,4 +2185,10 @@ const gujarati = <String, String>{
   'Say "paid salaries" once they are': 'પગાર ચૂકવ્યા પછી "પગાર ચૂકવ્યો" કહો',
   '1 employee': '1 કર્મચારી',
   '{n} employees': '{n} કર્મચારી',
+  'Input credit of {amount} on {inum} cannot be claimed': '{inum} પરનો {amount} નો ઇનપુટ ક્રેડિટ લઈ શકાતો નથી',
+  'Reverse {amount} of credit on {inum}': '{inum} પરનો {amount} નો ક્રેડિટ રિવર્સ કરો',
+  '{inum} is booked but absent from GSTR-2B': '{inum} બુક છે પણ GSTR-2B માં નથી',
+  '{inum} differs from GSTR-2B': '{inum} GSTR-2B સાથે મેળ ખાતું નથી',
+  '{supplier} {bill} is past the MSMED pay-by date': '{supplier} {bill} MSMED ની ચુકવણી તારીખ વટાવી ગયું છે',
+  'The ledger checksum chain is broken': 'લેજરની ચેકસમ શૃંખલા તૂટેલી છે',
 };

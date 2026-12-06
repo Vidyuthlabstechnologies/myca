@@ -34,6 +34,14 @@ void main() {
       expect(humanDates('average of 2026-07 to 2026-09, spread over the days'), 'average of July 2026 to September 2026, spread over the days');
     });
 
+    test('English month names follow the chosen language', () {
+      formatLanguage = 'hi';
+      addTearDown(() => formatLanguage = 'en');
+      expect(humanDates('October 2026 का GSTR-1'), 'अक्टूबर 2026 का GSTR-1');
+      formatLanguage = 'en';
+      expect(humanDates('October 2026 का GSTR-1'), 'October 2026 का GSTR-1');
+    });
+
     test('numbers, years and file names that only look like dates are left alone', () {
       for (final line in const [
         'INV-KA2627-0001',

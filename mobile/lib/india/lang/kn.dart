@@ -2409,4 +2409,10 @@ const kannada = <String, String>{
   'Say "paid salaries" once they are': 'ಸಂಬಳ ಕೊಟ್ಟ ಮೇಲೆ "ಸಂಬಳ ಕೊಟ್ಟೆ" ಎಂದು ಹೇಳಿ',
   '1 employee': '1 ಉದ್ಯೋಗಿ',
   '{n} employees': '{n} ಉದ್ಯೋಗಿಗಳು',
+  'Input credit of {amount} on {inum} cannot be claimed': '{inum} ಮೇಲಿನ {amount} ಇನ್‌ಪುಟ್ ಕ್ರೆಡಿಟ್ ಕ್ಲೈಮ್ ಮಾಡಲಾಗದು',
+  'Reverse {amount} of credit on {inum}': '{inum} ಮೇಲಿನ {amount} ಕ್ರೆಡಿಟ್ ರಿವರ್ಸ್ ಮಾಡಿ',
+  '{inum} is booked but absent from GSTR-2B': '{inum} ಬುಕ್ ಆಗಿದೆ ಆದರೆ GSTR-2B ಯಲ್ಲಿ ಇಲ್ಲ',
+  '{inum} differs from GSTR-2B': '{inum} GSTR-2B ಗೆ ಹೊಂದಿಕೆಯಾಗುತ್ತಿಲ್ಲ',
+  '{supplier} {bill} is past the MSMED pay-by date': '{supplier} {bill} MSMED ಪಾವತಿ ದಿನಾಂಕ ಮೀರಿದೆ',
+  'The ledger checksum chain is broken': 'ಲೆಡ್ಜರ್ ಚೆಕ್‌ಸಮ್ ಸರಪಳಿ ಮುರಿದಿದೆ',
 };

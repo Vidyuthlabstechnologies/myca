@@ -53,6 +53,12 @@ const lines = {
   'Payroll for 2026-11 not yet approved': ['2026-11'],
   'Salaries for 2026-11 not yet recorded as paid': ['2026-11'],
   'Say "paid salaries" once they are': <String>[],
+  'Input credit of ₹1,800.00 on INV-0007 cannot be claimed': ['₹1,800.00', 'INV-0007'],
+  'Reverse ₹450.00 of credit on INV-0007': ['₹450.00', 'INV-0007'],
+  'INV-0007 is booked but absent from GSTR-2B': ['INV-0007', 'GSTR-2B'],
+  'INV-0007 differs from GSTR-2B': ['INV-0007', 'GSTR-2B'],
+  'Pune Office Supplies BILL-12 is past the MSMED pay-by date': ['Pune Office Supplies', 'BILL-12', 'MSMED'],
+  'The ledger checksum chain is broken': <String>[],
 };
 
 final english = RegExp(r'\b(today|month|balance|ago|imported|bank|short|matched|older|days?|open|past|limit|high|gaps?|statements?|losing|money|valued|hand|deducted|orders|recorded|lines|never|say|filing|overdue|due|deposited|reported|trial|payroll|salaries|approved|employees?|paid|since|pay)\b', caseSensitive: false);

@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [english, hindi-dark]
+        mode: [english, hindi-dark, tools, tools-small]
     runs-on: ${{ vars.MYCA_CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 45
     services:
@@ -114,6 +114,11 @@ jobs:
           fi
           adb shell input keyevent 82
           if [ "$WALK_MODE" = "hindi-dark" ]; then adb shell cmd uimode night yes; fi
+          if [ "$WALK_MODE" = "tools-small" ]; then
+            adb shell wm size 640x1138
+            adb shell wm density 320
+            adb shell settings put system font_scale 1.3
+          fi
           adb reverse tcp:8080 tcp:8080
           adb devices
       - name: Walk the app and take screenshots

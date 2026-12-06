@@ -223,7 +223,7 @@ class _PrivacyNoticeScreenState extends State<PrivacyNoticeScreen> {
             ];
             return LayoutBuilder(
               builder: (context, box) {
-                final roomy = box.maxHeight >= 440 && MediaQuery.textScalerOf(context).scale(10) <= 13;
+                final roomy = box.maxHeight >= 440 && MediaQuery.textScalerOf(context).scale(10) <= 11.5;
                 if (widget.readOnly) {
                   return ListView(
                     padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),

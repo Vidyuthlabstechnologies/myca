@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:myca/main.dart' as app;
+import 'package:myca/widgets.dart' show RowCard;
 
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -29,6 +30,8 @@ void main() {
   Future<bool> tapText(WidgetTester tester, String text) async {
     final found = find.text(text);
     if (found.evaluate().isEmpty) return false;
+    await tester.ensureVisible(found.first);
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(found.first, warnIfMissed: false);
     await settle(tester, 2);
     return true;
@@ -124,6 +127,10 @@ void main() {
         await tapText(tester, 'Sign in');
         continue;
       }
+      if (find.byKey(const ValueKey('consent.list')).evaluate().isNotEmpty && find.text('I agree').evaluate().isEmpty && find.byType(Scrollable).evaluate().isNotEmpty) {
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, -2500));
+        await settle(tester, 1);
+      }
       if (find.text('I agree').evaluate().isNotEmpty) {
         for (final box in find.byType(CheckboxListTile).evaluate().toList()) {
           final tile = find.byWidget(box.widget).first;
@@ -139,8 +146,14 @@ void main() {
         await tapText(tester, 'Continue');
         continue;
       }
+      if (find.text('Business name').evaluate().isNotEmpty && find.text('Try a demo business first').evaluate().isEmpty && find.byType(Scrollable).evaluate().isNotEmpty) {
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, -400));
+        await settle(tester, 1);
+      }
       if (find.text('Try a demo business first').evaluate().isNotEmpty) {
         await fill('Business name', 'Emulator Traders');
+        FocusManager.instance.primaryFocus?.unfocus();
+        await settle(tester, 1);
         await shot(tester, 'business-setup-filled');
         await tapText(tester, 'Try a demo business first');
         await settle(tester, 8);
@@ -153,6 +166,63 @@ void main() {
     }
     expect(find.text('New entry'), findsWidgets, reason: 'the walk should reach the home screen');
     await shot(tester, 'home');
+
+    if (mode == 'tools' || mode == 'tools-small') {
+      Future<void> top() async {
+        for (var i = 0; i < 8; i++) {
+          if (find.byType(Scrollable).evaluate().isEmpty) break;
+          await tester.drag(find.byType(Scrollable).first, const Offset(0, 800));
+          await tester.pump(const Duration(milliseconds: 150));
+        }
+        await settle(tester, 1);
+      }
+
+      Future<void> openAndShoot(Finder target, String name) async {
+        await tester.ensureVisible(target);
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(target, warnIfMissed: false);
+        await settle(tester, 3);
+        await shot(tester, name);
+        final inner = find.byType(ListTile).evaluate().isNotEmpty
+            ? find.byType(ListTile).first
+            : (find.byType(RowCard).evaluate().isNotEmpty ? find.byType(RowCard).first : null);
+        if (inner != null) {
+          await tester.ensureVisible(inner);
+          await tester.tap(inner, warnIfMissed: false);
+          await settle(tester, 3);
+          await shot(tester, '$name-sub');
+          await back(tester);
+        }
+        await back(tester);
+        await settle(tester, 1);
+      }
+
+      final taxes = find.byWidgetPredicate((w) => w is Text && RegExp(r'^\d+ things? (need|needs|waiting)', caseSensitive: false).hasMatch(w.data ?? ''));
+      if (taxes.evaluate().isNotEmpty) await openAndShoot(taxes.first, 'tools-taxes');
+      await top();
+      final seen = <String>{};
+      var quiet = 0;
+      for (var pass = 0; pass < 14 && quiet < 2 && clock.elapsed < const Duration(minutes: 20); pass++) {
+        final fresh = [for (final element in find.byType(RowCard).evaluate()) (element.widget as RowCard).title].where((title) => !seen.contains(title)).toList();
+        if (fresh.isEmpty) {
+          quiet++;
+        } else {
+          quiet = 0;
+        }
+        for (final title in fresh) {
+          seen.add(title);
+          final row = find.byWidgetPredicate((w) => w is RowCard && w.title == title);
+          if (row.evaluate().isEmpty) continue;
+          await openAndShoot(row.first, 'tools-row-${seen.length}');
+          if (find.byType(Scrollable).evaluate().isEmpty) break;
+        }
+        if (find.byType(Scrollable).evaluate().isNotEmpty) {
+          await tester.drag(find.byType(Scrollable).first, const Offset(0, -450));
+          await settle(tester, 1);
+        }
+      }
+      return;
+    }
 
     if (mode == 'hindi-dark') {
       await switchToHindi(tester);

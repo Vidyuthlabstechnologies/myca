@@ -2426,4 +2426,10 @@ const marathi = <String, String>{
   'Say "paid salaries" once they are': 'पगार दिल्यावर "पगार दिला" असं म्हणा',
   '1 employee': '1 कर्मचारी',
   '{n} employees': '{n} कर्मचारी',
+  'Input credit of {amount} on {inum} cannot be claimed': '{inum} वरील {amount} चा इनपुट क्रेडिट घेता येत नाही',
+  'Reverse {amount} of credit on {inum}': '{inum} वरील {amount} चा क्रेडिट रिव्हर्स करा',
+  '{inum} is booked but absent from GSTR-2B': '{inum} बुक आहे पण GSTR-2B मध्ये नाही',
+  '{inum} differs from GSTR-2B': '{inum} GSTR-2B शी जुळत नाही',
+  '{supplier} {bill} is past the MSMED pay-by date': '{supplier} {bill} MSMED च्या देय तारखेनंतरचे आहे',
+  'The ledger checksum chain is broken': 'लेजरची चेकसम साखळी तुटलेली आहे',
 };

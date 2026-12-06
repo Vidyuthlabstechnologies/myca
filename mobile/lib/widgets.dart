@@ -180,7 +180,9 @@ class RowCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final big = MediaQuery.textScalerOf(context).scale(14) / 14 > 1.3;
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    final big = scale > 1.3;
+    final full = big || whole || scale > 1.15;
     return Material(
       color: glassLook(context) ? Colors.transparent : paletteOf(context).surface,
       child: InkWell(
@@ -198,16 +200,16 @@ class RowCard extends StatelessWidget {
                       Text(
                         title,
                         style: text.titleMedium,
-                        maxLines: big || whole ? null : 2,
-                        overflow: big || whole ? null : TextOverflow.ellipsis,
+                        maxLines: full ? null : 2,
+                        overflow: full ? null : TextOverflow.ellipsis,
                       ),
                       if (subtitle.isNotEmpty) ...[
                         const SizedBox(height: 1),
                         Text(
                           subtitle,
                           style: text.bodyMedium,
-                          maxLines: big || whole ? null : 3,
-                          overflow: big || whole ? null : TextOverflow.ellipsis,
+                          maxLines: full ? null : 3,
+                          overflow: full ? null : TextOverflow.ellipsis,
                         ),
                       ],
                       if (badge != null) ...[const SizedBox(height: 6), badge!],
