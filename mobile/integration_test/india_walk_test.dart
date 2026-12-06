@@ -197,15 +197,29 @@ void main() {
         await settle(tester, 1);
       }
 
-      final taxes = find.byWidgetPredicate((w) => w is Text && RegExp(r'\d+ .*waiting', caseSensitive: false).hasMatch(w.data ?? ''));
+      final taxes = find.byWidgetPredicate((w) => w is Text && RegExp(r'^\d+ things? (need|needs|waiting)', caseSensitive: false).hasMatch(w.data ?? ''));
       if (taxes.evaluate().isNotEmpty) await openAndShoot(taxes.first, 'tools-taxes');
       await top();
-      final count = find.byType(RowCard).evaluate().length;
-      for (var i = 0; i < count && clock.elapsed < const Duration(minutes: 20); i++) {
-        final rows = find.byType(RowCard);
-        if (rows.evaluate().length <= i) break;
-        await openAndShoot(rows.at(i), 'tools-row-$i');
-        await top();
+      final seen = <String>{};
+      var quiet = 0;
+      for (var pass = 0; pass < 14 && quiet < 2 && clock.elapsed < const Duration(minutes: 20); pass++) {
+        final fresh = [for (final element in find.byType(RowCard).evaluate()) (element.widget as RowCard).title].where((title) => !seen.contains(title)).toList();
+        if (fresh.isEmpty) {
+          quiet++;
+        } else {
+          quiet = 0;
+        }
+        for (final title in fresh) {
+          seen.add(title);
+          final row = find.byWidgetPredicate((w) => w is RowCard && w.title == title);
+          if (row.evaluate().isEmpty) continue;
+          await openAndShoot(row.first, 'tools-row-${seen.length}');
+          if (find.byType(Scrollable).evaluate().isEmpty) break;
+        }
+        if (find.byType(Scrollable).evaluate().isNotEmpty) {
+          await tester.drag(find.byType(Scrollable).first, const Offset(0, -450));
+          await settle(tester, 1);
+        }
       }
       return;
     }
