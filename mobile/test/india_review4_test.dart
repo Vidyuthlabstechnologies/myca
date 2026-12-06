@@ -94,7 +94,7 @@ void main() {
     await hosted(tester, cloud);
     await tester.tap(find.byTooltip('Your business'));
     await tester.pumpAndSettle();
-    await tapShown(tester, find.text('Connections'));
+    await tapShown(tester, find.text('POS and inbox feeds'));
     await tester.tap(find.text('Connect something'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Counter till');

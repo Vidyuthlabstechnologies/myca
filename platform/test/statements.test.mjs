@@ -16,7 +16,7 @@ async function trading() {
   assert.equal(second.ok, true, JSON.stringify(second));
   assert.equal((await runTool(state, 'record_receipt', { invoiceId: 'INV-0001', amount: 11800, date: '2026-05-20' })).ok, true);
   assert.equal((await runTool(state, 'create_credit_note', { invoiceId: 'INV-0002', amount: 1180, date: '2026-06-05', reason: 'goods returned' })).ok, true);
-  const bill = await runTool(state, 'create_purchase', { partyName: 'Rao Mills', lines: [{ description: 'Yarn', qty: 1, rate: 4000, gstRate: 18 }], date: '2026-05-12' });
+  const bill = await runTool(state, 'create_purchase', { partyName: 'Rao Mills', partyGstin: '27AAACH7409R1Z1', lines: [{ description: 'Yarn', qty: 1, rate: 4000, gstRate: 18 }], date: '2026-05-12' });
   assert.equal(bill.ok, true, JSON.stringify(bill));
   assert.equal((await runTool(state, 'record_payment', { billId: 'BILL-0001', amount: 4720, date: '2026-05-25' })).ok, true);
   assert.equal((await runTool(state, 'post_expense', { narration: 'Rent', amount: 2000, date: '2026-05-31' })).ok, true);

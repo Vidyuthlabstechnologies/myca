@@ -684,7 +684,7 @@ class _TodayPanel extends StatelessWidget {
     final detail = failed
         ? inText(context, 'Pull down to try again.')
         : open.isNotEmpty
-        ? humanDates(open.first.title)
+        ? humanDates(closeDetail(context, open.first.title))
         : data == null
         ? ''
         : inText(context, 'No returns overdue and nothing waiting on you.');
@@ -1177,8 +1177,8 @@ class _WeekPanel extends StatelessWidget {
             for (final item in items.take(6))
               RowCard(
                 leading: TintTile(tint: item['overdue'] == true ? Tint.urgent : Tint.taxes, mark: item['overdue'] == true ? Mark.urgent : Mark.comingUp),
-                title: humanDates(_title(context, item, s)),
-                subtitle: humanDates('${item['detail'] ?? ''}'),
+                title: humanDates(closeDetail(context, _title(context, item, s))),
+                subtitle: humanDates(closeDetail(context, '${item['detail'] ?? ''}')),
               ),
           ],
         ),

@@ -69,6 +69,7 @@ import { incomeTaxInterestWords, tdsInterestWords } from './it-interest.mjs';
 import { askTaxWords, reviewWords, taxModulesWords, taxPlanWords } from './tax-assistant.mjs';
 import { itrKnowledgeWords } from './itr-knowledge.mjs';
 import { checkItrJsonWords } from './itr-json-check.mjs';
+import { buildItrReturnWords } from './itr-return.mjs';
 import { supplierPayoutWords } from './supplier-bank.mjs';
 import { reportWords } from './reports.mjs';
 import { auditTrailWords } from './audit-trail.mjs';
@@ -662,6 +663,7 @@ function fmtToolResultCore(name, result, args) {
   if (name === 'tax_modules' && result.data) return taxModulesWords(result.data);
   if (name === 'itr_knowledge' && result.data) return itrKnowledgeWords(result.data);
   if (name === 'check_itr_json' && result.data) return checkItrJsonWords(result.data);
+  if (name === 'build_itr_json' && result.data) return buildItrReturnWords(result.data);
   if (name === 'tax_plan' && result.data) return taxPlanWords(result.data, money);
   if (name === 'review_income_tax' && result.data) return reviewWords(result.data, money);
   if (name === 'fetch_channel_report' && result.data?.channel) return fetchWords(result.data);
@@ -806,6 +808,9 @@ function fmtToolResultCore(name, result, args) {
   }
   if (name === 'set_payroll_adjustment' && result.employee) {
     return result.cleared ? `Cleared this month's pay changes for ${result.employee.name} (${result.period}).` : `Saved the pay changes for ${result.employee.name} for ${result.period}. Open the payroll to see the new figures; nothing is posted until you approve it.`;
+  }
+  if (name === 'mark_attendance' && result.employee) {
+    return `Marked ${result.employee.name} ${result.status === 'clear' ? 'cleared' : result.status} for ${result.days} ${result.days === 1 ? 'day' : 'days'} in ${result.period}. Loss of pay for the month is now ${result.lopDays} ${result.lopDays === 1 ? 'day' : 'days'}; nothing is posted until you approve payroll.`;
   }
   if (name === 'end_employment' && result.employee) {
     return `Recorded that ${result.employee.name} left on ${result.employee.leftOn}.`;

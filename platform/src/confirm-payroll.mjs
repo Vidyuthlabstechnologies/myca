@@ -3,6 +3,7 @@ import { planApproval, planSalaryPayment, payrollWords } from './payroll.mjs';
 import { money } from './confirm-words.mjs';
 import { countryOf } from './country.mjs';
 import { planAdjustment } from './payroll-adjustments.mjs';
+import { planAttendance } from './attendance.mjs';
 
 const EMPLOYEE_REASONS = {
   SALARIES_PRIVATE: () => 'Only the owner can see or change employees and salaries.',
@@ -159,5 +160,18 @@ export function payrollAdjustmentPreview(state, args) {
       ? ['Any earlier changes for this month are removed.']
       : [`${plan.employee.name} was employed ${plan.daysWorked} days this month, so pay is for ${plan.daysWorked - next.lopDays} of them.`, 'Overtime, bonus and arrears are added to gross pay; they are not provident fund wages.', 'Provident fund, state insurance and TDS are worked out again from the new gross when you open the payroll.'],
     figures: { period: plan.period, lopDays: next.lopDays, overtime: next.overtime, bonus: next.bonus, arrears: next.arrears },
+  };
+}
+
+export function attendancePreview(state, args) {
+  const plan = planAttendance(state, args);
+  if (!plan.ok) return employeeBlocked(plan, state);
+  const days = plan.days.length;
+  const what = plan.status === 'clear' || plan.status === 'present' ? 'present (marks removed)' : plan.status === 'half' ? 'half-day' : plan.status === 'leave' ? 'on paid leave' : plan.status === 'off' ? 'on weekly off' : 'absent';
+  return {
+    blockers: [],
+    summary: `${plan.employee.name}: ${what} for ${days} ${days === 1 ? 'day' : 'days'} in ${plan.period}.`,
+    effects: [`Loss of pay for ${plan.period} becomes ${plan.lopDays} ${plan.lopDays === 1 ? 'day' : 'days'} (was ${plan.previousLopDays}).`, 'Days you have not marked count as worked.', 'Pay is worked out again when you open the payroll; nothing is posted until you approve it.'],
+    figures: { period: plan.period, days, lopDays: plan.lopDays },
   };
 }

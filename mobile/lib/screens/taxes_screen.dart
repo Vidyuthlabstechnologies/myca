@@ -8,6 +8,7 @@ import '../app_state.dart';
 import '../attention.dart';
 import '../excel.dart';
 import '../format.dart';
+import '../india/close_detail.dart';
 import '../india/india_strings.dart';
 import '../marks.dart';
 import '../theme.dart';
@@ -448,9 +449,9 @@ class _TaxesScreenState extends State<TaxesScreen> {
                   size: 28,
                 ),
                 const SizedBox(height: 14),
-                Text(humanDates(item.title), style: text.headlineSmall),
+                Text(humanDates(closeDetail(sheet, item.title)), style: text.headlineSmall),
                 const SizedBox(height: 10),
-                Text(humanDates(item.why), style: text.bodyLarge),
+                Text(humanDates(closeDetail(sheet, item.why)), style: text.bodyLarge),
                 if (item.moneyAtRisk > 0) ...[
                   const SizedBox(height: 16),
                   Text(inText(context, 'AT RISK'), style: text.labelSmall),
@@ -547,10 +548,10 @@ class _TaxesScreenState extends State<TaxesScreen> {
                             tint: isUrgent(item) ? Tint.urgent : Tint.taxes,
                             mark: isUrgent(item) ? Mark.urgent : Mark.dueSoon,
                           ),
-                          title: humanDates(item.title),
+                          title: humanDates(closeDetail(context, item.title)),
                           subtitle: item.moneyAtRisk > 0
                               ? inFormat(context, 'At risk: {amount}', {'amount': rupees(item.moneyAtRisk)})
-                              : humanDates(item.why),
+                              : humanDates(closeDetail(context, item.why)),
                           trailing: const Chevron(),
                           onTap: () => _explain(item),
                         ),

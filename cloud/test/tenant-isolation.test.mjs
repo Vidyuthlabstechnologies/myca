@@ -27,7 +27,7 @@ const NO_POST = rule('NOT_FOUND', 'NOT_FOUND', 'SHARED_VIEW_READ_ONLY', 'NOT_FOU
 
 const MATRIX = {
   access: [OWNER, NO_POST],
-  approvals: [EVERYONE, LIVE_BOOKS],
+  approvals: [LIVE_BOOKS, LIVE_BOOKS],
   ask: [NO_GET, EVERYONE],
   'assistant-allowance': [EVERYONE, NO_POST],
   brief: [EVERYONE, NOT_ACCOUNTANTS],

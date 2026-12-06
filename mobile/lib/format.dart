@@ -240,8 +240,13 @@ String dueWords(String dueDate, DateTime today, {required bool open}) {
 
 final _isoInLine = RegExp(r'(?<![\w/.-])(20\d{2})-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01]))?(?![\w/-]|\.\w)');
 
+final _wordMonth = RegExp(r'\b(January|February|March|April|May|June|July|August|September|October|November|December) (20\d{2})\b');
+
 String humanDates(String line) {
   if (moneyCountry != 'IN') return line;
+  if (formatLanguage != 'en') {
+    line = line.replaceAllMapped(_wordMonth, (hit) => '${_month(_months.indexOf(hit.group(1)!) + 1)} ${hit.group(2)}');
+  }
   return line.replaceAllMapped(_isoInLine, (hit) {
     final month = '${hit.group(1)}-${hit.group(2)}';
     return hit.group(3) == null ? monthLabel(month) : readableDay('$month-${hit.group(3)}');

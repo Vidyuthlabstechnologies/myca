@@ -306,7 +306,7 @@ const hiCore = <String, String>{
   'Share your invite code, or use one you were sent': 'अपना इनवाइट कोड भेजें, या जो आपको मिला है वह डालें',
   'Security': 'सुरक्षा',
   'Two-step sign-in and where you are signed in': 'दो चरणों वाला साइन-इन और आप कहाँ-कहाँ साइन इन हैं',
-  'Connections': 'कनेक्शन',
+  'POS and inbox feeds': 'कनेक्शन',
   'A POS or an inbox that feeds these books': 'POS या इनबॉक्स जिससे इन खातों में एंट्री आती है',
   'Your businesses': 'आपके कारोबार',
   'Switch business or answer an invitation': 'कारोबार बदलें या किसी न्योते का जवाब दें',

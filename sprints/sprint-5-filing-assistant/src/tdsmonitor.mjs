@@ -168,6 +168,21 @@ function evaluate(group, onDate) {
       kind = 'aggregate';
       basis = total;
     }
+  } else if (group.section === '194H') {
+    threshold = need('tds.194H.threshold', onDate, used).value.amountPaise;
+    rate = ratePercent('tds.194H.rate', onDate, used);
+    if (toPaise(total) > threshold) {
+      kind = 'aggregate';
+      basis = total;
+    }
+  } else if (group.section === '194Q') {
+    const found = need('tds.194Q.threshold', onDate, used);
+    threshold = found.value.amountPaise;
+    rate = ratePercent('tds.194Q.rate', onDate, used);
+    if (toPaise(total) > threshold) {
+      kind = 'excess';
+      basis = (toPaise(total) - threshold) / 100;
+    }
   } else {
     return null;
   }

@@ -186,7 +186,7 @@ test('3. a credit note, a reverse-charge bill, receipts and a payment keep the b
   assert.deepEqual([paise(bill.cgst), paise(bill.sgst)], [90000, 90000]);
   assert.ok(bill.selfInvoiceNo, 'a self-invoice is numbered');
 
-  const supplies = (await books.book('create_purchase', { partyName: 'Kolkata Fabrics', partyState: '19', lines: [{ description: 'Grey cloth', hsn: '5208', qty: 100, rate: 200, gstRate: 5 }] })).result.invoice;
+  const supplies = (await books.book('create_purchase', { partyName: 'Kolkata Fabrics', partyGstin: '19AAACG1234F1Z1', partyState: '19', lines: [{ description: 'Grey cloth', hsn: '5208', qty: 100, rate: 200, gstRate: 5 }] })).result.invoice;
   assert.equal(paise(supplies.igst), 100000, 'a bill from West Bengal carries IGST input credit');
 
   await books.book('record_receipt', { invoiceId: 'INV-0001', amount: 5000, mode: 'bank' });

@@ -36,7 +36,7 @@ export const salaryComponent = {
 };
 
 export const tdsProperties = {
-  tdsSection: { type: 'string', enum: ['194A', '194C', '194I', '194J'] },
+  tdsSection: { type: 'string', enum: ['194A', '194C', '194H', '194I', '194J', '194Q'] },
   tdsCategory: { type: 'string', enum: ['professional', 'technical', 'director'] },
   tdsAsset: { type: 'string', enum: ['building', 'plant'] },
   payeePan: { type: 'string', maxLength: 12 },

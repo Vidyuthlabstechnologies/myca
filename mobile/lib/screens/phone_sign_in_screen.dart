@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../api/myca_api.dart';
+import '../app_config.dart';
 import '../app_state.dart';
 import '../brand.dart';
 import '../cloud/cloud_session.dart';
@@ -107,6 +108,14 @@ class _PhoneSignInScreenState extends State<PhoneSignInScreen> with SecureWindow
     });
   }
 
+  Future<void> _guest() {
+    final state = AppScope.of(context);
+    return _run(() async {
+      await state.cloud!.signInAsGuest();
+      await state.refresh();
+    });
+  }
+
   Future<void> _google() {
     final state = AppScope.of(context);
     return _run(() async {
@@ -178,7 +187,8 @@ class _PhoneSignInScreenState extends State<PhoneSignInScreen> with SecureWindow
     final firmOn = state.oidc != null && (_methods?.oidc ?? false);
     final firmHost = _methods?.oidcIssuerHost ?? '';
     final accountOn = googleOn || appleOn || firmOn;
-    final phoneOn = (_methods?.phone ?? true) && !((state.edition == 'US' || state.edition == 'MY') && accountOn);
+    final testServer = state.server?.isTestServer ?? false;
+    final phoneOn = (_methods?.phone ?? true) && (testServer || !((state.edition == 'US' || state.edition == 'MY') && accountOn));
     final phoneOnly = phoneOn && !accountOn;
     final s = UaeStrings.of(context);
     final ae = uaeEdition(context);
@@ -335,6 +345,14 @@ class _PhoneSignInScreenState extends State<PhoneSignInScreen> with SecureWindow
                       ),
                       onSubmitted: (_) => _verify(),
                     ),
+                  if (guestTestBuild && state.edition == 'IN' && !awaitingCode && !secondStep) ...[
+                    const SizedBox(height: 16),
+                    TextButton(
+                      key: const Key('signIn.guest'),
+                      onPressed: _busy ? null : _guest,
+                      child: const Text('Continue without signing in (test build)'),
+                    ),
+                  ],
                   if (_error.isNotEmpty) ...[
                     const SizedBox(height: 12),
                     Text(
