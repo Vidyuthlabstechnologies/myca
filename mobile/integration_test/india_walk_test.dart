@@ -199,10 +199,29 @@ void main() {
 
       final taxes = find.byWidgetPredicate((w) => w is Text && RegExp(r'^\d+ things? (need|needs|waiting)', caseSensitive: false).hasMatch(w.data ?? ''));
       if (taxes.evaluate().isNotEmpty) await openAndShoot(taxes.first, 'tools-taxes');
+      if (taxes.evaluate().isNotEmpty) {
+        await tester.tap(taxes.first, warnIfMissed: false);
+        await settle(tester, 3);
+        for (var i = 0; i < 10 && find.text('Income tax checks').evaluate().isEmpty; i++) {
+          if (find.byType(Scrollable).evaluate().isEmpty) break;
+          await tester.drag(find.byType(Scrollable).first, const Offset(0, -500));
+          await settle(tester, 1);
+        }
+        await shot(tester, 'tools-taxes-bottom');
+        if (find.text('Income tax checks').evaluate().isNotEmpty) {
+          await tester.ensureVisible(find.text('Income tax checks').first);
+          await tester.tap(find.text('Income tax checks').first, warnIfMissed: false);
+          await settle(tester, 3);
+          await shot(tester, 'tools-income-tax-checks');
+          await back(tester);
+        }
+        await back(tester);
+        await settle(tester, 1);
+      }
       await top();
       final seen = <String>{};
       var quiet = 0;
-      for (var pass = 0; pass < 14 && quiet < 2 && clock.elapsed < const Duration(minutes: 20); pass++) {
+      for (var pass = 0; pass < 30 && quiet < 4 && clock.elapsed < const Duration(minutes: 20); pass++) {
         final fresh = [for (final element in find.byType(RowCard).evaluate()) (element.widget as RowCard).title].where((title) => !seen.contains(title)).toList();
         if (fresh.isEmpty) {
           quiet++;
@@ -217,7 +236,7 @@ void main() {
           if (find.byType(Scrollable).evaluate().isEmpty) break;
         }
         if (find.byType(Scrollable).evaluate().isNotEmpty) {
-          await tester.drag(find.byType(Scrollable).first, const Offset(0, -450));
+          await tester.drag(find.byType(Scrollable).first, const Offset(0, -300));
           await settle(tester, 1);
         }
       }
@@ -232,6 +251,22 @@ void main() {
         await settle(tester, 1);
         await shot(tester, 'hi-home-scrolled');
         await tester.drag(find.byType(Scrollable).first, const Offset(0, 1400));
+        await settle(tester, 1);
+      }
+      final hiTaxes = find.byWidgetPredicate((w) => w is Text && RegExp(r'^\d+ काम').hasMatch(w.data ?? ''));
+      if (hiTaxes.evaluate().isNotEmpty) {
+        await tester.ensureVisible(hiTaxes.first);
+        await tester.tap(hiTaxes.first, warnIfMissed: false);
+        await settle(tester, 3);
+        await shot(tester, 'hi-taxes');
+        final first = find.byType(RowCard);
+        if (first.evaluate().isNotEmpty) {
+          await tester.tap(first.first, warnIfMissed: false);
+          await settle(tester, 3);
+          await shot(tester, 'hi-taxes-detail');
+          await back(tester);
+        }
+        await back(tester);
         await settle(tester, 1);
       }
       final fab = find.byType(FloatingActionButton);

@@ -2432,4 +2432,7 @@ const marathi = <String, String>{
   '{inum} differs from GSTR-2B': '{inum} GSTR-2B शी जुळत नाही',
   '{supplier} {bill} is past the MSMED pay-by date': '{supplier} {bill} MSMED च्या देय तारखेनंतरचे आहे',
   'The ledger checksum chain is broken': 'लेजरची चेकसम साखळी तुटलेली आहे',
+  'It was due on {date}, {days} days ago, and MyCA has no filing recorded. If it was filed, record it with its ARN; if not, late filing carries interest and a late fee.': '{date} रोजी देय होते, {days} दिवसांपूर्वी, आणि MyCA मध्ये फाइलिंग नोंदवलेले नाही. फाइल झाले असल्यास ARN सह नोंदवा; नसल्यास उशिरा फाइल केल्यास व्याज आणि विलंब शुल्क लागते.',
+  'It is due on {date}, in {days} days.': '{date} रोजी देय आहे, {days} दिवसांत.',
+  'Debits {debit} against credits {credit}. Every report built on these books is unreliable until this is explained.': 'डेबिट {debit} आणि क्रेडिट {credit}. याचे कारण समजेपर्यंत या खात्यांवर आधारित प्रत्येक अहवाल अविश्वसनीय आहे.',
 };

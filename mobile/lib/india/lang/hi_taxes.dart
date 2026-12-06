@@ -376,4 +376,7 @@ const hiTaxes = <String, String>{
   '{inum} differs from GSTR-2B': '{inum} GSTR-2B से मेल नहीं खाता',
   '{supplier} {bill} is past the MSMED pay-by date': '{supplier} {bill} MSMED की भुगतान तारीख़ से आगे निकल गया',
   'The ledger checksum chain is broken': 'लेजर की चेकसम श्रृंखला टूटी हुई है',
+  'It was due on {date}, {days} days ago, and MyCA has no filing recorded. If it was filed, record it with its ARN; if not, late filing carries interest and a late fee.': '{date} को देय था, {days} दिन पहले, और MyCA में कोई फाइलिंग दर्ज नहीं है। अगर फाइल हो चुकी है तो उसे ARN के साथ दर्ज करें; नहीं तो देर से फाइल करने पर ब्याज और लेट फीस लगती है।',
+  'It is due on {date}, in {days} days.': '{date} को देय है, {days} दिन में।',
+  'Debits {debit} against credits {credit}. Every report built on these books is unreliable until this is explained.': 'डेबिट {debit} और क्रेडिट {credit}। जब तक इसकी वजह नहीं पता चलती, इन बहियों पर बनी हर रिपोर्ट भरोसे लायक नहीं है।',
 };

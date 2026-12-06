@@ -2191,4 +2191,7 @@ const gujarati = <String, String>{
   '{inum} differs from GSTR-2B': '{inum} GSTR-2B સાથે મેળ ખાતું નથી',
   '{supplier} {bill} is past the MSMED pay-by date': '{supplier} {bill} MSMED ની ચુકવણી તારીખ વટાવી ગયું છે',
   'The ledger checksum chain is broken': 'લેજરની ચેકસમ શૃંખલા તૂટેલી છે',
+  'It was due on {date}, {days} days ago, and MyCA has no filing recorded. If it was filed, record it with its ARN; if not, late filing carries interest and a late fee.': '{date} ના રોજ બાકી હતું, {days} દિવસ પહેલાં, અને MyCA માં ફાઇલિંગ નોંધાયેલું નથી. જો ફાઇલ થઈ ગયું હોય તો ARN સાથે નોંધો; નહીંતર મોડું ફાઇલ કરવા પર વ્યાજ અને લેટ ફી લાગે છે.',
+  'It is due on {date}, in {days} days.': '{date} ના રોજ બાકી છે, {days} દિવસમાં.',
+  'Debits {debit} against credits {credit}. Every report built on these books is unreliable until this is explained.': 'ડેબિટ {debit} સામે ક્રેડિટ {credit}. આનું કારણ સમજાય નહીં ત્યાં સુધી આ ચોપડા પરના દરેક રિપોર્ટ ભરોસાપાત્ર નથી.',
 };
