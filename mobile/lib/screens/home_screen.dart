@@ -171,6 +171,13 @@ class _HomeScreenState extends State<HomeScreen> {
         title: const Wordmark(size: 18),
         actions: [
           if (state.edition == 'IN') const IndiaLanguageButton(),
+          if (state.edition == 'IN' && TourScope.maybeOf(context) != null)
+            IconButton(
+              key: const Key('home.tour'),
+              tooltip: inText(context, 'App tour'),
+              icon: const Icon(Icons.help_outline),
+              onPressed: () => TourScope.maybeOf(context)?.start(),
+            ),
           Padding(
             padding: const EdgeInsets.only(right: 9),
             child: Tooltip(
@@ -510,7 +517,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   trailing: const Chevron(),
                   onTap: () => _open(const BooksCheckScreen()),
                 ),
-                if (company.country == 'IN' && TourScope.maybeOf(context) != null)
+                if (state.edition == 'IN' && TourScope.maybeOf(context) != null)
                   RowCard(
                     key: const Key('more.tour'),
                     leading: const TintTile(tint: Tint.ask, mark: Mark.ask),
