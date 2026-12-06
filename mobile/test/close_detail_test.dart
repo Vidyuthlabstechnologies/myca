@@ -37,6 +37,7 @@ const lines = {
   '8 open, 2 high': ['8', '2'],
   'GSTR-1 for 2026-10 has no filing recorded': ['GSTR-1', '2026-10'],
   'GSTR-1 for October 2026 has no filing recorded': ['GSTR-1', 'October 2026'],
+  'GSTR-1 for November 2026 is due on 11 December 2026': ['November 2026', '11 December 2026'],
   'GSTR-3B for 2026-10 is due on 2026-11-20': ['GSTR-3B', '2026-10', '2026-11-20'],
   'TDS for 2026-10 is not recorded as deposited': ['TDS', '2026-10'],
   'INV-0003 cannot be reported in GSTR-1 for October 2026': ['INV-0003', 'October 2026'],
