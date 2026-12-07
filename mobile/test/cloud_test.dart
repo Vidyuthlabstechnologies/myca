@@ -9,6 +9,7 @@ import 'package:myca/main.dart';
 
 import 'fake_api.dart';
 import 'fake_cloud.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 CloudSession sessionOn(FakeCloud cloud, [MemoryTokenStore? tokens]) =>
     CloudSession(baseUrl: 'https://api.example.test', tokens: tokens ?? MemoryTokenStore(), client: cloud.client);
@@ -28,6 +29,8 @@ AppState hostedState(CloudSession session, {bool welcomed = true}) => AppState(
     );
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   test('signing in keeps the tokens in the store and never the code', () async {
     final cloud = FakeCloud();
     final tokens = MemoryTokenStore();
@@ -68,6 +71,9 @@ void main() {
     expect(find.text('Tell us about the business'), findsOneWidget);
     expect(find.byKey(const Key('setup.composition')), findsNothing);
     await tester.enterText(find.widgetWithText(TextField, 'Business name'), 'Sharma Kirana');
+    await tester.ensureVisible(find.byKey(const Key('setup.kind.retail')));
+    await tester.tap(find.byKey(const Key('setup.kind.retail')));
+    await tester.pump();
     await tester.enterText(find.widgetWithText(TextField, 'GSTIN'), '29AAACH7409R1ZV');
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('setup.composition')), findsOneWidget);
@@ -196,6 +202,9 @@ void main() {
 
     expect(find.text('Tell us about the business'), findsOneWidget);
     await tester.enterText(find.widgetWithText(TextField, 'Business name'), 'Asha Traders');
+    await tester.ensureVisible(find.byKey(const Key('setup.kind.retail')));
+    await tester.tap(find.byKey(const Key('setup.kind.retail')));
+    await tester.pump();
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
     expect(find.text('Choose the state your business is in.'), findsOneWidget);
@@ -225,6 +234,9 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
 
+    expect(find.byKey(const Key('explainer.screen')), findsOneWidget, reason: 'Bahi plays the story for the kind of business just chosen');
+    await tester.tap(find.byKey(const Key('explainer.skip')));
+    await tester.pumpAndSettle();
     expect(find.text('Asha Traders'), findsOneWidget);
     expect(find.text('You are all caught up'), findsOneWidget);
   });
