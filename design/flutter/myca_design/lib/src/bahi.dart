@@ -1,17 +1,22 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:rive/rive.dart' as rive;
+
+import 'bahi_mouth.dart';
 
 enum BahiMood { happy, thinking, celebrate, worried, wave }
 
 class Bahi extends StatefulWidget {
-  const Bahi({super.key, this.mood = BahiMood.happy, this.size = 96, this.talking = false});
+  const Bahi({super.key, this.mood = BahiMood.happy, this.size = 96, this.talking = false, this.voice, this.speaking = false});
 
   final BahiMood mood;
   final double size;
   final bool talking;
+  final ValueListenable<Viseme>? voice;
+  final bool speaking;
 
   static const name = 'Bahi';
   static const package = 'myca_design';
@@ -107,7 +112,10 @@ class _BahiState extends State<Bahi> with SingleTickerProviderStateMixin {
     final controller = _rive;
     final size = widget.size;
     final Widget body;
-    if (controller != null && !_still) {
+    final voice = widget.voice;
+    if (voice != null && widget.speaking && Bahi.live) {
+      body = BahiSpeaking(key: const ValueKey('speaking'), mood: widget.mood.name, size: size, voice: voice);
+    } else if (controller != null && !_still) {
       body = rive.RiveWidget(controller: controller, fit: rive.Fit.contain);
     } else {
       body = _Still(mood: widget.mood, size: size, breath: _breath);

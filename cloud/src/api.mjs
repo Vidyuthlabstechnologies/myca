@@ -46,6 +46,8 @@ import { inWords } from '../../platform/src/words.mjs';
 import { createInbound, INBOUND_HEADER, relayTokenMatches } from './inbound.mjs';
 import { createWhatsApp } from './whatsapp.mjs';
 import { chatText, withChatLanguage } from './chat-text.mjs';
+import { guideReply } from '../../platform/src/guide.mjs';
+import { guideWithModel, modelConfigured } from '../../platform/src/model-adapter.mjs';
 import { parseRequestJson } from './request-json.mjs';
 import { htmlEscape } from '../../platform/src/text-safe.mjs';
 import { DEMO_BLOCKED_ACTIONS, seedDemo } from './demo.mjs';
@@ -999,6 +1001,7 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
       }
 
       if (action === 'ask') await throttle('ask', user.userId);
+      if (action === 'guide') await throttle('guide', user.userId);
       if (action === 'uploads') await throttle('upload', user.userId);
       const body = await readJson(req, action === 'uploads' ? MAX_UPLOAD_BYTES : action === 'replace' ? Math.min(MAX_BUSINESS_BYTES, budget.limit) : MAX_BODY_BYTES);
       if (action === 'brief') {
@@ -1055,6 +1058,7 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
         }
         return govt.approvals(businessId, context, actor, 'POST', body);
       }
+      if (action === 'guide') return runner.withReadOnlyBooks(businessId, context, () => guideReply(body, { configured: modelConfigured, call: guideWithModel }));
       if (sharedView) {
         if (action === 'query') return runner.withSharedBooks(businessId, context, (session) => session.query(body.name, body.args || {}, actor));
         if (action === 'ask') {

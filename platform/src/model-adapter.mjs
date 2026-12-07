@@ -275,6 +275,29 @@ export async function translateWithModel({ text, from, to, accept = null }) {
   return { ok: true, text: use.input.text };
 }
 
+const GUIDE_MAX_TOKENS = 400;
+const guidance = modelCache({ max: 500, ttlMs: 60 * 60 * 1000 });
+
+export async function guideWithModel({ system, user, cacheKey = '', accept = null }) {
+  const key = cacheKey ? `${cacheKey}|${currentCountryCode()}|${modelConfig().model}` : '';
+  const known = key ? guidance.get(key) : undefined;
+  if (known !== undefined) return { ok: true, text: known, cached: true };
+  const called = await callModel({
+    system,
+    tools: [{ name: 'guidance', description: 'What to say to the owner.', input_schema: { type: 'object', additionalProperties: false, required: ['say'], properties: { say: { type: 'string' } } } }],
+    tool_choice: { type: 'tool', name: 'guidance' },
+    messages: [{ role: 'user', content: user }],
+  }, undefined, GUIDE_MAX_TOKENS);
+  if (!called.ok) return called;
+  if (called.response?.stop_reason === 'max_tokens') return { ok: false, error: 'MODEL_TRUNCATED' };
+  const use = toolUseOf(called.response);
+  if (!use || use.name !== 'guidance' || typeof use.input?.say !== 'string') return { ok: false, error: 'MODEL_NO_TOOL' };
+  const text = use.input.say.trim();
+  if (typeof accept === 'function' && !accept(text)) return { ok: false, error: 'GUIDE_REJECTED' };
+  if (key) guidance.set(key, text);
+  return { ok: true, text };
+}
+
 const SYSTEM_READ = [
   'You read one business document and copy what it says into the structure asked for.',
   'Copy figures exactly as printed; never total, split, convert or infer a number that is not on the page.',

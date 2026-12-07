@@ -49,6 +49,10 @@ import 'my/my_strings.dart';
 import 'shared_file.dart';
 import 'theme.dart';
 import 'us/us_text_scaler.dart';
+import 'mascot/guide.dart';
+import 'mascot/guide_lines.dart';
+import 'mascot/guide_overlay.dart';
+import 'mascot/guide_source.dart';
 import 'tour/tour.dart';
 import 'widgets/wallpaper.dart';
 import 'tour/tour_coach.dart';
@@ -154,9 +158,19 @@ class MycaApp extends StatefulWidget {
 
 class _MycaAppState extends State<MycaApp> with WidgetsBindingObserver {
   final _navigator = GlobalKey<NavigatorState>();
-  late final _tour = TourController(navigator: _navigator, onFinished: _tourFinished, languageChoice: widget.state.languageChoice, voice: widget.voice, shareText: widget.state.shareText);
+  late final _guide = GuideController(
+    voice: _tour.voice,
+    currentScreen: () => _navigator.currentContext is Element ? guideScreenAt(_navigator.currentContext! as Element) : 'other',
+    currentFacts: () => guideFacts(widget.state.snapshot),
+    appLanguage: () => widget.state.language.isNotEmpty ? widget.state.language : WidgetsBinding.instance.platformDispatcher.locale.languageCode,
+    source: () => widget.state.api is GuideSource ? widget.state.api as GuideSource : null,
+    store: const DeviceGuideStore(),
+  );
+  late final _tour = TourController(navigator: _navigator, onFinished: _tourFinished, onFailed: _tourFailed, languageChoice: widget.state.languageChoice, voice: widget.voice, shareText: widget.state.shareText);
   final _messenger = GlobalKey<ScaffoldMessengerState>();
   bool _openingShared = false;
+
+  void _tourFailed() => _messenger.currentState?.showSnackBar(SnackBar(content: Text(guideLine(_guide.language, 'ui.tourFailed'))));
 
   Future<void> _tourFinished(bool startBooks) async {
     if (startBooks && !widget.state.welcomed) await widget.state.finishWelcome();
@@ -167,6 +181,8 @@ class _MycaAppState extends State<MycaApp> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     widget.state.addListener(_openSharedFile);
+    _tour.addListener(_quietGuide);
+    unawaited(_guide.start());
     widget.state.start().then((_) => widget.state.checkSharedFile());
   }
 
@@ -174,8 +190,14 @@ class _MycaAppState extends State<MycaApp> with WidgetsBindingObserver {
   void dispose() {
     widget.state.removeListener(_openSharedFile);
     WidgetsBinding.instance.removeObserver(this);
+    _tour.removeListener(_quietGuide);
+    _guide.dispose();
     _tour.dispose();
     super.dispose();
+  }
+
+  void _quietGuide() {
+    if (_tour.active && _guide.open) unawaited(_guide.close());
   }
 
   void _openSharedFile() {
@@ -243,6 +265,7 @@ class _MycaAppState extends State<MycaApp> with WidgetsBindingObserver {
                 children: [
                   if (child != null) _Readable(us: widget.state.edition == 'US', child: child),
                   if (_tour.coaching && !widget.state.locked) TourCoach(tour: _tour),
+                  if (widget.state.edition == 'IN' && !_tour.active && !widget.state.locked && !widget.state.loading) GuideOverlay(guide: _guide, navigator: _navigator, onTour: _tour.start),
                   if (widget.state.locked) AppScope(state: widget.state, child: const MycaWallpaper(child: LockScreen())),
                 ],
                 );
