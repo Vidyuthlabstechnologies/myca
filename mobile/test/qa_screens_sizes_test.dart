@@ -315,9 +315,9 @@ void main() {
     await hosted(const PlanScreen())(tester);
     await scrollThrough(tester);
     expect(find.text('₹999 a month plus GST'), findsOneWidget);
-    expect(find.text('₹1,999 a month plus GST'), findsOneWidget);
-    expect(find.text('₹4,999 a month plus GST'), findsOneWidget);
-    expect(find.text('₹5,999 a month plus GST'), findsOneWidget);
+    expect(find.text('₹2,499 a month plus GST'), findsOneWidget);
+    expect(find.text('₹9,999 a month plus GST'), findsOneWidget);
+    expect(find.text('₹7,999 a month plus GST'), findsOneWidget);
     expect(find.textContaining('Opening soon'), findsOneWidget);
     for (final widget in tester.widgetList<Text>(find.textContaining(RegExp('penalt', caseSensitive: false)))) {
       expect(widget.data, contains('are not covered'));

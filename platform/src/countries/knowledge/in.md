@@ -43,9 +43,9 @@ themselves live in `sprints/statutory-rules`.
 
 ## Payments
 
-- Monthly plans are ₹999 (Essentials), ₹1,999 (Pro), ₹4,999 (MyCA Assured, a CA reviews and
-  files GST and TDS every month) and ₹5,999 (CA firm); yearly they are ₹9,999, ₹19,999, ₹49,999
-  and ₹59,999. There is no free plan (settled 2026-11-10; premium prices settled 2026-11-14).
+- Monthly plans are ₹999 (Essentials), ₹2,499 (Pro), ₹9,999 (MyCA Assured, a CA reviews and
+  files GST and TDS every month) and ₹7,999 (CA firm); yearly they are ₹9,999, ₹24,999, ₹99,999
+  and ₹79,999. There is no free plan (settled 2026-11-10; premium prices settled 2026-11-14, repriced from cost 2026-12-07, docs/product/INDIA-PRICING-COST-MODEL.md).
   They are software subscriptions, which Google's policy requires to go through Play billing.
   MyCA Assured is not sold until a CA team is signed.
 - MyCA makes no promise to pay a customer's penalties or interest. The promise is accuracy: if a
