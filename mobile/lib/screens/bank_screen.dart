@@ -14,6 +14,7 @@ import '../theme.dart';
 import '../uae/uae_edition.dart';
 import '../uae/uae_strings.dart';
 import '../widgets.dart';
+import 'bank_feed_screen.dart';
 import 'head_picker.dart';
 import 'invoice_bank_screen.dart';
 import 'party_picker.dart';
@@ -265,6 +266,10 @@ class _BankScreenState extends State<BankScreen> with ProposalFlow {
       ActionChip(label: Text(s.bookBankCharges), onPressed: busy ? null : _bookCharges),
       ActionChip(label: Text(s.rules), onPressed: busy ? null : () => _rules(recon)),
       ActionChip(label: Text(s.addAccount), onPressed: busy ? null : _addAccount),
+      if (moneyCountry == 'IN' && AppScope.of(context).cloud != null) ActionChip(label: Text(inText(context, 'Fetch from my bank')), onPressed: busy ? null : () async {
+        final done = await Navigator.of(context).push<bool>(MaterialPageRoute<bool>(builder: (_) => BankFeedScreen(account: _account)));
+        if (done == true && mounted) setState(() => _recon = _load());
+      }),
       if (moneyCountry == 'IN') ActionChip(label: Text(inText(context, 'Bank details on invoices')), onPressed: busy ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const InvoiceBankScreen()))),
       ActionChip(label: Text(s.saveAsExcel), onPressed: busy || _saving ? null : _saveExcel),
     ],

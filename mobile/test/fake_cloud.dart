@@ -18,6 +18,8 @@ class FakeCloud {
   final uploads = <String, String>{};
   final quickoCalls = <Map<String, Object?>>[];
   final ifscCalls = <String>[];
+  bool bankFeedAvailable = true;
+  final bankFeedSteps = <String>[];
   final quickoSessions = <Map<String, Object?>>[];
   final imports = <String>[];
   final myInvitations = <Map<String, Object?>>[];
@@ -625,6 +627,22 @@ class FakeCloud {
         gstPortalSessions.remove(gstin);
         return _json(200, {'ok': true, 'gstin': gstin, 'disconnected': true});
       }
+    }
+    if (path == '$books/bank-feed' && request.method == 'GET') {
+      return _json(200, {'ok': true, 'available': bankFeedAvailable, 'provider': bankFeedAvailable ? 'setu' : null, 'hint': bankFeedAvailable ? '' : 'Bank balance feeds are not switched on for this service yet.', 'consents': const <Object?>[]});
+    }
+    if (path == '$books/bank-feed' && request.method == 'POST') {
+      final step = '${body['step']}';
+      bankFeedSteps.add(step);
+      if (step == 'start') return _json(200, {'ok': true, 'id': 'consent-1', 'url': 'https://fiu.example.test/webview/1', 'status': 'PENDING'});
+      return _json(200, {
+        'ok': true,
+        'id': 'consent-1',
+        'accounts': [
+          {'maskedNumber': 'XXXXXX4373', 'type': 'CURRENT', 'ifsc': 'ICIC0001124', 'balance': 101666.33, 'currency': 'INR', 'balanceAsOf': '2026-12-06T07:50:00+00:00', 'transactionCount': 2},
+        ],
+        'statement': {'Account': [{'maskedAccNumber': 'XXXXXX4373'}]},
+      });
     }
     if (path == '$books/ifsc' && request.method == 'GET') {
       final code = request.url.queryParameters['code'] ?? '';

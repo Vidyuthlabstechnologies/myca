@@ -103,6 +103,13 @@ const _messages = {
   'PASSWORD_REQUIRED': 'Enter the income tax portal password.',
   'INVALID_PAN': 'That PAN is not valid. It looks like ABCDE1234F.',
   'INVALID_TAN': 'That TAN is not valid. It looks like BLRA12345B.',
+  'AA_NOT_CONFIGURED': 'Bank balance feeds are not switched on for this service yet.',
+  'AA_UNREACHABLE': 'The bank connection service could not be reached. Try again in a minute.',
+  'AA_PROVIDER_REFUSED': 'The bank connection service refused the request. Try again later.',
+  'AA_DATA_NOT_READY': 'The bank has not sent the data yet. Try again in a minute.',
+  'AA_NO_ACCOUNTS': 'The bank sent no accounts. Check that you approved a savings or current account.',
+  'CONSENT_NOT_FOUND': 'That bank connection was not found. Start again.',
+  'INVALID_MOBILE': 'Use the 10-digit mobile number your bank has on record.',
   'IFSC_NOT_FOUND': 'No bank branch has that IFSC. Check it against your cheque book or passbook.',
   'IFSC_LOOKUP_UNAVAILABLE': 'The bank directory could not be reached. You can still type the details yourself.',
   'INVALID_IFSC': 'That IFSC is not valid. It has 11 characters, like SBIN0001234.',
@@ -1078,6 +1085,15 @@ class CloudSession {
 
   /// Bank, branch and address for an IFSC (public bank directory; only the IFSC leaves the phone).
   Future<IfscDetails> ifscLookup(String ifsc) async => IfscDetails.fromJson(_accepted(await call('GET', '$_books/ifsc?code=${Uri.encodeQueryComponent(ifsc)}')));
+
+  /// Bank balances and transactions through the RBI Account Aggregator (the owner approves on the aggregator's own page).
+  Future<Map<String, dynamic>> bankFeedStatus() async => _accepted(await call('GET', '$_books/bank-feed'));
+
+  Future<Map<String, dynamic>> bankFeedStep(String step, {String mobile = '', String id = ''}) async => _accepted(await call('POST', '$_books/bank-feed', {
+        'step': step,
+        if (mobile.isNotEmpty) 'mobile': mobile,
+        if (id.isNotEmpty) 'id': id,
+      }));
 
   Future<QuickoStatus> quickoStatus() async => QuickoStatus.fromJson(_accepted(await call('GET', '$_books/quicko')));
 
