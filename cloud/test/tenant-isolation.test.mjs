@@ -47,6 +47,8 @@ const MATRIX = {
   'gst-gstr3b': [NO_GET, OWNER_AND_LIVE_ACCOUNTANT],
   'gst-portal': [OWNER_AND_LIVE_ACCOUNTANT, OWNER_AND_LIVE_ACCOUNTANT],
   'gstin-check': [NO_GET, EVERYONE],
+  guide: [NO_GET, EVERYONE],
+  speak: [NO_GET, EVERYONE],
   'gusto-connect': [NO_GET, OWNER_WRITES],
   ifsc: [EVERYONE, NO_POST],
   inbound: [OWNER, OWNER_WRITES],

@@ -3,7 +3,7 @@
 The India app has tables for English, Hindi, Marathi, Gujarati, Tamil, Telugu, Kannada and Bengali. **It launches with
 English, Hindi, Marathi, Tamil, Telugu and Kannada** (`launch: true`, PR #417, 29 Nov 2026, which replaced the 22 Nov
 English-and-Hindi-only decision). Gujarati and Bengali stay in the code but are not offered, and a phone set to either
-opens the app in English, until a native speaker has reviewed that language. Malayalam is used for the app tour only.
+opens the app in English, until a native speaker has reviewed that language. Malayalam and Gujarati are also used for the app tour and the Bahi guide (`docs/product/INDIA-MASCOT-GUIDE.md`).
 The app follows the phone's language when it is offered, and the owner can pick another one from the
 translate button on the home screen (or "Same as my phone").
 
@@ -17,7 +17,7 @@ launch each language needs one native speaker who runs a business to read every 
 | --- | --- | --- | --- | --- |
 | Hindi | hi | all India lines (about 1,990) | needed | yes, launched before review (`launch: true`) |
 | Marathi | mr | all of Hindi's lines | needed | yes, launched before review (`launch: true`) |
-| Gujarati | gu | all of Hindi's lines | needed | hidden |
+| Gujarati | gu | all of Hindi's lines | needed | tour and Bahi guide only (`tourOnly: true`) |
 | Tamil | ta | all of Hindi's lines | needed | yes, launched before review (`launch: true`) |
 | Telugu | te | all of Hindi's lines | needed | yes, launched before review (`launch: true`) |
 | Kannada | kn | all of Hindi's lines | needed | yes, launched before review (`launch: true`) |

@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto';
 export const LIMITS = Object.freeze({
   signIn: { max: 60, windowSeconds: 600 },
   ask: { max: 120, windowSeconds: 3600 },
+  guide: { max: 240, windowSeconds: 3600 },
+  speak: { max: 400, windowSeconds: 3600 },
   askPaused: { max: 1, windowSeconds: 3600 },
   whatsappStranger: { max: 2, windowSeconds: 86400 },
   whatsappMenu: { max: 30, windowSeconds: 3600 },

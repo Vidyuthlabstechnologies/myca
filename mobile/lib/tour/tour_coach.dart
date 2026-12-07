@@ -205,7 +205,10 @@ class _CoachCardState extends State<_CoachCard> {
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Bahi(mood: step.mood, size: mascot, talking: _talking),
+                        ValueListenableBuilder<bool>(
+                          valueListenable: tour.mouth.speaking,
+                          builder: (context, speaking, _) => Bahi(mood: step.mood, size: mascot, talking: _talking && !speaking, voice: tour.mouth.mouth, speaking: speaking),
+                        ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Padding(
