@@ -23,6 +23,12 @@ export function lineKey(lang, text) {
   return h.toString(16).padStart(16, '0');
 }
 
+function checkedAudio(bytes) {
+  const mp3 = bytes.length > 4 && ((bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33) || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0));
+  if (!mp3 || bytes.length > 2_000_000) throw new Error('Sarvam did not return a usable mp3');
+  return bytes;
+}
+
 async function synth(lang, text) {
   for (let attempt = 0; attempt < 4; attempt++) {
     const res = await fetch('https://api.sarvam.ai/text-to-speech', {
@@ -32,7 +38,7 @@ async function synth(lang, text) {
     });
     if (res.ok) {
       const body = await res.json();
-      return Buffer.from(body.audios.join(''), 'base64');
+      return checkedAudio(Buffer.from(body.audios.join(''), 'base64'));
     }
     await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
   }
