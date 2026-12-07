@@ -320,6 +320,13 @@ variable "model_api_key" {
   sensitive   = true
 }
 
+variable "speech_api_key" {
+  description = "Sarvam API key for the guide and tour voice (SARVAM_API_KEY). Empty leaves the phone voice in use."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
 variable "model_name" {
   description = "Model id sent to the model provider. Empty uses the engine default."
   type        = string
