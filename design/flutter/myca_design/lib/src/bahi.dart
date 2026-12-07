@@ -47,6 +47,7 @@ class _BahiState extends State<Bahi> with SingleTickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
+    widget.voice?.addListener(_pushViseme);
     if (Bahi.live) unawaited(_attach());
   }
 
@@ -70,7 +71,16 @@ class _BahiState extends State<Bahi> with SingleTickerProviderStateMixin {
     final data = _data;
     if (data == null) return;
     data.number('mood')?.value = widget.mood.index.toDouble();
-    data.boolean('talking')?.value = widget.talking;
+    data.boolean('talking')?.value = widget.talking && !_nativeMouth;
+    _pushViseme();
+  }
+
+  bool get _nativeMouth => _data?.number('viseme') != null && widget.voice != null && widget.speaking;
+
+  void _pushViseme() {
+    final slot = _data?.number('viseme');
+    if (slot == null) return;
+    slot.value = widget.voice != null && widget.speaking ? widget.voice!.value.index.toDouble() : 0;
   }
 
   @override
@@ -88,11 +98,16 @@ class _BahiState extends State<Bahi> with SingleTickerProviderStateMixin {
   @override
   void didUpdateWidget(Bahi old) {
     super.didUpdateWidget(old);
-    if (old.mood != widget.mood || old.talking != widget.talking) _push();
+    if (old.voice != widget.voice) {
+      old.voice?.removeListener(_pushViseme);
+      widget.voice?.addListener(_pushViseme);
+    }
+    if (old.mood != widget.mood || old.talking != widget.talking || old.speaking != widget.speaking || old.voice != widget.voice) _push();
   }
 
   @override
   void dispose() {
+    widget.voice?.removeListener(_pushViseme);
     _breath.dispose();
     _data?.dispose();
     _rive?.dispose();
@@ -113,7 +128,9 @@ class _BahiState extends State<Bahi> with SingleTickerProviderStateMixin {
     final size = widget.size;
     final Widget body;
     final voice = widget.voice;
-    if (voice != null && widget.speaking && Bahi.live) {
+    if (controller != null && !_still && _nativeMouth) {
+      body = rive.RiveWidget(controller: controller, fit: rive.Fit.contain);
+    } else if (voice != null && widget.speaking && Bahi.live) {
       body = BahiSpeaking(key: const ValueKey('speaking'), mood: widget.mood.name, size: size, voice: voice);
     } else if (controller != null && !_still) {
       body = rive.RiveWidget(controller: controller, fit: rive.Fit.contain);
