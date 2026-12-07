@@ -16,6 +16,7 @@ import '../brand.dart';
 import '../format.dart';
 import '../marks.dart';
 import '../registers.dart';
+import '../mascot/explainer_launch.dart';
 import '../tour/tour.dart';
 import '../theme.dart';
 import '../uae/uae_strings.dart';
@@ -517,6 +518,15 @@ class _HomeScreenState extends State<HomeScreen> {
                   trailing: const Chevron(),
                   onTap: () => _open(const BooksCheckScreen()),
                 ),
+                if (state.edition == 'IN' && TourScope.maybeOf(context) != null)
+                  RowCard(
+                    key: const Key('more.story'),
+                    leading: const TintTile(tint: Tint.ask, mark: Mark.ask),
+                    title: inText(context, 'Your business story'),
+                    subtitle: inText(context, 'Bahi explains money, GST and MyCA for your kind of business.'),
+                    trailing: const Chevron(),
+                    onTap: () => playBusinessExplainer(context, businessName: company.name),
+                  ),
                 if (state.edition == 'IN' && TourScope.maybeOf(context) != null)
                   RowCard(
                     key: const Key('more.tour'),
