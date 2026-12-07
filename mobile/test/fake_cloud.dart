@@ -73,9 +73,9 @@ class FakeCloud {
   final recordedPurchases = <String>[];
   List<Map<String, Object?>> plans = [
     {'id': 'essentials', 'title': 'Essentials', 'monthlyRupees': 999, 'yearlyRupees': 9999, 'productId': '', 'buyable': false, 'limits': {'invoicesPerMonth': null, 'members': 2}, 'features': ['books', 'post', 'chat', 'gst-reports', 'team']},
-    {'id': 'pro', 'title': 'Pro', 'monthlyRupees': 1999, 'yearlyRupees': 19999, 'productId': '', 'buyable': false, 'opening': true, 'limits': {'invoicesPerMonth': null, 'members': 5}, 'features': ['books', 'post', 'chat', 'gst-reports', 'gst-returns', 'einvoice', 'connectors', 'whatsapp', 'team']},
-    {'id': 'assured', 'title': 'MyCA Assured', 'monthlyRupees': 4999, 'yearlyRupees': 49999, 'productId': '', 'buyable': false, 'limits': {'invoicesPerMonth': null, 'members': 5}, 'features': ['books', 'post', 'chat', 'gst-reports', 'gst-returns', 'einvoice', 'connectors', 'whatsapp', 'team', 'ca-assured', 'accuracy-promise', 'priority-support']},
-    {'id': 'firm', 'title': 'CA firm', 'monthlyRupees': 5999, 'yearlyRupees': 59999, 'productId': '', 'buyable': false, 'limits': {'invoicesPerMonth': null, 'members': 25}, 'features': ['books', 'post', 'chat', 'gst-reports', 'gst-returns', 'einvoice', 'connectors', 'whatsapp', 'team', 'priority-support']},
+    {'id': 'pro', 'title': 'Pro', 'monthlyRupees': 2499, 'yearlyRupees': 24999, 'productId': '', 'buyable': false, 'opening': true, 'limits': {'invoicesPerMonth': null, 'members': 5}, 'features': ['books', 'post', 'chat', 'gst-reports', 'gst-returns', 'einvoice', 'connectors', 'whatsapp', 'team']},
+    {'id': 'assured', 'title': 'MyCA Assured', 'monthlyRupees': 9999, 'yearlyRupees': 99999, 'productId': '', 'buyable': false, 'limits': {'invoicesPerMonth': null, 'members': 5}, 'features': ['books', 'post', 'chat', 'gst-reports', 'gst-returns', 'einvoice', 'connectors', 'whatsapp', 'team', 'ca-assured', 'accuracy-promise', 'priority-support']},
+    {'id': 'firm', 'title': 'CA firm', 'monthlyRupees': 7999, 'yearlyRupees': 79999, 'productId': '', 'buyable': false, 'limits': {'invoicesPerMonth': null, 'members': 25}, 'features': ['books', 'post', 'chat', 'gst-reports', 'gst-returns', 'einvoice', 'connectors', 'whatsapp', 'team', 'priority-support']},
   ];
   Map<String, Object?> subscription = {'plan': 'pro', 'planTitle': 'Pro', 'enforced': true, 'trial': {'daysLeft': 12}};
 
@@ -532,8 +532,8 @@ class FakeCloud {
         'ok': true,
         'plans': [
           {'id': 'essentials', 'title': 'Essentials', 'monthlyRupees': 999, 'yearlyRupees': 9999, 'buyable': false, 'features': ['books', 'post', 'chat', 'gst-reports', 'team'], 'limits': {'members': 2}},
-          {'id': 'pro', 'title': 'Pro', 'monthlyRupees': 1999, 'yearlyRupees': 19999, 'buyable': false, 'features': ['books', 'post', 'chat', 'gst-reports', 'gst-returns', 'einvoice', 'connectors', 'whatsapp', 'team'], 'limits': {'members': 5}},
-          {'id': 'assured', 'title': 'MyCA Assured', 'monthlyRupees': 4999, 'yearlyRupees': 49999, 'buyable': false, 'features': ['books', 'post', 'chat', 'gst-reports', 'gst-returns', 'einvoice', 'connectors', 'whatsapp', 'team', 'ca-assured'], 'limits': {'members': 5}},
+          {'id': 'pro', 'title': 'Pro', 'monthlyRupees': 2499, 'yearlyRupees': 24999, 'buyable': false, 'features': ['books', 'post', 'chat', 'gst-reports', 'gst-returns', 'einvoice', 'connectors', 'whatsapp', 'team'], 'limits': {'members': 5}},
+          {'id': 'assured', 'title': 'MyCA Assured', 'monthlyRupees': 9999, 'yearlyRupees': 99999, 'buyable': false, 'features': ['books', 'post', 'chat', 'gst-reports', 'gst-returns', 'einvoice', 'connectors', 'whatsapp', 'team', 'ca-assured'], 'limits': {'members': 5}},
         ],
       });
     }
