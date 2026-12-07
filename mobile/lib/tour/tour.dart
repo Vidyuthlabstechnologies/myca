@@ -13,8 +13,12 @@ import '../screens/ask_screen.dart';
 import '../screens/books_check_screen.dart';
 import '../screens/expenses_screen.dart';
 import '../screens/party_screen.dart';
+import '../screens/reminders_screen.dart';
+import '../screens/reports_screen.dart';
 import '../screens/taxes_screen.dart';
 import 'sample_books_api.dart';
+import '../mascot/guide_lines.dart';
+import '../mascot/mouth_driver.dart';
 import 'tour_voice.dart';
 
 enum TourWait { next, sale, posted }
@@ -106,8 +110,23 @@ final tourSteps = <TourStep>[
   ),
   TourStep(
     mood: BahiMood.happy,
+    say: (c) => guideLine(indiaLang(c), 'tour.reminders'),
+    open: () => const RemindersScreen(),
+  ),
+  TourStep(
+    mood: BahiMood.thinking,
+    say: (c) => guideLine(indiaLang(c), 'tour.reports'),
+    open: () => const ReportsScreen(),
+  ),
+  TourStep(
+    mood: BahiMood.happy,
     say: (c) => inText(c, 'And you can just ask, in English or Hinglish. Try "Who owes me?"'),
     open: () => const AskScreen(first: 'How is business?'),
+    place: TourPlace.aboveInput,
+  ),
+  TourStep(
+    mood: BahiMood.wave,
+    say: (c) => guideLine(indiaLang(c), 'tour.helper'),
     place: TourPlace.aboveInput,
   ),
   TourStep(
@@ -174,7 +193,7 @@ class TourApi implements MycaApi {
 }
 
 class TourController extends ChangeNotifier {
-  TourController({required this.navigator, this.onFinished, this.languageChoice, TourVoice? voice, DateTime Function()? now, Future<bool> Function(String text)? shareText})
+  TourController({required this.navigator, this.onFinished, this.onFailed, this.languageChoice, TourVoice? voice, DateTime Function()? now, Future<bool> Function(String text)? shareText})
     : voice = voice ?? DeviceTourVoice(),
       _now = now ?? (() => DateTime(2026, 10, 5, 10, 30)),
       _shareText = shareText ?? _noShare;
@@ -184,6 +203,7 @@ class TourController extends ChangeNotifier {
   final GlobalKey<NavigatorState> navigator;
   final ValueNotifier<String>? languageChoice;
   final TourVoice voice;
+  final mouth = MouthDriver();
   bool muted = false;
   String? language;
   bool hidden = false;
@@ -193,6 +213,7 @@ class TourController extends ChangeNotifier {
   bool get coachBelow => coaching && !hidden && !sheetOpen && step.place != TourPlace.top;
   bool voiceUnavailable = false;
   final Future<void> Function(bool startBooks)? onFinished;
+  final VoidCallback? onFailed;
   final DateTime Function() _now;
   final Future<bool> Function(String text) _shareText;
   late final observer = _TourObserver(this);
@@ -246,7 +267,12 @@ class TourController extends ChangeNotifier {
     );
     sample = state;
     notifyListeners();
-    await state.start();
+    try {
+      await state.start();
+    } on Object {
+      await finish();
+      onFailed?.call();
+    }
   }
 
   void _onApi(String event, String name) {
@@ -310,27 +336,41 @@ class TourController extends ChangeNotifier {
   void setLanguage(String? code) {
     if (code == language) return;
     language = code;
+    mouth.stop();
     unawaited(voice.stop());
     notifyListeners();
   }
 
   void toggleVoice() {
     muted = !muted;
-    if (muted) unawaited(voice.stop());
+    if (muted) {
+      mouth.stop();
+      unawaited(voice.stop());
+    }
     notifyListeners();
   }
 
   Future<void> speak(String text, String language) async {
     if (muted) return;
+    await Future<void>.value();
+    mouth.stop();
     final state = await voice.speak(text, language);
     final gone = state == TourVoiceState.unavailable;
+    if (!gone && !muted) mouth.begin(text, timing: voice is VoiceTiming ? voice as VoiceTiming : null);
     if (gone != voiceUnavailable) {
       voiceUnavailable = gone;
       notifyListeners();
     }
   }
 
+  @override
+  void dispose() {
+    mouth.dispose();
+    super.dispose();
+  }
+
   Future<void> finish({bool startBooks = false}) async {
+    mouth.stop();
     unawaited(voice.stop());
     language = null;
     if (!active) return;

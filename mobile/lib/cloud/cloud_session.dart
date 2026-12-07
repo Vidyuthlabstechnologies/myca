@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import '../api/models.dart';
 import '../api/myca_api.dart';
 import '../growth.dart';
+import '../mascot/guide_source.dart';
 import 'apple_auth.dart';
 import '../format.dart';
 import '../india/india_strings.dart';
@@ -1556,7 +1557,7 @@ class CloudSession {
   }
 }
 
-class _CloudBooksApi implements MycaApi {
+class _CloudBooksApi implements MycaApi, GuideSource, SpeechSource {
   _CloudBooksApi(this._session);
 
   final CloudSession _session;
@@ -1581,6 +1582,26 @@ class _CloudBooksApi implements MycaApi {
   @override
   Future<SignInResult> signIn(String userId, String pin) async =>
       const SignInResult(ok: false, error: 'USE_PHONE_SIGN_IN');
+
+  @override
+  Future<String?> guide({required String lang, required String screen, Map<String, Object?> facts = const {}, String question = ''}) async {
+    final body = await _session.call('POST', '${_session._books}/guide', {
+      'lang': lang,
+      'screen': screen,
+      'facts': facts,
+      if (question.isNotEmpty) 'question': question,
+    });
+    return body['ok'] == true && body['say'] is String ? body['say'] as String : null;
+  }
+
+  @override
+  Future<SpokenClip?> speak({required String lang, required String text}) async {
+    final body = await _session.call('POST', '${_session._books}/speak', {'lang': lang, 'text': text});
+    final audio = body['audio'];
+    if (body['ok'] != true || audio is! String || audio.isEmpty) return null;
+    final ms = body['durationMs'];
+    return SpokenClip(base64Decode(audio), durationMs: ms is int ? ms : null);
+  }
 
   @override
   Future<void> signOut() => _session.signOut();

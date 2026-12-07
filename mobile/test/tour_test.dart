@@ -29,21 +29,21 @@ void main() {
     await tester.tap(find.text('Show me around'));
     await settle(tester);
     expect(find.textContaining('day at a glance'), findsOneWidget);
-    final resting = tester.getTopLeft(find.text('Bahi · 2 of 11')).dy;
+    final resting = tester.getTopLeft(find.text('Bahi · 2 of 14')).dy;
     expect(resting, greaterThan(tester.view.physicalSize.height / tester.view.devicePixelRatio / 2));
 
     final context = tester.element(find.text('Nalanda Textiles LLP'));
     final sheet = showModalBottomSheet<void>(context: context, builder: (_) => const SizedBox(height: 300, child: Center(child: Text('Detail sheet'))));
     await settle(tester);
     expect(find.text('Detail sheet'), findsOneWidget);
-    final above = tester.getTopLeft(find.text('Bahi · 2 of 11')).dy;
+    final above = tester.getTopLeft(find.text('Bahi · 2 of 14')).dy;
     expect(above, lessThan(resting));
-    expect(tester.getBottomLeft(find.text('Bahi · 2 of 11')).dy, lessThan(tester.getTopLeft(find.text('Detail sheet')).dy));
+    expect(tester.getBottomLeft(find.text('Bahi · 2 of 14')).dy, lessThan(tester.getTopLeft(find.text('Detail sheet')).dy));
 
     Navigator.of(context).pop();
     await sheet;
     await settle(tester);
-    expect(tester.getTopLeft(find.text('Bahi · 2 of 11')).dy, resting);
+    expect(tester.getTopLeft(find.text('Bahi · 2 of 14')).dy, resting);
   });
   for (final scale in [1.0, 1.6]) {
     testWidgets('the guide card leaves the question box free when it asks for a question, text at $scale', (tester) async {
@@ -58,16 +58,16 @@ void main() {
       await tester.ensureVisible(find.text('Take a 2-minute tour first'));
       await tester.tap(find.text('Take a 2-minute tour first'));
       await settle(tester);
-      for (final label in ['Show me around', 'Next', 'Skip ahead', 'Next', 'Next', 'Next']) {
+      for (final label in ['Show me around', 'Next', 'Skip ahead', 'Next', 'Next', 'Next', 'Next', 'Next']) {
         await tester.tap(find.text(label).last);
         await settle(tester);
       }
-      for (final step in ['Bahi \u00b7 10 of 11', 'Bahi \u00b7 11 of 11']) {
+      for (final step in ['Bahi \u00b7 12 of 14', 'Bahi \u00b7 13 of 14', 'Bahi \u00b7 14 of 14']) {
         expect(find.text(step), findsOneWidget);
         final box = find.byType(TextField).hitTestable();
         expect(box, findsOneWidget, reason: step);
         expect(tester.getBottomLeft(find.text('End tour')).dy, lessThan(tester.getTopLeft(box).dy), reason: step);
-        if (step.contains('10 of')) {
+        if (!step.contains('14 of')) {
           await tester.tap(find.text('Next').last);
           await settle(tester);
         }
@@ -87,19 +87,19 @@ void main() {
       await tester.ensureVisible(find.text('Take a 2-minute tour first'));
       await tester.tap(find.text('Take a 2-minute tour first'));
       await settle(tester);
-      for (final label in ['Show me around', 'Next', 'Skip ahead', 'Next', 'Next', 'Next']) {
+      for (final label in ['Show me around', 'Next', 'Skip ahead', 'Next', 'Next', 'Next', 'Next', 'Next']) {
         await tester.tap(find.text(label).last);
         await settle(tester);
       }
-      expect(find.text('Bahi \u00b7 10 of 11'), findsOneWidget);
+      expect(find.text('Bahi \u00b7 12 of 14'), findsOneWidget);
       await tester.enterText(find.byType(TextField), 'Who owes me?');
       await tester.testTextInput.receiveAction(TextInputAction.send);
       await settle(tester);
-      for (final step in ['Bahi \u00b7 10 of 11', 'Bahi \u00b7 11 of 11']) {
+      for (final step in ['Bahi \u00b7 12 of 14', 'Bahi \u00b7 13 of 14', 'Bahi \u00b7 14 of 14']) {
         expect(find.text(step), findsOneWidget);
         final report = find.text('Report this answer').last;
         expect(tester.getBottomLeft(report).dy, lessThanOrEqualTo(tester.getRect(find.byType(TourCoach)).top), reason: step);
-        if (step.contains('10 of')) {
+        if (!step.contains('14 of')) {
           await tester.tap(find.text('Next').last);
           await settle(tester);
         }
@@ -113,13 +113,14 @@ void main() {
     await tester.pumpWidget(MycaApp(state: state));
     await tester.pumpAndSettle();
 
-    expect(find.byType(Bahi), findsOneWidget);
+    expect(find.byType(Bahi), findsNWidgets(2));
+    expect(find.byKey(const ValueKey('guide.button')), findsOneWidget);
     await tester.tap(find.text('Take a 2-minute tour first'));
     await settle(tester);
 
     expect(find.textContaining('Namaste!'), findsOneWidget);
     expect(find.text('Nalanda Textiles LLP'), findsOneWidget);
-    expect(find.text('Bahi · 1 of 11'), findsOneWidget);
+    expect(find.text('Bahi · 1 of 14'), findsOneWidget);
 
     await tester.tap(find.text('Show me around'));
     await settle(tester);
@@ -148,7 +149,7 @@ void main() {
     await settle(tester);
     expect(find.text('Taxes and filings'), findsOneWidget);
 
-    for (var step = 0; step < 4; step++) {
+    for (var step = 0; step < 7; step++) {
       await tester.tap(find.text('Next').last);
       await settle(tester);
     }

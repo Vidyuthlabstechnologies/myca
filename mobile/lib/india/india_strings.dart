@@ -40,7 +40,7 @@ final indiaLanguages = <IndiaLanguage>[
   const IndiaLanguage('en', 'English', 'English', <String, String>{}, reviewed: true),
   IndiaLanguage('hi', 'हिन्दी', 'Hindi', hindi, reviewed: false, launch: true, script: RegExp(r'[ऀ-ॿ]')),
   IndiaLanguage('mr', 'मराठी', 'Marathi', marathi, reviewed: false, launch: true, script: RegExp(r'[ऀ-ॿ]')),
-  IndiaLanguage('gu', 'ગુજરાતી', 'Gujarati', gujarati, reviewed: false, script: RegExp(r'[઀-૿]')),
+  IndiaLanguage('gu', 'ગુજરાતી', 'Gujarati', gujarati, reviewed: false, tourOnly: true, script: RegExp(r'[઀-૿]')),
   IndiaLanguage('ta', 'தமிழ்', 'Tamil', tamil, reviewed: false, launch: true, script: RegExp(r'[஀-௿]')),
   IndiaLanguage('te', 'తెలుగు', 'Telugu', telugu, reviewed: false, launch: true, script: RegExp(r'[ఀ-౿]')),
   IndiaLanguage('kn', 'ಕನ್ನಡ', 'Kannada', kannada, reviewed: false, launch: true, script: RegExp(r'[ಀ-೿]')),

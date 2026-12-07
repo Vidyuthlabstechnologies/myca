@@ -159,9 +159,9 @@ void main() {
     });
   }
 
-  test('India launches with English, Hindi, Marathi, Tamil, Telugu and Kannada; any other language is offered only once it is marked reviewed, and Malayalam is for the tour only', () {
+  test('India launches with English, Hindi, Marathi, Tamil, Telugu and Kannada; any other language is offered only once it is marked reviewed, and Malayalam and Gujarati are for the tour only', () {
     expect([for (final language in indiaOfferedLanguages) language.code], ['en', 'hi', 'mr', 'ta', 'te', 'kn']);
-    expect([for (final language in indiaTourLanguages) language.code], ['en', 'hi', 'mr', 'ta', 'te', 'kn', 'ml']);
+    expect([for (final language in indiaTourLanguages) language.code], ['en', 'hi', 'mr', 'gu', 'ta', 'te', 'kn', 'ml']);
     for (final language in indiaLanguages.where((language) => !['en', 'hi', 'mr', 'ta', 'te', 'kn'].contains(language.code))) {
       expect(language.table, isNotEmpty, reason: language.englishName);
       expect(language.offered, language.reviewed, reason: language.englishName);

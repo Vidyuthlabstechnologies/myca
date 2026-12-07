@@ -96,7 +96,7 @@ void main() {
           await coach('s5');
           await press('s5', find.text('Post it'), 'Post it');
           await coach('s6');
-          for (final at in ['s6', 's7', 's8', 's9']) {
+          for (final at in ['s6', 's7', 's8', 's8a', 's8b', 's9']) {
             await press(at, next(), 'Next');
             await coach('after $at');
             final r = card();
@@ -112,7 +112,7 @@ void main() {
             }
           }
           final question = find.widgetWithText(TextField, 'Message MyCA');
-          if (!tester.any(question)) found.add('never reached the question box; on card ${find.textContaining(' of 11').evaluate().map((e) => (e.widget as Text).data).toList()}');
+          if (!tester.any(question)) found.add('never reached the question box; on card ${find.textContaining(' of 14').evaluate().map((e) => (e.widget as Text).data).toList()}');
           if (tester.any(question)) {
             await reach('s10', question, 'question box');
             await tester.enterText(question, 'Who owes me?');
@@ -125,6 +125,8 @@ void main() {
               found.add('s10 answer not in view report=${report.evaluate().isEmpty ? null : tester.getRect(report.last)} card=$r');
             }
             await press('s10', next(), 'Next');
+            await coach('s10b');
+            await press('s10b', next(), 'Next');
             await coach('s11');
             await press('s11', find.text('Start my books'), 'Start my books');
           }
