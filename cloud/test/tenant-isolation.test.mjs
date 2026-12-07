@@ -32,6 +32,7 @@ const MATRIX = {
   'assistant-allowance': [EVERYONE, NO_POST],
   'bank-feed': [NOT_STAFF, OWNER_AND_LIVE_ACCOUNTANT],
   brief: [EVERYONE, NOT_ACCOUNTANTS],
+  'business-type': [NO_GET, OWNER],
   'ca-share': [NO_GET, OWNER],
   'ca-sync': [EVERYONE, OWNER],
   company: [NO_GET, OWNER_WRITES],
