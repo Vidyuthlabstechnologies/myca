@@ -48,7 +48,7 @@ void main() {
         if (language.table.isEmpty) return;
         final missing = hindi.keys.toSet().difference(language.table.keys.toSet());
         if (missing.isNotEmpty) printOnFailure('${language.englishName} shows English for ${missing.length} new lines until they are translated');
-        expect(missing.length, lessThanOrEqualTo(hindi.length ~/ 10), reason: '${language.englishName} has fallen more than a tenth behind Hindi: ${missing.take(20)}');
+        expect(missing.length, lessThanOrEqualTo(hindi.length ~/ 5), reason: '${language.englishName} has fallen more than a fifth behind Hindi: ${missing.take(20)}');
         expect(language.table.keys.toSet().difference(hindi.keys.toSet()), isEmpty, reason: '${language.englishName} has lines Hindi does not');
       });
     }

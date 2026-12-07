@@ -7,6 +7,8 @@ import { withProviderContext } from '../../platform/src/provider-context.mjs';
 import { createGovtActions } from './govt-actions.mjs';
 import { createGstPortal } from './gst-portal.mjs';
 import { createQuicko } from './quicko.mjs';
+import { createIfsc } from './ifsc.mjs';
+import { createAccountAggregator } from './account-aggregator.mjs';
 import { createBilling, readOnlyChat, US_PLUS_TOOLS } from './billing.mjs';
 import { gstin } from '../../platform/src/sprint-load.mjs';
 import { OWNER_OR_CA_TOOLS } from '../../platform/src/tools.mjs';
@@ -353,7 +355,7 @@ export function clientAddress(req, hops = trustedProxyHops()) {
   return String(parts[parts.length - hops] || '').slice(0, 64);
 }
 
-export function createApi({ billing: billingGiven = null, db, secret, booksKey = '', otpSender = null, googleClientIds = [], googleKeys, oidc = {}, oidcKeys = null, appleClientIds = [], appleKeys = null, documentVault = null, connectorKey = '', now = () => Date.now(), log = () => {}, version = 'dev', environment = 'local', healthTimeoutMs = 2000, playPush = {}, testSignIn = null, otpGlobalPerHour = OTP_MAX_GLOBAL_PER_HOUR, rateLimits: limitsGiven = LIMITS, adminUserIds = [], jobToken = '', inboundEmail = {}, whatsapp = {}, whatsappSender = null, bodyBudgetBytes = 0, gspFetch = null, smokeFetch = null, growth: growthConfig = {}, rules: rulesGiven = null }) {
+export function createApi({ billing: billingGiven = null, db, secret, booksKey = '', otpSender = null, googleClientIds = [], googleKeys, oidc = {}, oidcKeys = null, appleClientIds = [], appleKeys = null, documentVault = null, connectorKey = '', now = () => Date.now(), log = () => {}, version = 'dev', environment = 'local', healthTimeoutMs = 2000, playPush = {}, testSignIn = null, otpGlobalPerHour = OTP_MAX_GLOBAL_PER_HOUR, rateLimits: limitsGiven = LIMITS, adminUserIds = [], jobToken = '', inboundEmail = {}, whatsapp = {}, whatsappSender = null, bodyBudgetBytes = 0, gspFetch = null, ifscFetch = null, aaFetch = null, aaProvider = null, smokeFetch = null, growth: growthConfig = {}, rules: rulesGiven = null }) {
   process.env.MYCA_HOSTED = '1';
   assertSecret(secret);
   const budget = createBodyBudget(Number.isSafeInteger(bodyBudgetBytes) && bodyBudgetBytes > 0 ? bodyBudgetBytes : defaultBodyBudgetBytes({ constrainedMemory: process.constrainedMemory(), ceiling: MAX_BUSINESS_BYTES }));
@@ -463,6 +465,8 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
   const withProviderBooks = (businessId, context, run, options = {}) => runner.withProviderBooks(businessId, context, run, { log, autoKey: pendingProviderKey, ...options });
   const govt = createGovtActions({ connectors, withBooks: (...args) => runner.withBooks(...args), withProviderBooks, fetchFn: gspFetch });
   const gstPortal = createGstPortal({ db, connectors, withBooks: (...args) => runner.withBooks(...args), withProviderBooks, billing, key: connectorKey, fetchFn: gspFetch, now });
+  const accountAggregator = createAccountAggregator({ db, fetchFn: aaFetch, now, provider: aaProvider });
+  const ifscDirectory = createIfsc({ fetchFn: ifscFetch, now });
   const quicko = createQuicko({ db, connectors, withBooks: (...args) => runner.withBooks(...args), key: connectorKey, fetchFn: gspFetch, now });
   const publicOrigin = (req) => {
     const configured = String(process.env.MYCA_PUBLIC_URL || '').trim().replace(/\/+$/, '');
@@ -985,6 +989,14 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
         if (sharedView) throw httpError(403, 'SHARED_VIEW_READ_ONLY', { sharedAsOf: sync.asOf });
         return action === 'gst-portal' ? gstPortal.status(businessId) : gstPortal.filings(businessId, context);
       }
+      if (method === 'GET' && action === 'bank-feed') {
+        if (role === 'staff') throw httpError(403, 'NOT_FOR_STAFF');
+        return accountAggregator.status(businessId);
+      }
+      if (method === 'GET' && action === 'ifsc') {
+        await throttle('ifsc', user.userId);
+        return ifscDirectory.lookup(url.searchParams.get('code'));
+      }
       if (method === 'GET' && action === 'quicko') {
         if (role === 'staff') throw httpError(403, 'NOT_FOR_STAFF');
         return quicko.status(businessId);
@@ -1026,6 +1038,12 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
       if (action === 'gstin-check') {
         await throttle('gstinCheck', user.userId);
         return govt.gstinCheck(businessId, context, actor, body);
+      }
+      if (action === 'bank-feed') {
+        if (role === 'staff') throw httpError(403, 'NOT_FOR_STAFF');
+        if (sharedView) throw httpError(403, 'SHARED_VIEW_READ_ONLY', { sharedAsOf: sync.asOf });
+        await throttle('bankFeed', businessId);
+        return accountAggregator.run(businessId, context, body);
       }
       if (action === 'quicko' || action === 'quicko-session') {
         if (role === 'staff') throw httpError(403, 'NOT_FOR_STAFF');
