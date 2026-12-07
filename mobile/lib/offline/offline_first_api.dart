@@ -16,7 +16,7 @@ class _LocalPending {
   final Map<String, Object?> args;
 }
 
-class OfflineFirstApi implements MycaApi, GuideSource {
+class OfflineFirstApi implements MycaApi, GuideSource, SpeechSource {
   OfflineFirstApi(this.inner, this.offline, {required this.business, DateTime Function()? now}) : now = now ?? DateTime.now;
 
   final MycaApi inner;
@@ -32,6 +32,13 @@ class OfflineFirstApi implements MycaApi, GuideSource {
     final remote = inner;
     if (remote is! GuideSource || _skipServer) return null;
     return (remote as GuideSource).guide(lang: lang, screen: screen, facts: facts, question: question);
+  }
+
+  @override
+  Future<SpokenClip?> speak({required String lang, required String text}) async {
+    final remote = inner;
+    if (remote is! SpeechSource || _skipServer) return null;
+    return (remote as SpeechSource).speak(lang: lang, text: text);
   }
 
   Future<void> _open() async {

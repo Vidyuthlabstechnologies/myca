@@ -1557,7 +1557,7 @@ class CloudSession {
   }
 }
 
-class _CloudBooksApi implements MycaApi, GuideSource {
+class _CloudBooksApi implements MycaApi, GuideSource, SpeechSource {
   _CloudBooksApi(this._session);
 
   final CloudSession _session;
@@ -1592,6 +1592,15 @@ class _CloudBooksApi implements MycaApi, GuideSource {
       if (question.isNotEmpty) 'question': question,
     });
     return body['ok'] == true && body['say'] is String ? body['say'] as String : null;
+  }
+
+  @override
+  Future<SpokenClip?> speak({required String lang, required String text}) async {
+    final body = await _session.call('POST', '${_session._books}/speak', {'lang': lang, 'text': text});
+    final audio = body['audio'];
+    if (body['ok'] != true || audio is! String || audio.isEmpty) return null;
+    final ms = body['durationMs'];
+    return SpokenClip(base64Decode(audio), durationMs: ms is int ? ms : null);
   }
 
   @override

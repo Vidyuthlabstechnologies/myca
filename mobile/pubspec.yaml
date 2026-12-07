@@ -63,6 +63,7 @@ dependencies:
   crypto: ^3.0.8
   sign_in_with_apple: ^8.2.0
   flutter_tts: ^4.2.5
+  audioplayers: ^6.8.1
 
 dev_dependencies:
   flutter_test:

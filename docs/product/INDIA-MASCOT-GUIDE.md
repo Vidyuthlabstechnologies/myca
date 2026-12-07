@@ -23,7 +23,7 @@ every line, that each is in its script with no figures, and that the buttons it 
   allowance as the assistant), gives it the screen, the counts and a map of the app, and takes back one or two sentences in
   the owner's language. An answer is thrown away, and the written line used, when it has a digit (the model may never state
   a figure), is not in the language's script, or the call fails or takes over six seconds. Nothing is posted or changed.
-- **Voice.** On-device Android text to speech (`flutter_tts`), which needs the phone's Google speech voice for that
+- **Voice.** Sarvam Bulbul audio from the API when available, else on-device Android text to speech (`flutter_tts`), which needs the phone's Google speech voice for that
   language. When a voice is missing, Bahi says so and the card still reads.
 - **Lip sync.** The voice reports each word as it speaks (`setProgressHandler`). `viseme_map.dart` turns the letters of the
   word into mouth shapes (the vowel signs and consonant groups of Devanagari, Gujarati, Telugu, Kannada, Malayalam and
@@ -40,11 +40,10 @@ every line, that each is in its script with no figures, and that the buttons it 
   Bahi uses the written lines.
 - Phones need the Google speech voices installed for Telugu, Tamil, Kannada, Malayalam, Gujarati and Marathi
   (Settings, System, Languages, Text-to-speech output). Hindi and English usually ship with the phone.
-- Best quality voice for all eight languages with word timing is Google Cloud Text-to-Speech (Chirp 3 HD and Neural2 voices
-  for hi-IN, te-IN, ta-IN, kn-IN, ml-IN, gu-IN, mr-IN and en-IN; SSML marks give word times). It is **not built**. To switch
-  it on later: enable the Cloud Text-to-Speech API in the India Cloud project, let the Cloud Run service account call it, and
-  ask for a `POST .../tts` route that returns audio plus word times. The mouth driver already takes word beats, so only the
-  audio player and the route are new.
+- Studio voice: the app first asks the API (`POST .../speak`, `platform/src/speech.mjs`) for Sarvam Bulbul audio in the
+  chosen language and plays it, spreading the mouth's word beats over the clip length. Set `SARVAM_API_KEY` on the Cloud Run
+  service (it stays on the server). With no key, a slow answer (over 8 seconds), offline, or any error, the phone voice above
+  speaks instead. Sarvam gives no word times, so lip sync is spread by letters over the clip length.
 - Native review of every guide line (about 45 lines per language).
 
 ## Known limits
