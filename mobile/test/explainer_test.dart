@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:myca/mascot/business_kind.dart';
 import 'package:myca/mascot/business_kind_picker.dart';
 import 'package:myca/mascot/explainer.dart';
+import 'package:myca/mascot/explainer_launch.dart';
 import 'package:myca/mascot/explainer_text.dart';
 import 'package:myca/tour/tour_voice.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -36,7 +37,7 @@ void main() {
       for (final kind in businessKinds) {
         final scenes = explainerFor(kind: kind, name: 'Nalanda Textiles', language: code);
         final all = scenes.map((s) => '${s.say} ${s.marks.join(' ')}').join(' ');
-        expect(RegExp(r'[0-9०-९౦-౯]').hasMatch(all), isFalse, reason: '$code/$kind');
+        expect(RegExp(r'[0-9०-९౦-౯௦-௯೦-೯൦-൯૦-૯]').hasMatch(all), isFalse, reason: '$code/$kind');
         expect(all.contains('{'), isFalse, reason: '$code/$kind');
         expect(scenes.first.say.contains('Nalanda Textiles'), isTrue);
         expect(scenes.last.say.contains('Nalanda Textiles'), isTrue);
@@ -45,12 +46,32 @@ void main() {
     }
   });
 
+  test('every story language has its button words', () {
+    expect(explainerButtonLabels.keys.toSet(), explainerLanguages.keys.toSet());
+    for (final labels in explainerButtonLabels.values) {
+      expect(labels.length, 5);
+    }
+  });
+
   test('the kind changes the story, and an unknown language falls back to English', () {
     final shop = explainerFor(kind: 'retail', name: 'A', language: 'en');
     final food = explainerFor(kind: 'food', name: 'A', language: 'en');
     expect(shop[4].say, isNot(food[4].say));
-    expect(explainerFor(kind: 'retail', name: 'A', language: 'ta')[0].say, shop[0].say);
+    expect(explainerFor(kind: 'retail', name: 'A', language: 'bn')[0].say, shop[0].say);
     expect(explainerFor(kind: 'bogus', name: 'A', language: 'en')[4].say, explainerFor(kind: 'other', name: 'A', language: 'en')[4].say);
+  });
+
+  test('every India guide language has its own story, in its own script', () {
+    final scripts = {'hi': r'[ऀ-ॿ]', 'mr': r'[ऀ-ॿ]', 'te': r'[ఀ-౿]', 'ta': r'[஀-௿]', 'kn': r'[ಀ-೿]', 'ml': r'[ഀ-ൿ]', 'gu': r'[઀-૿]'};
+    for (final e in scripts.entries) {
+      final scenes = explainerFor(kind: 'services', name: 'A', language: e.key);
+      expect(scenes.length, 10);
+      for (final scene in scenes) {
+        expect(scene.say, matches(RegExp(e.value)), reason: '${e.key}: ${scene.say}');
+      }
+      expect(scenes.first.say, isNot(explainerFor(kind: 'services', name: 'A', language: 'en').first.say));
+    }
+    expect(explainerLanguages.keys.toSet(), {'en', 'hi', 'te', 'ta', 'kn', 'ml', 'gu', 'mr'});
   });
 
   test('the telugu and hindi stories are in their own script', () {
@@ -87,6 +108,11 @@ void main() {
     await tester.tap(find.byKey(const Key('explainer.next')));
     await tester.pump(const Duration(milliseconds: 400));
     expect(voice.spoken.length, 2);
+    for (var i = 0; i < 5; i++) {
+      await tester.tap(find.byKey(const Key('explainer.next')));
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+    expect(find.byKey(const Key('explainer.rows.6')), findsOneWidget);
     for (var i = 0; i < scenes.length; i++) {
       await tester.pump(const Duration(seconds: 30));
     }

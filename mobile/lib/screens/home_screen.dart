@@ -525,7 +525,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     title: inText(context, 'Your business story'),
                     subtitle: inText(context, 'Bahi explains money, GST and MyCA for your kind of business.'),
                     trailing: const Chevron(),
-                    onTap: () => playBusinessExplainer(context, businessName: company.name),
+                    onTap: () => playBusinessExplainer(context, businessName: company.name, serverKind: state.cloud?.businessType),
                   ),
                 if (state.edition == 'IN' && TourScope.maybeOf(context) != null)
                   RowCard(

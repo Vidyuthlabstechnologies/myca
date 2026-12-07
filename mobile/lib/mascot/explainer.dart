@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:myca_design/myca_design.dart' show Bahi;
 
+import '../marks.dart';
 import '../theme.dart';
+import '../widgets.dart';
 import '../tour/tour_voice.dart';
 import 'explainer_text.dart';
 import 'mouth_driver.dart';
@@ -185,6 +187,9 @@ class _ExplainerScreenState extends State<ExplainerScreen> {
                         children: [
                           Icon(scene.icon, size: 72, color: Palette.accent),
                           const SizedBox(height: 18),
+                          if (_appRows[_c.index] != null)
+                            _AppRows(key: Key('explainer.rows.${_c.index}'), marks: scene.marks, look: _appRows[_c.index]!, lit: _c.lit, reduce: reduce)
+                          else
                           Wrap(
                             alignment: WrapAlignment.center,
                             spacing: 10,
@@ -247,6 +252,54 @@ class _ExplainerScreenState extends State<ExplainerScreen> {
           },
         ),
       ),
+    );
+  }
+}
+
+/// Scenes that show the app's own tiles (the same marks and tints the home screen uses)
+/// in place of plain chips: scene index to one (mark, tint) per lit label.
+const _appRows = <int, List<(Mark, Tint)>>{
+  2: [(Mark.sales, Tint.sales), (Mark.taxes, Tint.taxes), (Mark.confirm, Tint.ask)],
+  3: [(Mark.sales, Tint.sales), (Mark.purchases, Tint.purchases), (Mark.taxes, Tint.taxes)],
+  6: [(Mark.sales, Tint.sales), (Mark.expense, Tint.purchases), (Mark.taxes, Tint.taxes), (Mark.tally, Tint.taxes), (Mark.ask, Tint.ask)],
+  7: [(Mark.paper, Tint.ask), (Mark.spreadsheet, Tint.ask), (Mark.otherApp, Tint.ask), (Mark.cloudBooks, Tint.sales)],
+  8: [(Mark.sales, Tint.sales), (Mark.confirm, Tint.ask), (Mark.tally, Tint.taxes)],
+};
+
+class _AppRows extends StatelessWidget {
+  const _AppRows({super.key, required this.marks, required this.look, required this.lit, required this.reduce});
+
+  final List<String> marks;
+  final List<(Mark, Tint)> look;
+  final int lit;
+  final bool reduce;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < marks.length && i < look.length; i++)
+          AnimatedContainer(
+            duration: reduce ? Duration.zero : const Duration(milliseconds: 300),
+            margin: const EdgeInsets.symmetric(vertical: 5),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: Palette.surface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: i < lit ? Palette.accent : Palette.line, width: i < lit ? 2.5 : 1),
+            ),
+            child: Row(
+              children: [
+                TintTile(tint: look[i].$2, mark: look[i].$1),
+                const SizedBox(width: 14),
+                Expanded(child: Text(marks[i], style: text.titleMedium?.copyWith(fontWeight: i < lit ? FontWeight.w700 : FontWeight.w500, color: i < lit ? Palette.ink : Palette.muted))),
+                if (i < lit) Icon(Icons.check_circle_rounded, color: Palette.accent),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }

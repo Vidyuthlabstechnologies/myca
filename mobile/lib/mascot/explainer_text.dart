@@ -2,6 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:myca_design/myca_design.dart' show BahiMood;
 
 import 'business_kind.dart';
+import 'explainer_ta.dart';
+import 'explainer_kn.dart';
+import 'explainer_ml.dart';
+import 'explainer_gu.dart';
+import 'explainer_mr.dart';
 
 /// One scene of the personalised explainer. Words are templates: `{name}` is the
 /// business name, `{kind}` what sort of business, `{sell}` what it sells, `{tip}` the
@@ -40,7 +45,25 @@ class ExplainerLanguage {
 
 const _mood = BahiMood.happy;
 
-const explainerLanguages = <String, ExplainerLanguage>{'en': _en, 'hi': _hi, 'te': _te};
+const explainerLanguages = <String, ExplainerLanguage>{'en': _en, 'hi': _hi, 'te': _te, 'ta': explainerTa, 'kn': explainerKn, 'ml': explainerMl, 'gu': explainerGu, 'mr': explainerMr};
+
+const _sceneLook = <(BahiMood, IconData)>[
+  (BahiMood.wave, Icons.waving_hand_rounded),
+  (BahiMood.thinking, Icons.sync_rounded),
+  (BahiMood.happy, Icons.receipt_long_rounded),
+  (BahiMood.thinking, Icons.balance_rounded),
+  (BahiMood.happy, Icons.storefront_rounded),
+  (BahiMood.thinking, Icons.groups_rounded),
+  (BahiMood.happy, Icons.verified_rounded),
+  (BahiMood.thinking, Icons.compare_arrows_rounded),
+  (BahiMood.happy, Icons.touch_app_rounded),
+  (BahiMood.wave, Icons.celebration_rounded),
+];
+
+/// The ten scenes from ten spoken lines and the labels lit in each (scene five lights the kind's own).
+List<ExplainerScene> explainerScenesFrom(List<String> says, List<List<String>> marks) => [
+  for (var i = 0; i < _sceneLook.length; i++) ExplainerScene(mood: _sceneLook[i].$1, icon: _sceneLook[i].$2, say: says[i], marks: i == 4 ? const ['{marks}'] : marks[i < 4 ? i : i - 1]),
+];
 
 String explainerLanguageCode(String code) => explainerLanguages.containsKey(code) ? code : 'en';
 

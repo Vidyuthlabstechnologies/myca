@@ -80,6 +80,7 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
         gstin: gstin,
         state: gstin.isEmpty ? _state! : '',
         composition: gstin.isNotEmpty && _composition,
+        businessType: _kind!,
       );
       await businessKindStore.save(BusinessProfile(kind: _kind!, name: name));
       await state.refresh();
