@@ -1,3 +1,4 @@
+import '../mascot/guide_source.dart';
 import 'offline_words.dart';
 import '../api/models.dart';
 import '../api/myca_api.dart';
@@ -15,7 +16,7 @@ class _LocalPending {
   final Map<String, Object?> args;
 }
 
-class OfflineFirstApi implements MycaApi {
+class OfflineFirstApi implements MycaApi, GuideSource, SpeechSource {
   OfflineFirstApi(this.inner, this.offline, {required this.business, DateTime Function()? now}) : now = now ?? DateTime.now;
 
   final MycaApi inner;
@@ -25,6 +26,20 @@ class OfflineFirstApi implements MycaApi {
   final _pending = <String, _LocalPending>{};
   DateTime? _wentOffline;
   int _tokens = 0;
+
+  @override
+  Future<String?> guide({required String lang, required String screen, Map<String, Object?> facts = const {}, String question = ''}) async {
+    final remote = inner;
+    if (remote is! GuideSource || _skipServer) return null;
+    return (remote as GuideSource).guide(lang: lang, screen: screen, facts: facts, question: question);
+  }
+
+  @override
+  Future<SpokenClip?> speak({required String lang, required String text}) async {
+    final remote = inner;
+    if (remote is! SpeechSource || _skipServer) return null;
+    return (remote as SpeechSource).speak(lang: lang, text: text);
+  }
 
   Future<void> _open() async {
     final key = business();

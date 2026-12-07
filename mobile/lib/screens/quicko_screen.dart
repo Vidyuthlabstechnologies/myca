@@ -7,6 +7,7 @@ import '../app_state.dart';
 import '../cloud/cloud_session.dart';
 import '../format.dart';
 import '../india/india_strings.dart';
+import '../widgets/ifsc_field.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -342,7 +343,7 @@ class _QuickoScreenState extends State<QuickoScreen> {
           button(inText(context, 'Verify PAN'), _verifyPan),
           button(inText(context, 'Check section 206AB'), _check206ab),
           heading(inText(context, 'Check a bank account'), inText(context, 'Confirms the account and the name at the bank before you pay a supplier.')),
-          field('ifsc', _ifsc, 'IFSC', caps: TextCapitalization.characters),
+          Padding(padding: const EdgeInsets.only(top: 8), child: IfscField(fieldKey: const ValueKey('quicko.ifsc'), controller: _ifsc)),
           field('account', _account, inText(context, 'Account number'), keyboard: TextInputType.number),
           field('accountName', _accountName, inText(context, 'Name of the account holder (optional)')),
           button(inText(context, 'Verify account'), _verifyBank),

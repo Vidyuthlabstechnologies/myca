@@ -8,6 +8,7 @@ import '../format.dart';
 import '../marks.dart';
 import '../proposal_flow.dart';
 import '../theme.dart';
+import '../tour/tour_space.dart';
 import '../uae/uae_strings.dart';
 import '../widgets.dart';
 import '../widgets/utf16_limit.dart';
@@ -344,6 +345,7 @@ class _RemindersScreenState extends State<RemindersScreen> with ProposalFlow {
                       ),
                     const SizedBox(height: 12),
                     for (final entry in entries) entry.toBubble(),
+                    const TourSpace(),
                   ],
                 );
               },

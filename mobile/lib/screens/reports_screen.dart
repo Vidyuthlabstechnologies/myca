@@ -10,6 +10,7 @@ import '../proposal_flow.dart';
 import '../theme.dart';
 import '../uae/uae_edition.dart';
 import '../uae/uae_strings.dart';
+import '../tour/tour_space.dart';
 import '../widgets.dart';
 import 'audit_trail_screen.dart';
 import '../widgets/glass.dart';
@@ -230,6 +231,7 @@ class _ReportsScreenState extends State<ReportsScreen> with ProposalFlow {
                     ],
                     const SizedBox(height: 12),
                     for (final entry in entries) entry.toBubble(),
+                    const TourSpace(),
                   ],
                 ),
               ),

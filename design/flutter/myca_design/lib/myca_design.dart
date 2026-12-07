@@ -1,6 +1,7 @@
 library;
 
 export 'src/bahi.dart';
+export 'src/bahi_mouth.dart';
 export 'src/brand.dart';
 export 'src/components.dart';
 export 'src/country.dart';
