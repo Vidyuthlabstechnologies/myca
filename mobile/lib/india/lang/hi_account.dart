@@ -1,4 +1,9 @@
 const hiAccount = <String, String>{
+  'Forget my chats with the assistant': 'असिस्टेंट के साथ मेरी चैट भुला दें',
+  'The assistant remembers your chats for two years. This erases that memory on every device. Your books are not touched.': 'असिस्टेंट आपकी चैट दो साल तक याद रखता है। इससे हर डिवाइस से वह याद मिट जाएगी। आपका हिसाब-किताब वैसा ही रहेगा।',
+  'The assistant will no longer remember anything you told it before. This cannot be undone.': 'असिस्टेंट को पहले की कोई बात याद नहीं रहेगी। इसे वापस नहीं किया जा सकता।',
+  'Forget': 'भुला दें',
+  'The assistant has forgotten your earlier chats.': 'असिस्टेंट ने आपकी पुरानी चैट भुला दी हैं।',
   'GST and due dates worked out for you': 'GST और आखिरी तारीख़ें, सब आपके लिए तैयार',
   'Your books,{br}kept as easily{br}as a conversation.': 'आपका हिसाब-किताब,{br}बातचीत जितना{br}आसान।',
   'Sales, purchases and GST for your business, kept right without the paperwork.': 'आपके कारोबार की बिक्री, खरीद और GST, बिना कागज़ी झंझट के सही-सही।',

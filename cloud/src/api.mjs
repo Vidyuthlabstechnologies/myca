@@ -49,6 +49,7 @@ import { createInbound, INBOUND_HEADER, relayTokenMatches } from './inbound.mjs'
 import { createWhatsApp } from './whatsapp.mjs';
 import { chatText, withChatLanguage } from './chat-text.mjs';
 import { guideReply } from '../../platform/src/guide.mjs';
+import { forgetChats } from '../../platform/src/chat-memory.mjs';
 import { speechReply } from '../../platform/src/speech.mjs';
 import { guideWithModel, modelConfigured } from '../../platform/src/model-adapter.mjs';
 import { parseRequestJson } from './request-json.mjs';
@@ -1079,7 +1080,17 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
         return govt.approvals(businessId, context, actor, 'POST', body);
       }
       if (action === 'speak') return speechReply(body);
-      if (action === 'guide') return runner.withReadOnlyBooks(businessId, context, () => guideReply(body, { configured: modelConfigured, call: guideWithModel }));
+      if (action === 'guide') return runner.withReadOnlyBooks(businessId, context, (session) => guideReply(body, { configured: modelConfigured, call: guideWithModel, state: session.state }));
+      if (action === 'forget-chats') {
+        if (sharedView) throw httpError(403, 'SHARED_VIEW_READ_ONLY');
+        if (role !== 'owner') throw httpError(403, 'OWNER_ONLY');
+        return withBooks(businessId, context, async (session) => {
+          const before = session.state.chatArchive?.length || 0;
+          forgetChats(session.state);
+          session.persist();
+          return { ok: true, forgotten: before };
+        });
+      }
       if (sharedView) {
         if (action === 'query') return runner.withSharedBooks(businessId, context, (session) => session.query(body.name, body.args || {}, actor));
         if (action === 'ask') {

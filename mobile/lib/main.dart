@@ -123,7 +123,7 @@ void main() {
         edition: editionFor(appFlavor),
         installationId: deviceInstallationId,
         languages: const DeviceLanguageStore(),
-        offline: OfflineBilling(DirectoryOfflineFiles(getApplicationSupportDirectory)),
+        offline: OfflineBilling(DirectoryOfflineFiles(getApplicationSupportDirectory), rescue: DirectoryOfflineFiles(getApplicationSupportDirectory, folderName: 'rescue')),
       ),
     ),
   );
