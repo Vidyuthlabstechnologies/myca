@@ -2418,4 +2418,9 @@ const telugu = <String, String>{
   'It was due on {date}, {days} days ago, and MyCA has no filing recorded. If it was filed, record it with its ARN; if not, late filing carries interest and a late fee.': '{date} నాటికి చెల్లించాల్సి ఉంది, {days} రోజుల క్రితం, MyCAలో ఫైలింగ్ నమోదు కాలేదు. ఫైల్ చేసి ఉంటే ARNతో నమోదు చేయండి; లేకపోతే ఆలస్యంగా ఫైల్ చేస్తే వడ్డీ మరియు లేట్ ఫీజు ఉంటుంది.',
   'It is due on {date}, in {days} days.': '{date} నాటికి చెల్లించాలి, {days} రోజుల్లో.',
   'Debits {debit} against credits {credit}. Every report built on these books is unreliable until this is explained.': 'డెబిట్ {debit}, క్రెడిట్ {credit}. దీనికి కారణం తెలిసే వరకు ఈ ఖాతాలపై ఆధారపడిన ప్రతి నివేదిక నమ్మదగినది కాదు.',
+  'Forget my chats with the assistant': 'సహాయకుడితో నా చాట్‌లను మరచిపో',
+  'The assistant remembers your chats for two years. This erases that memory on every device. Your books are not touched.': 'సహాయకుడు మీ చాట్‌లను రెండు సంవత్సరాలు గుర్తుంచుకుంటాడు. దీని వల్ల అన్ని పరికరాల నుండి ఆ జ్ఞాపకం తొలగిపోతుంది. మీ ఖాతాలు అలాగే ఉంటాయి.',
+  'The assistant will no longer remember anything you told it before. This cannot be undone.': 'మీరు ఇంతకు ముందు చెప్పినదేదీ సహాయకుడికి ఇకపై గుర్తుండదు. దీన్ని వెనక్కి తీసుకోలేరు.',
+  'Forget': 'మరచిపో',
+  'The assistant has forgotten your earlier chats.': 'సహాయకుడు మీ పాత చాట్‌లను మరచిపోయాడు.',
 };

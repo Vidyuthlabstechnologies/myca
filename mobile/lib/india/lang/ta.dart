@@ -2418,4 +2418,9 @@ const tamil = <String, String>{
   'It was due on {date}, {days} days ago, and MyCA has no filing recorded. If it was filed, record it with its ARN; if not, late filing carries interest and a late fee.': '{date} அன்று செலுத்த வேண்டியது, {days} நாட்களுக்கு முன்பு, MyCA-வில் தாக்கல் பதிவாகவில்லை. தாக்கல் செய்திருந்தால் ARN உடன் பதிவு செய்யுங்கள்; இல்லையெனில் தாமதமாகத் தாக்கல் செய்தால் வட்டியும் தாமதக் கட்டணமும் உண்டு.',
   'It is due on {date}, in {days} days.': '{date} அன்று செலுத்த வேண்டும், {days} நாட்களில்.',
   'Debits {debit} against credits {credit}. Every report built on these books is unreliable until this is explained.': 'பற்று {debit}, வரவு {credit}. இதன் காரணம் தெரியும் வரை இந்தக் கணக்குகளின் அடிப்படையிலான ஒவ்வொரு அறிக்கையும் நம்பகமற்றது.',
+  'Forget my chats with the assistant': 'உதவியாளருடனான என் அரட்டைகளை மறந்துவிடு',
+  'The assistant remembers your chats for two years. This erases that memory on every device. Your books are not touched.': 'உதவியாளர் உங்கள் அரட்டைகளை இரண்டு ஆண்டுகள் நினைவில் வைத்திருக்கிறார். இது எல்லா சாதனங்களிலும் அந்த நினைவை அழிக்கும். உங்கள் கணக்குகள் அப்படியே இருக்கும்.',
+  'The assistant will no longer remember anything you told it before. This cannot be undone.': 'நீங்கள் முன்பு சொன்ன எதுவும் உதவியாளருக்கு இனி நினைவில் இருக்காது. இதைத் திரும்பப் பெற முடியாது.',
+  'Forget': 'மறந்துவிடு',
+  'The assistant has forgotten your earlier chats.': 'உதவியாளர் உங்கள் முந்தைய அரட்டைகளை மறந்துவிட்டார்.',
 };

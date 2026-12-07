@@ -2194,4 +2194,9 @@ const gujarati = <String, String>{
   'It was due on {date}, {days} days ago, and MyCA has no filing recorded. If it was filed, record it with its ARN; if not, late filing carries interest and a late fee.': '{date} ના રોજ બાકી હતું, {days} દિવસ પહેલાં, અને MyCA માં ફાઇલિંગ નોંધાયેલું નથી. જો ફાઇલ થઈ ગયું હોય તો ARN સાથે નોંધો; નહીંતર મોડું ફાઇલ કરવા પર વ્યાજ અને લેટ ફી લાગે છે.',
   'It is due on {date}, in {days} days.': '{date} ના રોજ બાકી છે, {days} દિવસમાં.',
   'Debits {debit} against credits {credit}. Every report built on these books is unreliable until this is explained.': 'ડેબિટ {debit} સામે ક્રેડિટ {credit}. આનું કારણ સમજાય નહીં ત્યાં સુધી આ ચોપડા પરના દરેક રિપોર્ટ ભરોસાપાત્ર નથી.',
+  'Forget my chats with the assistant': 'આસિસ્ટન્ટ સાથેની મારી ચેટ ભૂલી જાઓ',
+  'The assistant remembers your chats for two years. This erases that memory on every device. Your books are not touched.': 'આસિસ્ટન્ટ તમારી ચેટ બે વર્ષ સુધી યાદ રાખે છે. આથી દરેક ડિવાઇસ પરથી તે યાદ ભૂંસાઈ જશે. તમારો હિસાબ એમ જ રહેશે.',
+  'The assistant will no longer remember anything you told it before. This cannot be undone.': 'આસિસ્ટન્ટને તમે પહેલાં કહેલું કંઈ યાદ રહેશે નહીં. આ પાછું લઈ શકાશે નહીં.',
+  'Forget': 'ભૂલી જાઓ',
+  'The assistant has forgotten your earlier chats.': 'આસિસ્ટન્ટે તમારી અગાઉની ચેટ ભૂલી દીધી છે.',
 };

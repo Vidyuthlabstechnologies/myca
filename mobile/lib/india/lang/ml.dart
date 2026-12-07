@@ -284,4 +284,9 @@ const malayalam = <String, String>{
   'No voice for this language on this phone. Reading is on.': 'ഈ ഫോണിൽ ഈ ഭാഷയുടെ ശബ്ദമില്ല. വായിച്ച് മനസ്സിലാക്കൂ.',
   'Take a 2-minute tour first': 'ആദ്യം 2 മിനിറ്റ് ടൂർ എടുക്കൂ',
   'Tour language': 'ടൂർ ഭാഷ',
+  'Forget my chats with the assistant': 'അസിസ്റ്റന്റുമായുള്ള എന്റെ ചാറ്റുകൾ മറക്കുക',
+  'The assistant remembers your chats for two years. This erases that memory on every device. Your books are not touched.': 'അസിസ്റ്റന്റ് നിങ്ങളുടെ ചാറ്റുകൾ രണ്ടു വർഷം ഓർത്തിരിക്കുന്നു. ഇത് എല്ലാ ഉപകരണങ്ങളിലും ആ ഓർമ്മ മായ്ക്കും. നിങ്ങളുടെ കണക്കുകൾക്ക് മാറ്റമില്ല.',
+  'The assistant will no longer remember anything you told it before. This cannot be undone.': 'നിങ്ങൾ മുമ്പ് പറഞ്ഞതൊന്നും അസിസ്റ്റന്റ് ഇനി ഓർക്കില്ല. ഇത് തിരികെ വരുത്താൻ കഴിയില്ല.',
+  'Forget': 'മറക്കുക',
+  'The assistant has forgotten your earlier chats.': 'അസിസ്റ്റന്റ് നിങ്ങളുടെ പഴയ ചാറ്റുകൾ മറന്നു.',
 };

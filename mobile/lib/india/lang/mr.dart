@@ -2461,4 +2461,9 @@ const marathi = <String, String>{
   'That bank connection was not found. Start again.': 'तो बँक कनेक्शन सापडला नाही. पुन्हा सुरू करा.',
   'Use the 10-digit mobile number your bank has on record.': 'बँकेकडे नोंदलेला 10 अंकी मोबाईल नंबर वापरा.',
   'No bank branch has that IFSC. Check it against your cheque book or passbook.': 'या IFSC ची कोणतीही शाखा नाही. चेकबुक किंवा पासबुकशी तपासा.',
+  'Forget my chats with the assistant': 'असिस्टंटसोबतच्या माझ्या चॅट विसरा',
+  'The assistant remembers your chats for two years. This erases that memory on every device. Your books are not touched.': 'असिस्टंट तुमच्या चॅट दोन वर्षे लक्षात ठेवतो. यामुळे प्रत्येक डिव्हाइसवरील ती आठवण पुसली जाईल. तुमचा हिशोब जसा आहे तसाच राहील.',
+  'The assistant will no longer remember anything you told it before. This cannot be undone.': 'असिस्टंटला तुम्ही आधी सांगितलेले काहीही लक्षात राहणार नाही. हे परत करता येणार नाही.',
+  'Forget': 'विसरा',
+  'The assistant has forgotten your earlier chats.': 'असिस्टंटने तुमच्या जुन्या चॅट विसरल्या आहेत.',
 };
