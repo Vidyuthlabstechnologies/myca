@@ -40,7 +40,8 @@ every line, that each is in its script with no figures, and that the buttons it 
   Bahi uses the written lines.
 - Phones need the Google speech voices installed for Telugu, Tamil, Kannada, Malayalam, Gujarati and Marathi
   (Settings, System, Languages, Text-to-speech output). Hindi and English usually ship with the phone.
-- Studio voice: the app first asks the API (`POST .../speak`, `platform/src/speech.mjs`) for Sarvam Bulbul audio in the
+- Stored voice: every fixed guide and tour line (about 410 clips, 13 MB, `mobile/assets/voice`) is pre-recorded with Sarvam Bulbul v3, female speaker simran, pace 0.95, as 32 kbps AAC. Clips are found by a hash of language and exact text (`voice_pack.dart`), so they play with no key or network. Malayalam and Gujarati tour lines have no translation yet and fall back to the live or phone voice. Regenerate after any wording change: `flutter test tool/voice_lines_test.dart`, then `SARVAM_API_KEY=... node mobile/tool/make_voice_clips.mjs` (reuses clips already made).
+- Live voice: for lines that are not stored (the AI's own replies), the app asks the API (`POST .../speak`, `platform/src/speech.mjs`) for Sarvam Bulbul audio in the
   chosen language and plays it, spreading the mouth's word beats over the clip length. Set `SARVAM_API_KEY` on the Cloud Run
   service (it stays on the server). With no key, a slow answer (over 8 seconds), offline, or any error, the phone voice above
   speaks instead. Sarvam gives no word times, so lip sync is spread by letters over the clip length.

@@ -94,6 +94,15 @@ flutter:
   assets:
     - assets/fonts/Inter-LICENSE.txt
     - assets/my/msic.json
+    - assets/voice/manifest.json
+    - assets/voice/en/
+    - assets/voice/hi/
+    - assets/voice/te/
+    - assets/voice/ta/
+    - assets/voice/kn/
+    - assets/voice/ml/
+    - assets/voice/gu/
+    - assets/voice/mr/
 
   fonts:
     - family: Inter
