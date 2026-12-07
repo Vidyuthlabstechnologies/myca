@@ -17,6 +17,7 @@ class FakeCloud {
   final invoices = <Map<String, Object?>>[];
   final uploads = <String, String>{};
   final quickoCalls = <Map<String, Object?>>[];
+  final ifscCalls = <String>[];
   final quickoSessions = <Map<String, Object?>>[];
   final imports = <String>[];
   final myInvitations = <Map<String, Object?>>[];
@@ -624,6 +625,12 @@ class FakeCloud {
         gstPortalSessions.remove(gstin);
         return _json(200, {'ok': true, 'gstin': gstin, 'disconnected': true});
       }
+    }
+    if (path == '$books/ifsc' && request.method == 'GET') {
+      final code = request.url.queryParameters['code'] ?? '';
+      ifscCalls.add(code);
+      if (code == 'HDFC0999999') return _json(200, {'ok': false, 'error': 'IFSC_NOT_FOUND', 'ifsc': code});
+      return _json(200, {'ok': true, 'ifsc': code, 'bank': 'HDFC Bank', 'branch': 'MUMBAI - FORT', 'address': 'Ground Floor, Fort', 'city': 'MUMBAI', 'state': 'MAHARASHTRA', 'micr': '400240002', 'source': 'directory', 'complete': true});
     }
     if (path == '$books/quicko' && request.method == 'GET') {
       return _json(200, {'ok': true, 'available': true, 'simulated': false, 'tools': const ['read_form16'], 'sessions': quickoSessions});

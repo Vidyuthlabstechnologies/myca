@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '../widgets/glass.dart';
 import 'package:flutter/services.dart';
+import '../widgets/glass.dart';
 
 import '../api/models.dart';
 import '../api/myca_api.dart';
@@ -12,6 +12,7 @@ import '../proposal_flow.dart';
 import '../registers.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import '../widgets/ifsc_field.dart';
 import 'payroll_screen.dart';
 
 bool _inIndia(BuildContext context) => (AppScope.of(context).snapshot?.company.country ?? 'IN') == 'IN';
@@ -276,11 +277,7 @@ class _EmployeeBankScreenState extends State<EmployeeBankScreen> with ProposalFl
             decoration: InputDecoration(labelText: inText(context, 'Account number')),
           ),
           const SizedBox(height: 12),
-          TextField(
-            controller: _ifsc,
-            textCapitalization: TextCapitalization.characters,
-            decoration: const InputDecoration(labelText: 'IFSC'),
-          ),
+          IfscField(controller: _ifsc),
           if (_error.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(_error, style: TextStyle(color: Palette.danger)),

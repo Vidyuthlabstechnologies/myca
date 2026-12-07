@@ -103,6 +103,8 @@ const _messages = {
   'PASSWORD_REQUIRED': 'Enter the income tax portal password.',
   'INVALID_PAN': 'That PAN is not valid. It looks like ABCDE1234F.',
   'INVALID_TAN': 'That TAN is not valid. It looks like BLRA12345B.',
+  'IFSC_NOT_FOUND': 'No bank branch has that IFSC. Check it against your cheque book or passbook.',
+  'IFSC_LOOKUP_UNAVAILABLE': 'The bank directory could not be reached. You can still type the details yourself.',
   'INVALID_IFSC': 'That IFSC is not valid. It has 11 characters, like SBIN0001234.',
   'INVALID_ACCOUNT_NUMBER': 'Check the bank account number.',
   'PDF_REQUIRED': 'Choose the PDF of the form.',
@@ -466,6 +468,30 @@ class QuickoStatus {
     }
     return null;
   }
+}
+
+class IfscDetails {
+  const IfscDetails({required this.ifsc, required this.bank, required this.branch, required this.address, required this.city, required this.state, required this.complete});
+
+  factory IfscDetails.fromJson(Map<String, dynamic> json) => IfscDetails(
+        ifsc: '${json['ifsc'] ?? ''}',
+        bank: '${json['bank'] ?? ''}',
+        branch: '${json['branch'] ?? ''}',
+        address: '${json['address'] ?? ''}',
+        city: '${json['city'] ?? ''}',
+        state: '${json['state'] ?? ''}',
+        complete: json['complete'] != false,
+      );
+
+  final String ifsc;
+  final String bank;
+  final String branch;
+  final String address;
+  final String city;
+  final String state;
+  final bool complete;
+
+  String get where => [branch, city].where((part) => part.isNotEmpty).join(', ');
 }
 
 class QuickoResult {
@@ -1049,6 +1075,9 @@ class CloudSession {
       if (otp.isNotEmpty) 'otp': otp,
     }));
   }
+
+  /// Bank, branch and address for an IFSC (public bank directory; only the IFSC leaves the phone).
+  Future<IfscDetails> ifscLookup(String ifsc) async => IfscDetails.fromJson(_accepted(await call('GET', '$_books/ifsc?code=${Uri.encodeQueryComponent(ifsc)}')));
 
   Future<QuickoStatus> quickoStatus() async => QuickoStatus.fromJson(_accepted(await call('GET', '$_books/quicko')));
 

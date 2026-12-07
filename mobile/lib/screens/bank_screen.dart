@@ -15,8 +15,10 @@ import '../uae/uae_edition.dart';
 import '../uae/uae_strings.dart';
 import '../widgets.dart';
 import 'head_picker.dart';
+import 'invoice_bank_screen.dart';
 import 'party_picker.dart';
 import '../widgets/glass.dart';
+import '../widgets/ifsc_field.dart';
 
 const _filters = {'all': 'All', 'unmatched': 'Not matched yet', 'matched': 'Matched', 'booked': 'Booked', 'ignored': 'Ignored'};
 
@@ -263,6 +265,7 @@ class _BankScreenState extends State<BankScreen> with ProposalFlow {
       ActionChip(label: Text(s.bookBankCharges), onPressed: busy ? null : _bookCharges),
       ActionChip(label: Text(s.rules), onPressed: busy ? null : () => _rules(recon)),
       ActionChip(label: Text(s.addAccount), onPressed: busy ? null : _addAccount),
+      if (moneyCountry == 'IN') ActionChip(label: Text(inText(context, 'Bank details on invoices')), onPressed: busy ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const InvoiceBankScreen()))),
       ActionChip(label: Text(s.saveAsExcel), onPressed: busy || _saving ? null : _saveExcel),
     ],
   );
@@ -1016,10 +1019,12 @@ class _AccountSheetState extends State<_AccountSheet> {
             ),
             if (_kind == 'bank' && moneyCountry != 'AE') ...[
               const SizedBox(height: 10),
-              TextField(
+              IfscField(
                 controller: _ifsc,
-                textCapitalization: TextCapitalization.characters,
-                decoration: InputDecoration(labelText: inText(context, 'IFSC (optional)')),
+                label: inText(context, 'IFSC (optional)'),
+                onResolved: (found) {
+                  if (_label.text.trim().isEmpty) _label.text = found.bank;
+                },
               ),
             ],
             if (_error.isNotEmpty) ...[
