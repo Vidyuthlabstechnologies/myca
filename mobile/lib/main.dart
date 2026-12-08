@@ -49,6 +49,8 @@ import 'my/my_strings.dart';
 import 'shared_file.dart';
 import 'theme.dart';
 import 'us/us_text_scaler.dart';
+import 'mascot/business_kind.dart';
+import 'mascot/explainer_launch.dart';
 import 'mascot/guide.dart';
 import 'mascot/guide_lines.dart';
 import 'mascot/guide_overlay.dart';
@@ -170,6 +172,7 @@ class _MycaAppState extends State<MycaApp> with WidgetsBindingObserver {
   late final _tour = TourController(navigator: _navigator, onFinished: _tourFinished, onFailed: _tourFailed, languageChoice: widget.state.languageChoice, voice: widget.voice ?? CloudTourVoice(source: () => widget.state.api is SpeechSource ? widget.state.api as SpeechSource : null), shareText: widget.state.shareText);
   final _messenger = GlobalKey<ScaffoldMessengerState>();
   bool _openingShared = false;
+  bool _explaining = false;
 
   void _tourFailed() => _messenger.currentState?.showSnackBar(SnackBar(content: Text(guideLine(_guide.language, 'ui.tourFailed'))));
 
@@ -182,6 +185,7 @@ class _MycaAppState extends State<MycaApp> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     widget.state.addListener(_openSharedFile);
+    widget.state.addListener(_maybeExplain);
     _tour.addListener(_quietGuide);
     unawaited(_guide.start());
     widget.state.start().then((_) => widget.state.checkSharedFile());
@@ -190,6 +194,7 @@ class _MycaAppState extends State<MycaApp> with WidgetsBindingObserver {
   @override
   void dispose() {
     widget.state.removeListener(_openSharedFile);
+    widget.state.removeListener(_maybeExplain);
     WidgetsBinding.instance.removeObserver(this);
     _tour.removeListener(_quietGuide);
     _guide.dispose();
@@ -199,6 +204,22 @@ class _MycaAppState extends State<MycaApp> with WidgetsBindingObserver {
 
   void _quietGuide() {
     if (_tour.active && _guide.open) unawaited(_guide.close());
+  }
+
+  Future<void> _maybeExplain() async {
+    final state = widget.state;
+    if (_explaining || state.edition != 'IN' || !state.readyForEntries || _tour.active || state.sharedFile != null) return;
+    final navigator = _navigator.currentState;
+    final context = _navigator.currentContext;
+    if (navigator == null || context == null) return;
+    _explaining = true;
+    try {
+      final profile = await businessKindStore.load();
+      if (profile == null || profile.played || !context.mounted) return;
+      await playBusinessExplainer(context, navigator: navigator, language: _guide.language, businessName: state.snapshot?.company.name);
+    } finally {
+      _explaining = false;
+    }
   }
 
   void _openSharedFile() {

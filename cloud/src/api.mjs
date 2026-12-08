@@ -84,6 +84,7 @@ const MERGE_PIECES = 256;
 const US_FILE_TOOL = 'file_us_return';
 const OWNER_ONLY_POSTS = new Map([
   ['ca-sync', 'OWNER_ONLY'],
+  ['business-type', 'OWNER_ONLY'],
   ['ca-share', 'OWNER_ONLY'],
   ['subscription', 'SHARED_VIEW_READ_ONLY'],
   ['us-return-purchase', 'SHARED_VIEW_READ_ONLY'],
@@ -1023,6 +1024,11 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
         const weekly = body.weekly === true;
         await db.query('update memberships set weekly_brief = $3 where business_id = $1 and user_id = $2', [businessId, user.userId, weekly]);
         return { ok: true, weekly, channel: 'whatsapp', when: 'Monday 07:00 IST' };
+      }
+      if (action === 'business-type') {
+        const set = await businesses.setType(businessId, body.businessType);
+        if (!set.ok) throw httpError(400, set.error, { types: set.types });
+        return set;
       }
       if (action === 'ca-sync') {
         const mode = String(body.mode || '');
