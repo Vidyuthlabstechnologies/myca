@@ -11,6 +11,8 @@ export function engineRole(role) {
   return ENGINE_ROLE[role] || 'staff';
 }
 
+export const BUSINESS_TYPES = ['retail', 'fashion', 'food', 'services', 'wholesale', 'manufacturing', 'other'];
+
 const INDIA_OFFSET_MS = 330 * 60 * 1000;
 
 export function financialYear(date) {
@@ -46,7 +48,7 @@ export const MAX_OWNED_BUSINESSES = 10;
 
 export function createBusinesses({ db, now = () => Date.now(), booksKey = '', maxOwned = MAX_OWNED_BUSINESSES }) {
   return {
-    async create(userId, { name, gstin = '', state = '', country = '', address = '', city = '', pin = '', kind = '', composition = false } = {}, { demo = false, unlimited = false } = {}) {
+    async create(userId, { name, gstin = '', state = '', country = '', address = '', city = '', pin = '', kind = '', composition = false, businessType = '' } = {}, { demo = false, unlimited = false } = {}) {
       if (demo) {
         name = DEMO_NAME;
         gstin = DEMO_GSTIN;
@@ -58,6 +60,8 @@ export function createBusinesses({ db, now = () => Date.now(), booksKey = '', ma
         kind = '';
         composition = false;
       }
+      businessType = String(businessType ?? '').trim().toLowerCase();
+      if (businessType && !BUSINESS_TYPES.includes(businessType)) return fail('UNKNOWN_BUSINESS_TYPE', { types: BUSINESS_TYPES });
       if (composition !== false && composition !== true) return fail('BAD_COMPOSITION', { hint: 'true or false' });
       const opening = await openingBooks({ name: String(name ?? ''), gstin: String(gstin ?? ''), state: String(state ?? ''), country: String(country ?? ''), address: String(address ?? ''), city: String(city ?? ''), pin: String(pin ?? ''), entityType: String(kind ?? '').trim().toLowerCase(), composition }, new Date(now()));
       if (!opening.ok) return opening;
@@ -67,13 +71,14 @@ export function createBusinesses({ db, now = () => Date.now(), booksKey = '', ma
           const owned = await q("select count(*)::int as n from memberships m join businesses b on b.id = m.business_id where m.user_id = $1 and m.role = 'owner' and b.deletion_requested_at is null", [userId]);
           if (owned.rows[0].n >= maxOwned) return { ok: false, error: 'BUSINESS_LIMIT', max: maxOwned };
         }
-        const business = await q('insert into businesses (name, gstin, created_by, created_at, demo, kind) values ($1, $2, $3, $4, $5, $6) returning id', [
+        const business = await q('insert into businesses (name, gstin, created_by, created_at, demo, kind, business_type) values ($1, $2, $3, $4, $5, $6, $7) returning id', [
           opening.company.name,
           opening.company.gstin,
           userId,
           new Date(now()),
           Boolean(demo),
           opening.company.entityType === 'household' ? 'household' : 'business',
+          demo ? '' : businessType,
         ]);
         const id = business.rows[0].id;
         if (!demo && opening.company.entityType !== 'household') await q('update users set trial_started_at = $2 where id = $1 and trial_started_at is null', [userId, new Date(now())]);
@@ -89,9 +94,16 @@ export function createBusinesses({ db, now = () => Date.now(), booksKey = '', ma
       });
     },
 
+    async setType(businessId, businessType) {
+      const type = String(businessType ?? '').trim().toLowerCase();
+      if (!BUSINESS_TYPES.includes(type)) return fail('UNKNOWN_BUSINESS_TYPE', { types: BUSINESS_TYPES });
+      await db.query('update businesses set business_type = $2 where id = $1', [businessId, type]);
+      return { ok: true, businessType: type };
+    },
+
     async listFor(userId) {
       const found = await db.query(
-        `select b.id, b.name, b.gstin, m.role, b.demo from memberships m join businesses b on b.id = m.business_id
+        `select b.id, b.name, b.gstin, m.role, b.demo, b.business_type as "businessType" from memberships m join businesses b on b.id = m.business_id
           where m.user_id = $1 and b.deletion_requested_at is null order by b.created_at`,
         [userId],
       );

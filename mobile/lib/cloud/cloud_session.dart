@@ -544,12 +544,13 @@ List<String> _strings(Object? value) => [
     ];
 
 class BusinessRef {
-  const BusinessRef({required this.id, required this.name, required this.role, this.demo = false});
+  const BusinessRef({required this.id, required this.name, required this.role, this.demo = false, this.businessType = ''});
 
   final String id;
   final String name;
   final String role;
   final bool demo;
+  final String businessType;
 }
 
 class ServerInfo {
@@ -1341,8 +1342,25 @@ class CloudSession {
               name: '${row['name']}',
               role: '${row['role']}',
               demo: row['demo'] == true,
+              businessType: '${row['businessType'] ?? ''}',
             ),
     ];
+  }
+
+  /// The kind of business the owner chose in onboarding, as the server keeps it ('' if none).
+  Future<String> businessType() async {
+    final id = _businessId;
+    if (id == null) return '';
+    for (final business in await businesses()) {
+      if (business.id == id) return business.businessType;
+    }
+    return '';
+  }
+
+  Future<void> setBusinessType(String type) async {
+    final id = _businessId;
+    if (id == null) return;
+    await call('POST', '/v1/businesses/$id/business-type', {'businessType': type});
   }
 
   Future<List<StateRef>> states() async {
@@ -1385,6 +1403,7 @@ class CloudSession {
     String state = '',
     String country = '',
     String kind = '',
+    String businessType = '',
     bool composition = false,
   }) async {
     final body = await call('POST', '/v1/businesses', {
@@ -1393,6 +1412,7 @@ class CloudSession {
       if (state.isNotEmpty) 'state': state,
       if (country.isNotEmpty) 'country': country,
       if (kind.isNotEmpty) 'kind': kind,
+      if (businessType.isNotEmpty) 'businessType': businessType,
       if (composition) 'composition': true,
     });
     final business = body['business'];
@@ -1537,6 +1557,11 @@ class CloudSession {
     final body = await call('POST', '$_books/replace', payload, _restoreMessage);
     if (body['ok'] == false) throw MycaApiException(cloudMessage('${body['error']}'));
     return body;
+  }
+
+  Future<void> forgetChats() async {
+    final body = await call('POST', '$_books/forget-chats', <String, Object?>{});
+    if (body['ok'] == false) throw MycaApiException(cloudMessage('${body['error']}'));
   }
 
   Future<void> deleteBusiness() async {

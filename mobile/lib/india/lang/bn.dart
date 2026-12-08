@@ -2194,4 +2194,9 @@ const bengali = <String, String>{
   'It was due on {date}, {days} days ago, and MyCA has no filing recorded. If it was filed, record it with its ARN; if not, late filing carries interest and a late fee.': '{date} তারিখে প্রদেয় ছিল, {days} দিন আগে, এবং MyCA-তে কোনো ফাইলিং নথিভুক্ত নেই। ফাইল হয়ে থাকলে ARN সহ নথিভুক্ত করুন; না হলে দেরিতে ফাইল করলে সুদ ও লেট ফি লাগে।',
   'It is due on {date}, in {days} days.': '{date} তারিখে প্রদেয়, {days} দিনের মধ্যে।',
   'Debits {debit} against credits {credit}. Every report built on these books is unreliable until this is explained.': 'ডেবিট {debit}, ক্রেডিট {credit}। কারণ না জানা পর্যন্ত এই হিসাবের উপর তৈরি প্রতিটি রিপোর্ট নির্ভরযোগ্য নয়।',
+  'Forget my chats with the assistant': 'সহকারীর সঙ্গে আমার চ্যাট ভুলে যান',
+  'The assistant remembers your chats for two years. This erases that memory on every device. Your books are not touched.': 'সহকারী আপনার চ্যাট দুই বছর মনে রাখে। এতে সব ডিভাইস থেকে সেই স্মৃতি মুছে যাবে। আপনার হিসাব যেমন আছে তেমনই থাকবে।',
+  'The assistant will no longer remember anything you told it before. This cannot be undone.': 'সহকারী আগে আপনি যা বলেছেন তার কিছুই আর মনে রাখবে না। এটি ফেরানো যায় না।',
+  'Forget': 'ভুলে যান',
+  'The assistant has forgotten your earlier chats.': 'সহকারী আপনার আগের চ্যাট ভুলে গেছে।',
 };

@@ -46,7 +46,7 @@ import { cpaPackWords } from './us-cpa-pack.mjs';
 import { payrollFileWords } from './us-payroll-files.mjs';
 import { chooseTool, modelConfigured } from './model-adapter.mjs';
 import { withModelBudget } from './model-budget.mjs';
-import { rememberTurn, recentTurns } from './chat-memory.mjs';
+import { rememberTurn, recentTurns, memoryBrief } from './chat-memory.mjs';
 import { logEvalEvent } from './practice.mjs';
 import { modelTools } from './assistant-contract.mjs';
 import { usPayrollWords } from './us-payroll.mjs';
@@ -1221,7 +1221,7 @@ async function chatCore(state, message, how = {}) {
   }
   if (plan.fallback) {
     if (modelConfigured()) {
-      const chosen = await chooseTool({ message, tools: offeredToModel(), country: state.company?.country || 'IN', history: recentTurns(state) });
+      const chosen = await chooseTool({ message, tools: offeredToModel(), country: state.company?.country || 'IN', history: recentTurns(state), memory: memoryBrief(state, message) });
       if (chosen.ok) {
         const modelPlan = { kind: 'tool', name: chosen.name, args: chosen.args, viaModel: true };
         if (needsConfirmation(modelPlan.name)) return holdForConfirmation(state, modelPlan);

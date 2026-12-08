@@ -4,6 +4,8 @@ import '../api/myca_api.dart';
 import '../app_state.dart';
 import '../cloud/cloud_session.dart';
 import '../india/india_strings.dart';
+import '../mascot/business_kind.dart';
+import '../mascot/business_kind_picker.dart';
 import '../migration.dart';
 import 'invitation_cards.dart';
 import '../theme.dart';
@@ -25,6 +27,7 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
   Future<Me>? _me;
   String? _state;
   bool _composition = false;
+  String? _kind;
   String _error = '';
   bool _busy = false;
 
@@ -60,6 +63,9 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
       return setState(() => _error = inText(context, 'Enter your business name.'));
     }
     if (shape != null) return setState(() => _error = shape);
+    if (_kind == null) {
+      return setState(() => _error = inText(context, 'Tell Bahi what kind of business you run.'));
+    }
     if (gstin.isEmpty && _state == null) {
       return setState(() => _error = inText(context, 'Choose the state your business is in.'));
     }
@@ -74,7 +80,9 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
         gstin: gstin,
         state: gstin.isEmpty ? _state! : '',
         composition: gstin.isNotEmpty && _composition,
+        businessType: _kind!,
       );
+      await businessKindStore.save(BusinessProfile(kind: _kind!, name: name));
       await state.refresh();
     } on MycaApiException catch (err) {
       if (mounted) setState(() => _error = err.message);
@@ -220,10 +228,11 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
               inText(context, 'This goes on your invoices and returns.'),
               style: text.bodyLarge?.copyWith(color: Palette.muted),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 18),
+            BusinessKindPicker(value: _kind, onChanged: (id) => setState(() => _kind = id)),
+            const SizedBox(height: 18),
             TextField(
               controller: _name,
-              autofocus: true,
               textCapitalization: TextCapitalization.words,
               decoration: InputDecoration(labelText: inText(context, 'Business name')),
             ),

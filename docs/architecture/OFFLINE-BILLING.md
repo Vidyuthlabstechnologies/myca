@@ -207,3 +207,14 @@ fails if the engine's figures move away from the file.
   few minutes while anything is waiting (backing off to 15 minutes), in batches, one at a time.
 - The Offline bills screen lists what is waiting, what synced and what needs the owner, with
   the action for each conflict.
+
+## Uninstall and new phones
+
+The `offline/` folder is never backed up (a copy on a second phone would reuse the same series and counters).
+Instead every save also writes `rescue/rescue-books-<business>.json`, which holds only entries not yet in the
+books, each tagged with `originDevice` (the phone that numbered it). Android Auto Backup and device-to-device
+transfer carry that folder. On a fresh install (no `device.json`) `open()` takes the entries back, and the
+sync sends them with `deviceId` set to `originDevice`, so they keep their numbers in the old series, which the
+server still knows. New bills use the new phone's own series, so no number is ever issued twice. A repeated
+send is `already` (idempotent by `ref`). Nothing here helps a phone that is wiped with no backup, or a bill
+made after the last backup ran (Android runs it about daily).

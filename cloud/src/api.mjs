@@ -49,6 +49,7 @@ import { createInbound, INBOUND_HEADER, relayTokenMatches } from './inbound.mjs'
 import { createWhatsApp } from './whatsapp.mjs';
 import { chatText, withChatLanguage } from './chat-text.mjs';
 import { guideReply } from '../../platform/src/guide.mjs';
+import { forgetChats } from '../../platform/src/chat-memory.mjs';
 import { speechReply } from '../../platform/src/speech.mjs';
 import { guideWithModel, modelConfigured } from '../../platform/src/model-adapter.mjs';
 import { parseRequestJson } from './request-json.mjs';
@@ -84,6 +85,7 @@ const MERGE_PIECES = 256;
 const US_FILE_TOOL = 'file_us_return';
 const OWNER_ONLY_POSTS = new Map([
   ['ca-sync', 'OWNER_ONLY'],
+  ['business-type', 'OWNER_ONLY'],
   ['ca-share', 'OWNER_ONLY'],
   ['subscription', 'SHARED_VIEW_READ_ONLY'],
   ['us-return-purchase', 'SHARED_VIEW_READ_ONLY'],
@@ -1024,6 +1026,11 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
         await db.query('update memberships set weekly_brief = $3 where business_id = $1 and user_id = $2', [businessId, user.userId, weekly]);
         return { ok: true, weekly, channel: 'whatsapp', when: 'Monday 07:00 IST' };
       }
+      if (action === 'business-type') {
+        const set = await businesses.setType(businessId, body.businessType);
+        if (!set.ok) throw httpError(400, set.error, { types: set.types });
+        return set;
+      }
       if (action === 'ca-sync') {
         const mode = String(body.mode || '');
         if (!CA_SYNC_MODES.includes(mode)) throw httpError(400, 'BAD_SYNC_MODE', { modes: CA_SYNC_MODES });
@@ -1079,7 +1086,17 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
         return govt.approvals(businessId, context, actor, 'POST', body);
       }
       if (action === 'speak') return speechReply(body);
-      if (action === 'guide') return runner.withReadOnlyBooks(businessId, context, () => guideReply(body, { configured: modelConfigured, call: guideWithModel }));
+      if (action === 'guide') return runner.withReadOnlyBooks(businessId, context, (session) => guideReply(body, { configured: modelConfigured, call: guideWithModel, state: session.state }));
+      if (action === 'forget-chats') {
+        if (sharedView) throw httpError(403, 'SHARED_VIEW_READ_ONLY');
+        if (role !== 'owner') throw httpError(403, 'OWNER_ONLY');
+        return withBooks(businessId, context, async (session) => {
+          const before = session.state.chatArchive?.length || 0;
+          forgetChats(session.state);
+          session.persist();
+          return { ok: true, forgotten: before };
+        });
+      }
       if (sharedView) {
         if (action === 'query') return runner.withSharedBooks(businessId, context, (session) => session.query(body.name, body.args || {}, actor));
         if (action === 'ask') {
