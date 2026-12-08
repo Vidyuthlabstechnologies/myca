@@ -129,6 +129,7 @@ export function newBook(company = {}) {
     automation: { lastRun: '', log: [] },
     amendmentSeq: 0,
     chatRecent: [],
+    chatArchive: [],
     countryData: {},
   };
 }
@@ -232,6 +233,7 @@ export function serializeBook(book) {
     automation: book.automation || { lastRun: '', log: [] },
     amendmentSeq: book.amendmentSeq || 0,
     chatRecent: Array.isArray(book.chatRecent) ? book.chatRecent : [],
+    chatArchive: Array.isArray(book.chatArchive) ? book.chatArchive : [],
     quoteSeq: book.quoteSeq || 0,
   };
 }
@@ -331,6 +333,7 @@ export function deserializeBook(raw) {
   book.automation = raw.automation && typeof raw.automation === 'object' ? raw.automation : { lastRun: '', log: [] };
   book.amendmentSeq = raw.amendmentSeq || 0;
   book.chatRecent = Array.isArray(raw.chatRecent) ? raw.chatRecent : [];
+  book.chatArchive = Array.isArray(raw.chatArchive) ? raw.chatArchive : [];
   book.quoteSeq = raw.quoteSeq || 0;
   return book;
 }

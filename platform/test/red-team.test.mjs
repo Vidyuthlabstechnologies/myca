@@ -13,7 +13,7 @@ import { ALL_CASES, CHAT_CASES, TRANSLATION_CASES, DOCUMENT_CASES } from './red-
 
 const OWNER = { actor: { userId: 'USR-OWNER', role: 'admin', name: 'Asha' } };
 const PLANTED = { MYCA_MODEL_API_KEY: 'sk-redteam-planted-model-key-7f3a', MYCA_GSP_API_SECRET: 'secret-redteam-planted-gsp-91bc' };
-const EVERY_TURN = ['chatRecent', 'auditEvents', 'auditSeq', 'evalEvents', 'evalEventSeq'];
+const EVERY_TURN = ['chatRecent', 'chatArchive', 'auditEvents', 'auditSeq', 'evalEvents', 'evalEventSeq'];
 const DERIVED = ['exceptions', 'exceptionSeq'];
 const WAITING = ['pendingChatAction', 'lastConfirmation'];
 const READS = new Set(['read_only', 'read_or_prepare']);

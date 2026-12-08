@@ -1559,6 +1559,11 @@ class CloudSession {
     return body;
   }
 
+  Future<void> forgetChats() async {
+    final body = await call('POST', '$_books/forget-chats', <String, Object?>{});
+    if (body['ok'] == false) throw MycaApiException(cloudMessage('${body['error']}'));
+  }
+
   Future<void> deleteBusiness() async {
     final id = _businessId;
     if (id == null) return;

@@ -59,6 +59,31 @@ class _PrivacyRightsScreenState extends State<PrivacyRightsScreen> {
     });
   }
 
+  Future<void> _forgetChats() async {
+    final cloud = AppScope.of(context).cloud;
+    if (cloud == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(inText(context, 'Forget my chats with the assistant')),
+        content: Text(inText(context, 'The assistant will no longer remember anything you told it before. This cannot be undone.')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(inText(context, 'Cancel'))),
+          FilledButton(key: const ValueKey('rights.forgetChats.confirm'), onPressed: () => Navigator.pop(context, true), child: Text(inText(context, 'Forget'))),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await cloud.forgetChats();
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text(inText(context, 'The assistant has forgotten your earlier chats.'))));
+    } on MycaApiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
   Future<void> _ask(String kind) async {
     final message = TextEditingController();
     final nomineeName = TextEditingController();
@@ -121,6 +146,15 @@ class _PrivacyRightsScreenState extends State<PrivacyRightsScreen> {
         children: [
           Text(ae ? s.rightsIntro : inText(context, 'Under the Digital Personal Data Protection Act, 2023. Every request gets a reference number and an answer within 30 days. If you are not satisfied, you can complain to the Data Protection Board of India.'), style: text.bodyMedium),
           const SizedBox(height: 12),
+          if (!ae)
+            ListTile(
+              key: const ValueKey('rights.forgetChats'),
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.history_toggle_off),
+              title: Text(inText(context, 'Forget my chats with the assistant')),
+              subtitle: Text(inText(context, 'The assistant remembers your chats for two years. This erases that memory on every device. Your books are not touched.')),
+              onTap: _forgetChats,
+            ),
           FutureBuilder<PrivacyNotice>(
             future: _notice,
             builder: (context, snap) {

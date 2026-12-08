@@ -58,11 +58,13 @@ class OfflineDraft {
 }
 
 class OfflineBilling extends ChangeNotifier {
-  OfflineBilling(this.files, {DateTime Function()? now, Random? random})
+  OfflineBilling(this.files, {this.rescue, DateTime Function()? now, Random? random})
     : now = now ?? DateTime.now,
       _random = random ?? Random.secure();
 
   final OfflineFiles files;
+  // Unsent entries only, in a folder Android may back up and restore to a new phone (the rest of `files` is never backed up).
+  final OfflineFiles? rescue;
   final DateTime Function() now;
   final Random _random;
 
@@ -113,10 +115,12 @@ class OfflineBilling extends ChangeNotifier {
   String _fileName(String business) => 'books-${business.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_')}.json';
 
   Future<void> open(String business) => _exclusive(() async {
+    var freshInstall = false;
     if (_deviceId.isEmpty) {
       final saved = offlineMap(_decode(await files.read('device.json')));
       _deviceId = offlineText(saved['deviceId']);
       if (_deviceId.isEmpty) {
+        freshInstall = true;
         _deviceId = _uuid();
         await files.write('device.json', jsonEncode({'deviceId': _deviceId, 'createdAt': now().toUtc().toIso8601String()}));
       }
@@ -131,8 +135,49 @@ class OfflineBilling extends ChangeNotifier {
     _state.putIfAbsent('receipts', () => <Object?>[]);
     _state.putIfAbsent('items', () => <Object?>[]);
     _state.putIfAbsent('counters', () => <String, Object?>{});
+    if (freshInstall) await _restoreRescued(business);
     notifyListeners();
   });
+
+  String get _rescueName => 'rescue-${_fileName(_business)}';
+
+  // After a reinstall or on a new phone the old series and counters are gone, so nothing new is ever numbered from them.
+  // Unsent bills keep their numbers and are sent under the phone that made them (originDevice), which the server still knows.
+  Future<void> _restoreRescued(String business) async {
+    final saved = offlineMap(_decode(await rescue?.read(_rescueName)));
+    if (saved.isEmpty || offlineText(saved['business']) != business) return;
+    var changed = false;
+    for (final key in const ['bills', 'receipts', 'items']) {
+      final have = {for (final e in offlineMaps(_state[key])) offlineText(e['ref'])};
+      final back = [for (final e in offlineMaps(saved[key])) if (offlineText(e['ref']).isNotEmpty && !have.contains(offlineText(e['ref'])) && offlineText(e['originDevice']).isNotEmpty) e];
+      if (back.isEmpty) continue;
+      _state[key] = [...offlineMaps(_state[key]), ...back];
+      changed = true;
+    }
+    if (changed) await _save();
+  }
+
+  Future<void> _saveRescue() async {
+    final target = rescue;
+    if (target == null) return;
+    Map<String, dynamic> unsent(Map<String, dynamic> e) => {...e, 'originDevice': offlineText(e['originDevice']).isEmpty ? _deviceId : e['originDevice']};
+    bool open(Map<String, dynamic> e) => e['status'] != EntryStatus.synced.name;
+    final out = {
+      'version': 1,
+      'business': _business,
+      for (final key in const ['bills', 'receipts', 'items']) key: [for (final e in offlineMaps(_state[key])) if (open(e)) unsent(e)],
+    };
+    final empty = const ['bills', 'receipts', 'items'].every((k) => (out[k] as List).isEmpty);
+    try {
+      if (empty) {
+        await target.delete(_rescueName);
+      } else {
+        await target.write(_rescueName, jsonEncode(out));
+      }
+    } on Exception {
+      // The copy for backup is a bonus; the bill itself is already safe on the phone.
+    }
+  }
 
   Object? _decode(String? text) {
     if (text == null || text.isEmpty) return null;
@@ -148,6 +193,7 @@ class OfflineBilling extends ChangeNotifier {
     _state['business'] = _business;
     _state['deviceId'] = _deviceId;
     await files.write(_fileName(_business), jsonEncode(_state));
+    await _saveRescue();
   }
 
   Future<Object?> cachedSnapshot() async => _decode(await files.read('snapshot-${_fileName(_business)}'));
@@ -551,7 +597,18 @@ class OfflineBilling extends ChangeNotifier {
     };
   }
 
-  List<Map<String, Object?>> _batch() {
+  String _originOf(Map<String, dynamic> data) => offlineText(data['originDevice']);
+
+  // Entries restored from an older install go out under the phone that made them, one origin per batch.
+  String _batchOrigin() {
+    for (final e in [...items.where((i) => i.status == EntryStatus.waiting).map((i) => i.data), ...bills.where((b) => b.status == EntryStatus.waiting).map((b) => b.data), ...receipts.where((r) => r.status == EntryStatus.waiting).map((r) => r.data)]) {
+      return _originOf(e);
+    }
+    return '';
+  }
+
+  List<Map<String, Object?>> _batch([String? origin]) {
+    final only = origin ?? _batchOrigin();
     final entries = <Map<String, Object?>>[];
     final kinds = <String>[];
     var bytes = 0;
@@ -564,16 +621,16 @@ class OfflineBilling extends ChangeNotifier {
       return true;
     }
 
-    for (final item in items.where((i) => i.status == EntryStatus.waiting)) {
+    for (final item in items.where((i) => i.status == EntryStatus.waiting && _originOf(i.data) == only)) {
       if (!add('items', item.toSync())) break;
     }
-    final waitingBills = bills.where((b) => b.status == EntryStatus.waiting).toList()..sort((a, b) => a.id.compareTo(b.id));
+    final waitingBills = bills.where((b) => b.status == EntryStatus.waiting && _originOf(b.data) == only).toList()..sort((a, b) => a.id.compareTo(b.id));
     for (final bill in waitingBills) {
       if (!add('sales', bill.toSync())) break;
     }
     final postedIds = {for (final bill in bills) if (bill.status == EntryStatus.synced) bill.id};
     final sending = {for (final (index, entry) in entries.indexed) if (kinds[index] == 'sales') entry['id']};
-    for (final receipt in receipts.where((r) => r.status == EntryStatus.waiting)) {
+    for (final receipt in receipts.where((r) => r.status == EntryStatus.waiting && _originOf(r.data) == only)) {
       final offlineInvoice = offlineIdPattern.hasMatch(receipt.invoiceId);
       if (offlineInvoice && !postedIds.contains(receipt.invoiceId) && !sending.contains(receipt.invoiceId)) continue;
       if (!add('receipts', receipt.toSync())) break;
@@ -599,10 +656,11 @@ class OfflineBilling extends ChangeNotifier {
     var sent = 0, synced = 0, needsYou = 0, empty = 0;
     try {
       for (var round = 0; round < 50; round++) {
-        final batch = _batch();
+        final origin = _batchOrigin();
+        final batch = _batch(origin);
         if (batch.isEmpty) break;
         final args = <String, Object?>{
-          'deviceId': _deviceId,
+          'deviceId': origin.isEmpty ? _deviceId : origin,
           for (final kind in const ['sales', 'receipts', 'items'])
             if (batch.any((part) => part['kind'] == kind)) kind: [for (final part in batch) if (part['kind'] == kind) part['entry']],
         };

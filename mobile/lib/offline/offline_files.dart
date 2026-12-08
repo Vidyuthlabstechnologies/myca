@@ -7,13 +7,14 @@ abstract class OfflineFiles {
 }
 
 class DirectoryOfflineFiles implements OfflineFiles {
-  DirectoryOfflineFiles(this.directory);
+  DirectoryOfflineFiles(this.directory, {this.folderName = 'offline'});
 
   final Future<Directory> Function() directory;
+  final String folderName;
 
   Future<File> _file(String name) async {
     final dir = await directory();
-    final folder = Directory('${dir.path}${Platform.pathSeparator}offline');
+    final folder = Directory('${dir.path}${Platform.pathSeparator}$folderName');
     if (!await folder.exists()) await folder.create(recursive: true);
     return File('${folder.path}${Platform.pathSeparator}$name');
   }
