@@ -86,7 +86,7 @@ test('plans are public, name the Play product for each paid plan, and say which 
   assert.equal(byId.essentials.buyable, false, 'a plan without a Play product cannot be bought');
   assert.equal(byId.pro.buyable, true);
   assert.equal(byId.assured.title, 'MyCA Assured');
-  assert.equal(byId.assured.monthlyRupees, 4999);
+  assert.equal(byId.assured.monthlyRupees, 9999);
   assert.ok(byId.assured.features.includes('ca-assured') && byId.assured.features.includes('accuracy-promise'));
   assert.equal(byId.assured.buyable, false, 'Assured stays unsold until its Play product is created');
   assert.deepEqual(out.body.plans.map((p) => p.id), ['essentials', 'pro', 'assured', 'firm']);
@@ -116,7 +116,7 @@ test('a new business gets a 14-day trial of Pro, then turns read-only with the p
 
 test('there is no free plan: after the trial the books are read-only until a plan is chosen', async () => {
   const plans = (await api.call('GET', '/v1/plans')).body.plans;
-  assert.deepEqual(plans.map((plan) => [plan.id, plan.monthlyRupees, plan.yearlyRupees]), [['essentials', 999, 9999], ['pro', 599, 19999], ['assured', 4999, 49999], ['firm', 5999, 59999]]);
+  assert.deepEqual(plans.map((plan) => [plan.id, plan.monthlyRupees, plan.yearlyRupees]), [['essentials', 999, 9999], ['pro', 599, 24999], ['assured', 9999, 99999], ['firm', 7999, 79999]]);
   assert.ok(plans.every((plan) => plan.monthlyRupees > 0));
   const owner = await api.ownerWithBusiness('+919400000082', { name: 'Small Shop', state: '29' });
   const month = new Date(api.clock.now + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 7);
