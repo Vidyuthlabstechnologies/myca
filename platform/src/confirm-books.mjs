@@ -689,7 +689,7 @@ export function priceListPreview(state, args) {
 export function priceListDeletePreview(state, args) {
   const name = String(args?.name || '').trim().replace(/\s+/g, ' ').toUpperCase();
   const book = priceLists(state);
-  if (!book.lists[name]) return { blockers: ['I do not have that price list.'], summary: '', effects: [], figures: {} };
+  if (!book.lists[`k:${name}`]) return { blockers: ['I do not have that price list.'], summary: '', effects: [], figures: {} };
   const users = Object.values(book.parties).filter((list) => list === name).length;
   return { blockers: [], summary: `Delete price list ${name}`, effects: [`${users === 1 ? '1 customer goes' : `${users} customers go`} back to item prices.`], figures: {} };
 }
