@@ -2,7 +2,10 @@ import { inflateRawSync } from 'node:zlib';
 import { gstin as gstinRules } from './sprint-load.mjs';
 import { ensureParty, ensureVendor } from './invoice.mjs';
 import { planSkuCost, recordStock, skus } from './sku-margins.mjs';
-import { localToday } from './dates.mjs';
+import { isoDate, localToday } from './dates.mjs';
+import { createAccounts, createTransfers, paise } from './ledger.mjs';
+import { isPeriodLocked } from './period-lock.mjs';
+import { tallyMastersToRows } from './tally-xml.mjs';
 
 
 const MAX_ROWS = 5000;
@@ -110,8 +113,13 @@ function readXlsx(buffer) {
   return rows;
 }
 
-export function readTable(content) {
+export function readTable(content, which) {
   const raw = String(content ?? '');
+  if (/^\s*<(?:\?xml|ENVELOPE|TALLYMESSAGE|LEDGER|STOCKITEM)/i.test(raw)) {
+    const masters = tallyMastersToRows(raw);
+    if (!masters.ok) return { ok: false, error: 'UNREADABLE_FILE' };
+    return { ok: true, rows: which === 'items' ? masters.items : masters.parties, format: 'tally-xml' };
+  }
   const data = /^data:[^;,]*(?:;[^;,]*)*;base64,/i.exec(raw);
   if (data) {
     const buffer = Buffer.from(raw.slice(data[0].length), 'base64');
@@ -137,7 +145,8 @@ const PARTY_COLUMNS = {
   pin: ['pin', 'pincode', 'pin code', 'postal code', 'zip', 'zip code'],
   pan: ['pan', 'pan no', 'pan number', 'income tax pan'],
   kind: ['type', 'party type', 'kind', 'category', 'customer/supplier', 'ledger type', 'group', 'under'],
-  opening: ['opening balance', 'balance', 'opening bal', 'closing balance'],
+  opening: ['opening balance', 'balance', 'opening bal', 'closing balance', 'opening amount', 'current balance'],
+  openingType: ['opening balance type', 'balance type', 'dr/cr', 'to collect/to pay', 'receivable/payable', 'type of balance'],
 };
 
 const ITEM_COLUMNS = {
@@ -189,6 +198,8 @@ const REASONS = {
   BARCODE_IN_USE: 'Another item already has that barcode.',
   RATE_REQUIRED: 'The GST rate is empty; set it so invoices tax this item correctly.',
   TOO_MANY_ROWS: `Only the first ${MAX_ROWS} rows are read per file; import the rest as a second file.`,
+  OPENING_ALREADY_POSTED: 'An opening balance is already posted for this party; it was not posted again.',
+  PERIOD_LOCKED: 'The books are locked on the opening balance date; the party was added but the balance was not posted.',
   KIND_UNKNOWN: 'The party type is not customer or supplier; say which with the kind option.',
 };
 
@@ -229,7 +240,7 @@ function rateOf(value) {
 
 
 export function parseParties(content, { kind } = {}) {
-  const table = readTable(content);
+  const table = readTable(content, 'parties');
   if (!table.ok) return table;
   const header = findHeader(table.rows, PARTY_COLUMNS, ['name']);
   if (!header) return { ok: false, error: 'NO_HEADER', need: 'a Party name (or Name) column; GSTIN, phone, email, address and state are read when present', header: table.rows[0] || [] };
@@ -287,8 +298,12 @@ export function parseParties(content, { kind } = {}) {
     seen.add(key);
     const address = [cell(cells, idx.address), cell(cells, idx.city), pin].filter(Boolean).join(', ').slice(0, 200);
     const opening = idx.opening == null ? null : number(cells[idx.opening]);
-    if (opening) notes.push('The opening balance in the file is not posted; record it from Opening balances.');
-    lines.push({ row, kind: resolved, name, gstin, stateCode, address, phone, email, notes });
+    if (Number.isNaN(opening) || (opening != null && opening < 0)) { fail('BAD_AMOUNT', { value: cell(cells, idx.opening) }); continue; }
+    const typeCell = cell(cells, idx.openingType);
+    const saysPay = /pay|\bcr\b|credit|we owe|creditor/i.test(typeCell);
+    const saysCollect = /collect|receiv|\bdr\b|debit|owes? us|debtor/i.test(typeCell);
+    const owedToUs = !opening ? 0 : saysPay ? -opening : saysCollect ? opening : resolved === 'supplier' ? -opening : opening;
+    lines.push({ row, kind: resolved, name, gstin, stateCode, address, phone, email, owedToUs, notes });
     if (notes.length) warnings.push(...notes.map((note) => ({ row, name, note })));
   }
   if (!lines.length) return { ok: false, error: 'NO_ROWS', held };
@@ -316,11 +331,46 @@ export function planPartyImport(state, args = {}) {
   return { ok: true, parsed, added, updated, same };
 }
 
+const OPENING_EQUITY = 3900;
+const OPENING_CODE = 'OPENING-PARTY';
+
+function openingEquity(state) {
+  if (!state.ledger.accounts.has(BigInt(OPENING_EQUITY))) {
+    createAccounts(state.ledger, [{ id: OPENING_EQUITY, code: String(OPENING_EQUITY), name: 'Opening balance equity', type: 'equity', flags: 0 }]);
+  }
+}
+
+function openingDateOf(args) {
+  if (args.openingDate == null || args.openingDate === '') return localToday();
+  return isoDate(args.openingDate) || null;
+}
+
+function postOpening(state, line, party, on) {
+  const key = `OPENING-${party.accountId}`;
+  if ((state.ledger?.transfers || []).some((t) => t.code === OPENING_CODE && t.invoiceId === key)) return { ok: false, reason: 'OPENING_ALREADY_POSTED' };
+  if (isPeriodLocked(state, on)) return { ok: false, reason: 'PERIOD_LOCKED' };
+  openingEquity(state);
+  const amount = Math.abs(line.owedToUs);
+  const owesUs = line.owedToUs > 0;
+  const partyAccount = party.accountId;
+  const debit = owesUs ? partyAccount : OPENING_EQUITY;
+  const credit = owesUs ? OPENING_EQUITY : partyAccount;
+  state.transferSeq = (state.transferSeq || 100000) + 1;
+  const result = createTransfers(state.ledger, [{ id: BigInt(state.transferSeq), debitAccountId: debit, creditAccountId: credit, amount: paise(amount), code: OPENING_CODE, invoiceId: key, userData: isoDate(on) || 0 }]);
+  return result[0]?.ok === false ? { ok: false, reason: String(result[0].error || 'POST_FAILED').toUpperCase() } : { ok: true, amount, owesUs };
+}
+
 export function importParties(state, args = {}) {
   const plan = planPartyImport(state, args);
   if (!plan.ok) return plan;
+  const on = args.openingBalances === false ? null : openingDateOf(args);
+  if (args.openingBalances !== false && !on) return { ok: false, error: 'INVALID_DATE', date: args.openingDate };
   let customers = 0;
   let suppliers = 0;
+  const openingHeld = [];
+  let receivable = 0;
+  let payable = 0;
+  let openingPosted = 0;
   for (const line of [...plan.added, ...plan.updated]) {
     const make = line.kind === 'supplier' ? ensureVendor : ensureParty;
     const party = make(state, { name: line.name, gstin: line.gstin, stateCode: line.stateCode, ...(line.address ? { address: line.address } : {}) });
@@ -328,9 +378,17 @@ export function importParties(state, args = {}) {
     if (line.email) party.email = line.email;
     if (line.kind === 'supplier' && line.address) party.address = line.address.slice(0, 200);
     if (plan.added.includes(line)) { if (line.kind === 'supplier') suppliers += 1; else customers += 1; }
+    if (on && line.owedToUs) {
+      const posted = postOpening(state, line, party, on);
+      if (!posted.ok) openingHeld.push({ row: line.row, reason: posted.reason, name: line.name, soft: posted.reason === 'OPENING_ALREADY_POSTED' });
+      else {
+        openingPosted += 1;
+        if (posted.owesUs) receivable += posted.amount; else payable += posted.amount;
+      }
+    }
   }
-  const held = plan.parsed.held;
-  return { ok: true, added: plan.added.length, updated: plan.updated.length, unchanged: plan.same.length, customers, suppliers, held, warnings: plan.parsed.warnings, errorReport: errorReportCsv(held) };
+  const held = [...plan.parsed.held, ...openingHeld];
+  return { ok: true, added: plan.added.length, updated: plan.updated.length, unchanged: plan.same.length, customers, suppliers, openingPosted, openingOwedToUs: Math.round(receivable * 100) / 100, openingOwedByUs: Math.round(payable * 100) / 100, held, warnings: plan.parsed.warnings, errorReport: errorReportCsv(held) };
 }
 
 
@@ -340,7 +398,7 @@ function skuFrom(code, name) {
 }
 
 export function parseItems(content) {
-  const table = readTable(content);
+  const table = readTable(content, 'items');
   if (!table.ok) return table;
   const header = findHeader(table.rows, ITEM_COLUMNS, ['name']) || findHeader(table.rows, ITEM_COLUMNS, ['sku']);
   if (!header) return { ok: false, error: 'NO_HEADER', need: 'an Item name (or Item code) column; HSN, GST rate, unit, sale price, purchase price, opening stock and barcode are read when present', header: table.rows[0] || [] };
@@ -475,5 +533,5 @@ export function bulkImportWords(kind, data) {
   const skipped = data.held.length - held;
   const tail = `${held ? ` ${held} ${held === 1 ? 'row was' : 'rows were'} held back; the error report lists each with the reason.` : ''}${skipped ? ` ${skipped} repeated ${skipped === 1 ? 'row was' : 'rows were'} skipped.` : ''}`;
   if (kind === 'items') return `Items imported: ${data.added} new, ${data.updated} updated${data.stocked ? `, opening stock for ${data.stocked}` : ''}.${tail}`;
-  return `Parties imported: ${data.added} new${data.customers || data.suppliers ? ` (${data.customers} customers, ${data.suppliers} suppliers)` : ''}, ${data.updated} updated, ${data.unchanged} already in the books.${tail}`;
+  return `Parties imported: ${data.added} new${data.customers || data.suppliers ? ` (${data.customers} customers, ${data.suppliers} suppliers)` : ''}, ${data.updated} updated, ${data.unchanged} already in the books.${data.openingPosted ? ` Opening balances posted for ${data.openingPosted}: ₹${data.openingOwedToUs.toLocaleString('en-IN')} to collect, ₹${data.openingOwedByUs.toLocaleString('en-IN')} to pay.` : ''}${tail}`;
 }

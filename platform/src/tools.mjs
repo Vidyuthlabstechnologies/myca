@@ -2437,8 +2437,8 @@ export const TOOLS = [
   {
     name: 'import_parties',
     title: 'Import customers and suppliers',
-    description: 'Read a sheet of parties (CSV, TSV or Excel, including Vyapar, Tally and Zoho exports: name, GSTIN, phone, email, address, city, state, PIN, type) and add them as customers or suppliers, or update ones already in the books. A row with a bad GSTIN, phone, email, PIN or state is held back by row number and returned as an error report. Posts nothing.',
-    args: ['csv', 'kind'],
+    description: 'Read a sheet of parties (CSV, TSV or Excel, including Vyapar, Tally and Zoho exports: name, GSTIN, phone, email, address, city, state, PIN, type) and add them as customers or suppliers, or update ones already in the books. Also reads a Tally XML export of ledger masters (Sundry Debtors and Creditors). A row with a bad GSTIN, phone, email, PIN or state is held back by row number and returned as an error report. An opening balance column (with To collect or To pay) is posted against opening balance equity on the opening date, once per party.',
+    args: ['csv', 'kind', 'openingBalances', 'openingDate'],
     run: (state, args = {}) => {
       if (!args.csv) return fail('csv required');
       const result = importParties(state, args);
@@ -2450,7 +2450,7 @@ export const TOOLS = [
   {
     name: 'import_items',
     title: 'Import items',
-    description: 'Read a sheet of items (CSV, TSV or Excel, including Vyapar and Tally exports: item name, item code, HSN or SAC, GST rate, unit, sale price, purchase price, opening stock, barcode) and add or update them. HSN, GST rate, unit and barcode are checked; a failing row is held back by row number and returned as an error report. Opening stock is recorded as stock in.',
+    description: 'Read a sheet of items (CSV, TSV or Excel, including Vyapar and Tally exports: item name, item code, HSN or SAC, GST rate, unit, sale price, purchase price, opening stock, barcode) and add or update them. HSN, GST rate, unit and barcode are checked; a failing row is held back by row number and returned as an error report. Also reads Tally XML stock items. Opening stock is recorded as stock in.',
     args: ['csv', 'openingStock'],
     run: (state, args = {}) => {
       if (!args.csv) return fail('csv required');

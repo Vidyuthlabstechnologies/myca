@@ -683,10 +683,11 @@ export function partyImportPreview(state, args) {
   if (!plan.ok) return importBlocker(plan);
   const customers = [...plan.added, ...plan.updated].filter((l) => l.kind === 'customer').length;
   const suppliers = [...plan.added, ...plan.updated].filter((l) => l.kind === 'supplier').length;
+  const opening = [...plan.added, ...plan.updated].filter((l) => l.owedToUs);
   return {
     blockers: [],
     summary: `Parties: ${plan.added.length} new, ${plan.updated.length} updated, ${plan.same.length} already in the books (${customers} customers, ${suppliers} suppliers).${heldWords(plan.parsed.held)}`,
-    effects: ['Each new party gets its own ledger account; nothing is posted and no figure changes.', 'A party in the books is matched by GSTIN, or by name when it has none; its address, phone and email are updated from the file.', ...(plan.parsed.held.length ? ['Rows held back come back as an error report you can fix and import again.'] : [])],
+    effects: ['Each new party gets its own ledger account.', ...(opening.length && args.openingBalances !== false ? [`Opening balances for ${opening.length} ${opening.length === 1 ? 'party' : 'parties'} are posted against Opening balance equity: ₹${Math.round(opening.filter((l) => l.owedToUs > 0).reduce((n, l) => n + l.owedToUs, 0) * 100) / 100} to collect, ₹${Math.round(opening.filter((l) => l.owedToUs < 0).reduce((n, l) => n - l.owedToUs, 0) * 100) / 100} to pay. A party that already has an opening balance is not posted twice.`] : ['Nothing is posted and no figure changes.']), 'A party in the books is matched by GSTIN, or by name when it has none; its address, phone and email are updated from the file.', ...(plan.parsed.held.length ? ['Rows held back come back as an error report you can fix and import again.'] : [])],
     figures: { added: plan.added.length, updated: plan.updated.length, held: plan.parsed.held.filter((h) => !h.soft).length },
   };
 }

@@ -63,7 +63,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> with ProposalFlow
 
   Future<void> _importFile(String tool, String said, {Map<String, Object?> extra = const {}}) async {
     final state = AppScope.of(context);
-    final picked = await state.pickTextFile(const ['csv', 'txt', 'tsv', 'xlsx']);
+    final picked = await state.pickTextFile(const ['csv', 'txt', 'tsv', 'xlsx', 'xml']);
     if (picked == null || !mounted) return;
     final String sha;
     try {

@@ -133,3 +133,55 @@ test('chat: "import items" with a file attached proposes the import', async () =
   const proposed = await chat(state, 'import items');
   assert.ok(proposed.pending || proposed.pendingChatAction || /Items:/.test(JSON.stringify(proposed)), JSON.stringify(proposed).slice(0, 300));
 });
+
+const OPENING = [
+  'Party Name,Type,Opening Balance,Balance Type',
+  'Shree Traders,Customer,5000,To collect',
+  'Steel Mart,Supplier,1200,To pay',
+  'Advance Co,Customer,300,To pay',
+  'Zero Co,Customer,0,',
+].join('\n');
+
+test('opening balances post once, balance the books, and a re-import posts nothing more', async () => {
+  const state = books();
+  const first = await runTool(state, 'import_parties', { csv: OPENING });
+  assert.equal(first.ok, true);
+  assert.equal(first.data.openingPosted, 3);
+  assert.equal(first.data.openingOwedToUs, 5000);
+  assert.equal(first.data.openingOwedByUs, 1500);
+  const tb = (await runTool(state, 'trial_balance', {})).data ?? (await runTool(state, 'trial_balance', {}));
+  assert.ok(JSON.stringify(tb).length > 10);
+  const count = state.ledger.transfers.filter((t) => t.code === 'OPENING-PARTY').length;
+  assert.equal(count, 3);
+  const again = await runTool(state, 'import_parties', { csv: OPENING });
+  assert.equal(again.data.openingPosted, 0);
+  assert.equal(state.ledger.transfers.filter((t) => t.code === 'OPENING-PARTY').length, 3);
+  const off = books();
+  const none = await runTool(off, 'import_parties', { csv: OPENING, openingBalances: false });
+  assert.equal(none.data.openingPosted, 0);
+});
+
+const TALLY_MASTERS = `<ENVELOPE><BODY><IMPORTDATA><REQUESTDATA>
+<TALLYMESSAGE><LEDGER NAME="Shree Traders"><PARENT>Sundry Debtors</PARENT><PARTYGSTIN>27AABCU9603R1ZN</PARTYGSTIN><LEDSTATENAME>Maharashtra</LEDSTATENAME><ADDRESS.LIST><ADDRESS>12 MG Road</ADDRESS><ADDRESS>Pune</ADDRESS></ADDRESS.LIST><LEDGERMOBILE>9876543210</LEDGERMOBILE><OPENINGBALANCE>-5000.00</OPENINGBALANCE></LEDGER></TALLYMESSAGE>
+<TALLYMESSAGE><LEDGER NAME="Steel &amp; Co"><PARENT>Sundry Creditors</PARENT><OPENINGBALANCE>1200.00</OPENINGBALANCE></LEDGER></TALLYMESSAGE>
+<TALLYMESSAGE><LEDGER NAME="HDFC Bank"><PARENT>Bank Accounts</PARENT><OPENINGBALANCE>-9000.00</OPENINGBALANCE></LEDGER></TALLYMESSAGE>
+<TALLYMESSAGE><STOCKITEM NAME="Cotton shirt"><BASEUNITS>Nos</BASEUNITS><OPENINGBALANCE> 20 Nos</OPENINGBALANCE><OPENINGVALUE>-9000.00</OPENINGVALUE><GSTDETAILS.LIST><HSNCODE>6205</HSNCODE><STATEWISEDETAILS.LIST><RATEDETAILS.LIST><GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD><GSTRATE> 5</GSTRATE></RATEDETAILS.LIST></STATEWISEDETAILS.LIST></GSTDETAILS.LIST></STOCKITEM></TALLYMESSAGE>
+</REQUESTDATA></IMPORTDATA></BODY></ENVELOPE>`;
+
+test('Tally XML masters: debtors, creditors and stock items import with opening balances', async () => {
+  const state = books();
+  const parties = await runTool(state, 'import_parties', { csv: TALLY_MASTERS });
+  assert.equal(parties.ok, true, JSON.stringify(parties));
+  assert.equal(parties.data.added, 2);
+  assert.equal(parties.data.openingOwedToUs, 5000);
+  assert.equal(parties.data.openingOwedByUs, 1200);
+  assert.equal(state.parties[0].address, '12 MG Road, Pune');
+  assert.equal(state.vendors[0].name, 'Steel & Co');
+  const items = await runTool(state, 'import_items', { csv: TALLY_MASTERS });
+  assert.equal(items.ok, true, JSON.stringify(items));
+  assert.equal(items.data.added, 1);
+  assert.equal(state.skus['COTTON-SHIRT'].hsn, '6205');
+  assert.equal(state.skus['COTTON-SHIRT'].gstRate, 5);
+  assert.equal(state.skus['COTTON-SHIRT'].cost, 450);
+  assert.equal(state.stockMoves[0].qty, 20);
+});

@@ -84,3 +84,51 @@ export function tallyXmlToDayBookCsv(xml) {
   }
   return { ok: true, csv: csvRows(rows), count: rows.length - 1 };
 }
+
+const DEBTOR_GROUP = /debtor|customer/i;
+const CREDITOR_GROUP = /creditor|supplier|vendor/i;
+
+function exactTag(source, name) {
+  const found = xmlFirst(source, name, { exact: true });
+  return found ? decodeEntities(withoutCdataMarks(found.inner)).trim() : '';
+}
+
+function masterAddress(block) {
+  const lines = xmlElements(block, 'ADDRESS', { exact: true }).map((found) => decodeEntities(withoutCdataMarks(found.inner)).trim()).filter(Boolean);
+  return lines.join(', ');
+}
+
+function quantityOf(raw) {
+  const m = /^\s*(-?[\d.,]+)\s*(.*)$/.exec(String(raw || ''));
+  return m ? { qty: Number(m[1].replace(/,/g, '')), unit: m[2].trim() } : { qty: 0, unit: '' };
+}
+
+export function tallyMastersToRows(xml) {
+  const text = String(xml || '');
+  if (!/<ENVELOPE|<TALLYMESSAGE|<LEDGER|<STOCKITEM/i.test(text)) return { ok: false, error: 'NOT_TALLY_XML' };
+  const source = xmlSource(text, { ignoreCase: true });
+  const parties = [['Party name', 'Type', 'GSTIN', 'Phone', 'Email', 'Address', 'State', 'PIN', 'Opening balance', 'Opening balance type']];
+  for (const found of xmlElements(source, 'LEDGER', { boundary: true })) {
+    const block = xmlSource(found.outer, { ignoreCase: true });
+    const group = tag(block, 'PARENT');
+    const kind = DEBTOR_GROUP.test(group) ? 'Customer' : CREDITOR_GROUP.test(group) ? 'Supplier' : '';
+    const name = attr(found.outer, 'NAME') || tag(block, 'NAME');
+    if (!kind || !name) continue;
+    const opening = Number(tag(block, 'OPENINGBALANCE').replace(/,/g, ''));
+    const amount = Number.isFinite(opening) ? Math.abs(opening) : 0;
+    const direction = !amount ? '' : opening < 0 ? 'To collect' : 'To pay';
+    parties.push([decodeEntities(name), kind, tag(block, 'PARTYGSTIN') || tag(block, 'GSTIN'), tag(block, 'LEDGERMOBILE') || tag(block, 'LEDGERPHONE'), tag(block, 'EMAIL'), masterAddress(block), tag(block, 'LEDSTATENAME') || tag(block, 'STATENAME'), tag(block, 'PINCODE'), amount || '', direction]);
+  }
+  const items = [['Item name', 'HSN', 'GST rate', 'Unit', 'Purchase price', 'Opening stock']];
+  for (const found of xmlElements(source, 'STOCKITEM', { boundary: true })) {
+    const block = xmlSource(found.outer, { ignoreCase: true });
+    const name = attr(found.outer, 'NAME') || tag(block, 'NAME');
+    if (!name) continue;
+    const { qty, unit } = quantityOf(tag(block, 'OPENINGBALANCE'));
+    const value = Math.abs(Number(tag(block, 'OPENINGVALUE').replace(/,/g, '')));
+    const rates = xmlElements(xmlSource(found.outer, { ignoreCase: true }), 'RATEDETAILS.LIST', { bare: false }).map((rate) => ({ head: exactTag(xmlSource(rate.outer, { ignoreCase: true }), 'GSTRATEDUTYHEAD').toUpperCase(), rate: exactTag(xmlSource(rate.outer, { ignoreCase: true }), 'GSTRATE') }));
+    const rate = rates.find((r) => r.head === 'IGST' && r.rate)?.rate || '';
+    items.push([decodeEntities(name), tag(block, 'HSNCODE') || tag(block, 'HSN'), rate, tag(block, 'BASEUNITS') || unit, qty > 0 && Number.isFinite(value) && value > 0 ? Math.round((value / qty) * 100) / 100 : '', qty > 0 ? qty : '']);
+  }
+  return { ok: true, parties, items };
+}
