@@ -64,6 +64,20 @@ export function createDocumentVault({ bucket = '', fetchImpl = fetch, tokenSourc
     return content;
   }
 
+  async function listObjects(prefix) {
+    const found = [];
+    let pageToken = '';
+    do {
+      const url = `${STORAGE_API}/b/${encodeURIComponent(bucket)}/o?prefix=${encodeURIComponent(prefix)}&fields=items(name),nextPageToken${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`;
+      const res = await fetchImpl(url, { headers: { authorization: `Bearer ${await token()}` }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+      if (!res.ok) throw new Error(`document vault list: HTTP ${res.status}`);
+      const body = await res.json();
+      for (const item of body.items || []) if (String(item.name || '').startsWith(prefix)) found.push(item.name);
+      pageToken = String(body.nextPageToken || '');
+    } while (pageToken);
+    return found;
+  }
+
   async function contentsOf(businessId, rows) {
     const out = [];
     for (const row of rows) {
@@ -89,10 +103,12 @@ export function createDocumentVault({ bucket = '', fetchImpl = fetch, tokenSourc
     },
     async purge(q, businessId) {
       const stored = await q('select sha256, location from documents where business_id = $1', [businessId]);
+      const names = new Set();
+      for (const row of stored.rows) if (row.location === 'gcs') names.add(objectName(businessId, row.sha256));
+      // An upload that succeeded but whose row never committed (crash, rolled-back transaction) has no row, so list the folder too.
+      if (kind === 'gcs') for (const name of await listObjects(`businesses/${businessId}/`)) names.add(name);
       let objects = 0;
-      for (const row of stored.rows) {
-        if (row.location !== 'gcs') continue;
-        const name = objectName(businessId, row.sha256);
+      for (const name of names) {
         const res = await fetchImpl(`${STORAGE_API}/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(name)}`, { method: 'DELETE', headers: { authorization: `Bearer ${await token()}` }, signal: AbortSignal.timeout(TIMEOUT_MS) });
         if (!res.ok && res.status !== 404) throw new Error(`document vault delete: HTTP ${res.status}`);
         objects += 1;
