@@ -55,6 +55,7 @@ import 'mascot/guide.dart';
 import 'mascot/guide_lines.dart';
 import 'mascot/guide_overlay.dart';
 import 'mascot/guide_source.dart';
+import 'mascot/voice_pack.dart';
 import 'tour/cloud_voice.dart';
 import 'tour/tour.dart';
 import 'widgets/wallpaper.dart';
@@ -169,7 +170,8 @@ class _MycaAppState extends State<MycaApp> with WidgetsBindingObserver {
     source: () => widget.state.api is GuideSource ? widget.state.api as GuideSource : null,
     store: const DeviceGuideStore(),
   );
-  late final _tour = TourController(navigator: _navigator, onFinished: _tourFinished, onFailed: _tourFailed, languageChoice: widget.state.languageChoice, voice: widget.voice ?? CloudTourVoice(source: () => widget.state.api is SpeechSource ? widget.state.api as SpeechSource : null), shareText: widget.state.shareText);
+  late final _tour = TourController(navigator: _navigator, onFinished: _tourFinished, onFailed: _tourFailed, languageChoice: widget.state.languageChoice, voice: widget.voice ?? CloudTourVoice(source: () => _speech), shareText: widget.state.shareText);
+  late final _speech = LayeredSpeech(VoicePack(), () => widget.state.api is SpeechSource ? widget.state.api as SpeechSource : null);
   final _messenger = GlobalKey<ScaffoldMessengerState>();
   bool _openingShared = false;
   bool _explaining = false;
