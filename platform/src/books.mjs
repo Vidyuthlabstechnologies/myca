@@ -99,6 +99,7 @@ export function newBook(company = {}) {
     tdsCreditStatements: [],
     catalogue: {},
     skus: {},
+    priceLists: { lists: {}, parties: {} },
     stockMoves: [],
     inventoryValuations: [],
     offlineSeries: [],
@@ -202,6 +203,7 @@ export function serializeBook(book) {
     tdsCreditStatements: book.tdsCreditStatements || [],
     catalogue: book.catalogue || {},
     skus: book.skus || {},
+    priceLists: book.priceLists || { lists: {}, parties: {} },
     stockMoves: book.stockMoves || [],
     inventoryValuations: book.inventoryValuations || [],
     offlineSeries: book.offlineSeries || [],
@@ -302,6 +304,7 @@ export function deserializeBook(raw) {
   book.tdsCreditStatements = Array.isArray(raw.tdsCreditStatements) ? raw.tdsCreditStatements : [];
   book.catalogue = raw.catalogue && typeof raw.catalogue === 'object' && !Array.isArray(raw.catalogue) ? raw.catalogue : {};
   book.skus = raw.skus && typeof raw.skus === 'object' ? raw.skus : {};
+  book.priceLists = raw.priceLists && typeof raw.priceLists === 'object' && raw.priceLists.lists && typeof raw.priceLists.lists === 'object' ? { lists: raw.priceLists.lists, parties: raw.priceLists.parties && typeof raw.priceLists.parties === 'object' ? raw.priceLists.parties : {} } : { lists: {}, parties: {} };
   book.stockMoves = Array.isArray(raw.stockMoves) ? raw.stockMoves : [];
   book.inventoryValuations = Array.isArray(raw.inventoryValuations) ? raw.inventoryValuations : [];
   book.offlineSeries = Array.isArray(raw.offlineSeries) ? raw.offlineSeries : [];

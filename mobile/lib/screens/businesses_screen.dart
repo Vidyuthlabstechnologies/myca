@@ -89,7 +89,9 @@ class _BusinessesScreenState extends State<BusinessesScreen> {
     final body = uaeEdition(context) ? s.deleteBusinessBody : inText(context, 'Its books, documents and members go with it. Backups are kept for fourteen days, after which it cannot be recovered.');
     if (!await _sure(s.deleteWho(name), body, s.delete)) return;
     try {
+      final gone = state.cloud!.businessId ?? '';
       await state.cloud!.deleteBusiness();
+      if (gone.isNotEmpty) await state.offline?.eraseBusiness(gone);
       await state.refresh();
       navigator.popUntil((route) => route.isFirst);
     } on MycaApiException catch (err) {
@@ -150,7 +152,7 @@ class _BusinessesScreenState extends State<BusinessesScreen> {
     if (!await _sure(s.deleteAccountTitle, s.deleteAccountBody, s.deleteAccount)) return;
     try {
       await state.cloud!.deleteAccount();
-      await state.signOut();
+      await state.signOut(accountDeleted: true);
     } on MycaApiException catch (err) {
       if (mounted) setState(() => _error = err.message);
     }

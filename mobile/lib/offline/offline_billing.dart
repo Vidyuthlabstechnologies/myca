@@ -196,6 +196,52 @@ class OfflineBilling extends ChangeNotifier {
     await _saveRescue();
   }
 
+  // Account deleted: nothing of this person's books may stay on the phone, including the copy Android backs up.
+  Future<void> eraseAll() => _exclusive(() async {
+    await files.deleteAll();
+    try {
+      await rescue?.deleteAll();
+    } on Exception {
+      // Backup copy is already unreadable to the app; a failed delete must not block the erase.
+    }
+    _business = '';
+    _deviceId = '';
+    _state = {};
+    online = null;
+    lastSyncMessage = '';
+    notifyListeners();
+  });
+
+  // Business deleted: its files go, the others stay.
+  Future<void> eraseBusiness(String business) => _exclusive(() async {
+    final name = _fileName(business);
+    for (final file in [name, 'snapshot-$name', 'rescue-$name']) {
+      await files.delete(file);
+      await rescue?.delete(file);
+    }
+    if (_business == business) {
+      _business = '';
+      _state = {};
+      notifyListeners();
+    }
+  });
+
+  // Signed out: drop what is only a cache of the server's books (kit, synced bills, the snapshot). Unsent entries and the
+  // invoice counters stay, because losing them would lose a bill or reuse a number.
+  Future<void> forgetCaches() => _exclusive(() async {
+    for (final name in await files.names()) {
+      if (name.startsWith('snapshot-')) await files.delete(name);
+    }
+    if (_business.isEmpty) return;
+    _state.remove('kit');
+    _state.remove('kitAt');
+    _state['bills'] = [for (final e in offlineMaps(_state['bills'])) if (e['status'] != EntryStatus.synced.name) e];
+    _state['receipts'] = [for (final e in offlineMaps(_state['receipts'])) if (e['status'] != EntryStatus.synced.name) e];
+    _state['items'] = [for (final e in offlineMaps(_state['items'])) if (e['status'] != EntryStatus.synced.name) e];
+    await _save();
+    notifyListeners();
+  });
+
   Future<Object?> cachedSnapshot() async => _decode(await files.read('snapshot-${_fileName(_business)}'));
 
   Future<void> cacheSnapshot(Map<String, dynamic> raw) async {
@@ -681,7 +727,8 @@ class OfflineBilling extends ChangeNotifier {
           break;
         }
         sent += batch.length;
-        final counts = await _apply(results);
+        final sentVoid = {for (final part in batch) if (part['kind'] == 'sales') offlineText(offlineMap(part['entry'])['ref']): offlineMap(part['entry'])['voided'] != null};
+        final counts = await _apply(results, sentVoid);
         synced += counts.$1;
         needsYou += counts.$2;
         if (counts.$1 + counts.$2 == 0) break;
@@ -737,7 +784,9 @@ class OfflineBilling extends ChangeNotifier {
     return const [];
   }
 
-  Future<(int, int)> _apply(List<Map<String, dynamic>> results) => _exclusive(() async {
+  // `sentVoid` says whether each bill went out already voided. A bill voided while its sync was in flight reaches the books
+  // uncancelled, so it stays waiting and the void goes out in the next batch.
+  Future<(int, int)> _apply(List<Map<String, dynamic>> results, [Map<String, bool> sentVoid = const {}]) => _exclusive(() async {
     var synced = 0, needsYou = 0;
     final at = now().toUtc().toIso8601String();
     for (final result in results) {
@@ -786,6 +835,10 @@ class OfflineBilling extends ChangeNotifier {
         continue;
       }
       final list = kind == 'receipt' ? 'receipts' : 'bills';
+      if (done && list == 'bills' && sentVoid[ref] == false && offlineMaps(_state['bills']).any((e) => e['ref'] == ref && e['voided'] != null)) {
+        synced -= 1;
+        continue;
+      }
       _state[list] = [
         for (final entry in offlineMaps(_state[list]))
           if (entry['ref'] == ref) _marked(entry, mark) else entry,

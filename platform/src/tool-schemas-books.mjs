@@ -412,6 +412,35 @@ export const BOOKS_TOOL_SCHEMAS = {
     additionalProperties: false,
     properties: { fy: { type: 'string', pattern: '^[0-9]{4}-[0-9]{2}$' } },
   },
+  set_item_units: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['sku', 'unit'],
+    properties: {
+      sku: { type: 'string', minLength: 1, maxLength: 64 },
+      unit: { type: 'string', minLength: 1, maxLength: 20 },
+      perBase: { type: 'number', exclusiveMinimum: 0, maximum: 1000000 },
+      remove: { type: 'boolean' },
+    },
+  },
+  set_price_list: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['name'],
+    properties: {
+      name: { type: 'string', minLength: 1, maxLength: 40 },
+      prices: { type: 'array', maxItems: 2000, items: { type: 'object', additionalProperties: false, required: ['sku', 'price'], properties: { sku: { type: 'string', minLength: 1, maxLength: 64 }, price: { type: ['number', 'null'], minimum: 0 }, unit: { type: 'string', maxLength: 20 } } } },
+      partyNames: { type: 'array', maxItems: 500, items: { type: 'string', minLength: 1, maxLength: 120 } },
+      removeParties: { type: 'array', maxItems: 500, items: { type: 'string', minLength: 1, maxLength: 120 } },
+    },
+  },
+  delete_price_list: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['name'],
+    properties: { name: { type: 'string', minLength: 1, maxLength: 40 } },
+  },
+  list_price_lists: { type: 'object', additionalProperties: false, properties: {} },
   set_sku_cost: {
     type: 'object',
     additionalProperties: false,
@@ -563,6 +592,16 @@ export const BOOKS_TOOL_SCHEMAS = {
     type: 'object',
     additionalProperties: false,
     properties: { csv: { type: 'string' }, documentSha256: { type: 'string', pattern: '^[0-9a-f]{64}$' } },
+  },
+  import_parties: {
+    type: 'object',
+    additionalProperties: false,
+    properties: { csv: { type: 'string' }, documentSha256: { type: 'string', pattern: '^[0-9a-f]{64}$' }, kind: { type: 'string', enum: ['customer', 'supplier'] }, openingBalances: { type: 'boolean' }, openingDate: { type: 'string', pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' } },
+  },
+  import_items: {
+    type: 'object',
+    additionalProperties: false,
+    properties: { csv: { type: 'string' }, documentSha256: { type: 'string', pattern: '^[0-9a-f]{64}$' }, openingStock: { type: 'boolean' } },
   },
   record_stock: {
     type: 'object',

@@ -113,9 +113,11 @@ Future<PickedText?> pickTextFileFromDevice(List<String> extensions) async {
   );
   if (files.isEmpty) return null;
   final bytes = await files.first.readAsBytes();
+  final name = files.first.name;
+  final isWorkbook = name.toLowerCase().endsWith('.xlsx');
   return PickedText(
-    name: files.first.name,
-    content: utf8.decode(bytes, allowMalformed: true),
+    name: name,
+    content: isWorkbook ? 'data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,${base64Encode(bytes)}' : utf8.decode(bytes, allowMalformed: true),
   );
 }
 

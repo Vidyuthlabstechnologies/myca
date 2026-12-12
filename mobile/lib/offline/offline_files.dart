@@ -4,6 +4,8 @@ abstract class OfflineFiles {
   Future<String?> read(String name);
   Future<void> write(String name, String content);
   Future<void> delete(String name);
+  Future<List<String>> names();
+  Future<void> deleteAll();
 }
 
 class DirectoryOfflineFiles implements OfflineFiles {
@@ -47,6 +49,21 @@ class DirectoryOfflineFiles implements OfflineFiles {
     final file = await _file(name);
     if (await file.exists()) await file.delete();
   }
+
+  @override
+  Future<List<String>> names() async {
+    final dir = await directory();
+    final folder = Directory('${dir.path}${Platform.pathSeparator}$folderName');
+    if (!await folder.exists()) return const [];
+    return [for (final entity in await folder.list().toList()) if (entity is File) entity.uri.pathSegments.last];
+  }
+
+  @override
+  Future<void> deleteAll() async {
+    final dir = await directory();
+    final folder = Directory('${dir.path}${Platform.pathSeparator}$folderName');
+    if (await folder.exists()) await folder.delete(recursive: true);
+  }
 }
 
 class MemoryOfflineFiles implements OfflineFiles {
@@ -65,5 +82,13 @@ class MemoryOfflineFiles implements OfflineFiles {
   @override
   Future<void> delete(String name) async {
     files.remove(name);
+  }
+
+  @override
+  Future<List<String>> names() async => files.keys.toList();
+
+  @override
+  Future<void> deleteAll() async {
+    files.clear();
   }
 }

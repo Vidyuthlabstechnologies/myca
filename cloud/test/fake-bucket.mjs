@@ -12,10 +12,18 @@ export function createMemoryBucket() {
       objects.set(name, String(init.body));
       return new Response(JSON.stringify({ name }), { status: 200 });
     }
+    if (/^\/storage\/v1\/b\/[^/]+\/o$/.test(parsed.pathname) && (init.method || 'GET') === 'GET') {
+      const prefix = parsed.searchParams.get('prefix') || '';
+      return new Response(JSON.stringify({ items: [...objects.keys()].filter((name) => name.startsWith(prefix)).map((name) => ({ name })) }), { status: 200 });
+    }
     const match = /^\/storage\/v1\/b\/[^/]+\/o\/(.+)$/.exec(parsed.pathname);
     if (match) {
       const name = decodeURIComponent(match[1]);
       if (!objects.has(name)) return new Response('missing', { status: 404 });
+      if (init.method === 'DELETE') {
+        objects.delete(name);
+        return new Response(null, { status: 204 });
+      }
       return new Response(objects.get(name), { status: 200 });
     }
     return new Response('unknown', { status: 400 });

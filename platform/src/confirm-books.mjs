@@ -8,9 +8,11 @@ import { planAsk, planReply } from './ca-requests.mjs';
 import { formatMoneyCurrent } from './country.mjs';
 import { planYearClose } from './year-close.mjs';
 import { planPosImport } from './import-pos.mjs';
+import { planPartyImport, planItemImport, reasonWords } from './bulk-import.mjs';
 import { planSettlement, settlementWords } from './settlements.mjs';
 import { planOrderImport, settlementInvoices } from './marketplace-orders.mjs';
 import { planChannelIdentity } from './marketplace-credits.mjs';
+import { planItemUnits, planPriceList, priceLists } from './price-lists.mjs';
 import { planSkuCost, parseSkuCostsCsv, planStock } from './sku-margins.mjs';
 import { planCatalogueSettings, planCatalogueItems, planStoreOrderAction } from './catalogue.mjs';
 import { planLoyaltySettings, planLoyaltyAdjust, loyaltySettingsWords, pointsValue, loyaltySettings } from './loyalty.mjs';
@@ -654,5 +656,88 @@ export function loyaltyAdjustPreview(state, args) {
       'Nothing posts to the ledger; the change is kept in the points book and the audit trail.',
     ],
     figures: { points, balanceBefore, balanceAfter },
+  };
+}
+
+const UNIT_BLOCKS = { SKU_REQUIRED: 'Say which item.', UNKNOWN_SKU: 'I do not have that item yet. Save it with its price and unit first.', BAD_UNIT: 'Say the unit, for example BOX.', BAD_FACTOR: 'Say how many of the item\'s own unit make one, for example 12.', BASE_UNIT_REQUIRED: 'Give the item its own unit first (for example NOS).', SAME_AS_BASE: 'That is already the item\'s own unit.', TOO_MANY_UNITS: 'An item can carry at most 8 other units.', NOTHING_TO_CHANGE: 'That unit is not on the item.' };
+
+export function itemUnitsPreview(state, args) {
+  const planned = planItemUnits(state, args);
+  if (!planned.ok) return { blockers: [UNIT_BLOCKS[planned.error] || planned.hint || planned.error], summary: '', effects: [], figures: {} };
+  const { plan } = planned;
+  return {
+    blockers: [],
+    summary: plan.removed ? `${plan.sku}: stop selling in ${plan.unit}` : `${plan.sku}: 1 ${plan.unit} = ${plan.perBase} ${plan.base}`,
+    effects: [plan.removed ? `${plan.unit} comes off ${plan.sku}; existing bills are not changed.` : `Bills and purchases of ${plan.sku} in ${plan.unit} move ${plan.perBase} ${plan.base} of stock for each ${plan.unit}; the box price on a price list is worked out from the ${plan.base} price.`],
+    figures: { perBase: plan.perBase },
+  };
+}
+
+export function priceListPreview(state, args) {
+  const planned = planPriceList(state, args);
+  if (!planned.ok) return { blockers: [{ NAME_REQUIRED: 'Name the price list, for example Wholesale.', TOO_MANY_LISTS: 'There are already 50 price lists.', TOO_MANY_ROWS: 'At most 2,000 items in one go.', TOO_MANY_PARTIES: 'Too many customers on price lists.', NOTHING_TO_CHANGE: planned.hint || 'Nothing to change on this list.', NO_VALID_ROWS: 'None of those items are saved yet.' }[planned.error] || planned.error], summary: '', effects: [], figures: {} };
+  const { plan } = planned;
+  const effects = [];
+  if (plan.created) effects.push(`New list ${plan.name}.`);
+  effects.push(`${Object.keys(plan.prices).length} item price${Object.keys(plan.prices).length === 1 ? '' : 's'} on the list.`);
+  if (plan.added.length) effects.push(`Billed from this list: ${plan.added.join(', ')}.`);
+  if (plan.dropped.length) effects.push(`Taken off the list: ${plan.dropped.join(', ')}.`);
+  if (plan.held.length) effects.push(`Skipped ${plan.held.length} row${plan.held.length === 1 ? '' : 's'} (item not saved or bad price): ${plan.held.slice(0, 5).map((row) => row.sku || '?').join(', ')}.`);
+  effects.push('A line with no rate takes the list price; a rate you type always wins. Nothing posts to the ledger.');
+  return { blockers: [], summary: `Price list ${plan.name}`, effects, figures: { items: Object.keys(plan.prices).length } };
+}
+
+export function priceListDeletePreview(state, args) {
+  const name = String(args?.name || '').trim().replace(/\s+/g, ' ').toUpperCase();
+  const book = priceLists(state);
+  if (!book.lists[`k:${name}`]) return { blockers: ['I do not have that price list.'], summary: '', effects: [], figures: {} };
+  const users = Object.values(book.parties).filter((list) => list === name).length;
+  return { blockers: [], summary: `Delete price list ${name}`, effects: [`${users === 1 ? '1 customer goes' : `${users} customers go`} back to item prices.`], figures: {} };
+}
+
+const IMPORT_BLOCKERS = {
+  NO_HEADER: (plan) => `The sheet needs ${plan.need}.`,
+  NO_ROWS: () => 'The sheet has no rows I can import; every row failed a check.',
+  EMPTY: () => 'The file is empty.',
+  UNREADABLE_FILE: () => 'I could not read that file. Attach a CSV or an .xlsx sheet.',
+  OLD_XLS: (plan) => plan.hint,
+  FILE_TOO_BIG: () => 'That file is too big; split it and import in parts.',
+};
+
+function importBlocker(plan) {
+  return { blockers: [(IMPORT_BLOCKERS[plan.error] || (() => plan.error))(plan)], summary: '', effects: [], figures: {} };
+}
+
+function heldWords(held) {
+  const real = held.filter((h) => !h.soft);
+  if (!real.length) return '';
+  const shown = real.slice(0, 5).map((h) => `row ${h.row}${h.name ? ` (${h.name})` : ''}: ${reasonWords(h.reason)}`);
+  return ` Held back: ${shown.join(' ')}${real.length > 5 ? ` and ${real.length - 5} more.` : ''}`;
+}
+
+export function partyImportPreview(state, args) {
+  const plan = planPartyImport(state, args);
+  if (!plan.ok) return importBlocker(plan);
+  const customers = [...plan.added, ...plan.updated].filter((l) => l.kind === 'customer').length;
+  const suppliers = [...plan.added, ...plan.updated].filter((l) => l.kind === 'supplier').length;
+  const opening = [...plan.added, ...plan.updated].filter((l) => l.owedToUs);
+  return {
+    blockers: [],
+    summary: `Parties: ${plan.added.length} new, ${plan.updated.length} updated, ${plan.same.length} already in the books (${customers} customers, ${suppliers} suppliers).${heldWords(plan.parsed.held)}`,
+    effects: ['Each new party gets its own ledger account.', ...(opening.length && args.openingBalances !== false ? [`Opening balances for ${opening.length} ${opening.length === 1 ? 'party' : 'parties'} are posted against Opening balance equity: ₹${Math.round(opening.filter((l) => l.owedToUs > 0).reduce((n, l) => n + l.owedToUs, 0) * 100) / 100} to collect, ₹${Math.round(opening.filter((l) => l.owedToUs < 0).reduce((n, l) => n - l.owedToUs, 0) * 100) / 100} to pay. A party that already has an opening balance is not posted twice.`] : ['Nothing is posted and no figure changes.']), 'A party in the books is matched by GSTIN, or by name when it has none; its address, phone and email are updated from the file.', ...(plan.parsed.held.length ? ['Rows held back come back as an error report you can fix and import again.'] : [])],
+    figures: { added: plan.added.length, updated: plan.updated.length, held: plan.parsed.held.filter((h) => !h.soft).length },
+  };
+}
+
+export function itemImportPreview(state, args) {
+  const plan = planItemImport(state, args);
+  if (!plan.ok) return importBlocker(plan);
+  const noRate = plan.ready.filter((l) => l.gstRate == null).length;
+  const noHsn = plan.ready.filter((l) => !l.hsn).length;
+  return {
+    blockers: [],
+    summary: `Items: ${plan.added.length} new, ${plan.updated.length} updated${plan.stockLines.length ? `, opening stock for ${plan.stockLines.length}` : ''}.${noRate ? ` ${noRate} without a GST rate.` : ''}${noHsn ? ` ${noHsn} without an HSN or SAC.` : ''}${heldWords(plan.parsed.held)}`,
+    effects: ['Items are kept by item code; a row with a code already in the books updates that item.', ...(plan.stockLines.length ? ['Opening stock is recorded as stock in today, at the purchase price when the sheet has one.'] : []), ...(plan.parsed.held.length ? ['Rows held back come back as an error report you can fix and import again.'] : [])],
+    figures: { added: plan.added.length, updated: plan.updated.length, held: plan.parsed.held.filter((h) => !h.soft).length },
   };
 }
