@@ -13,6 +13,7 @@ import { setChannelIdentity, importTcsStatement, import26asCredits, marketplaceC
 import { recordTdsWithheld, tdsCreditCheck } from './tds-credits.mjs';
 import { offlineKit, registerOfflineDevice, postOfflineSales } from './offline-sales.mjs';
 import { loyaltyInvoice, loyaltyAfterInvoice, loyaltyAfterCreditNote, setLoyaltySettings, loyaltyBalance, loyaltyAdjust } from './loyalty.mjs';
+import { importParties, importItems } from './bulk-import.mjs';
 import { findItem, searchItems, setSkuCost, importSkuCosts, recordStock, stockPosition, skuMargins, stockMoves } from './sku-margins.mjs';
 import { dailyClose } from './daily-close.mjs';
 import { setCatalogueSettings, setCatalogueItems, catalogueView, storeOrders, storeOrderAction } from './catalogue.mjs';
@@ -2430,6 +2431,32 @@ export const TOOLS = [
       if (!args.csv) return fail('csv required');
       const result = importSkuCosts(state, args);
       if (!result.ok) return fail(result.error, { need: result.need });
+      return ok(result);
+    },
+  },
+  {
+    name: 'import_parties',
+    title: 'Import customers and suppliers',
+    description: 'Read a sheet of parties (CSV, TSV or Excel, including Vyapar, Tally and Zoho exports: name, GSTIN, phone, email, address, city, state, PIN, type) and add them as customers or suppliers, or update ones already in the books. Also reads a Tally XML export of ledger masters (Sundry Debtors and Creditors). A row with a bad GSTIN, phone, email, PIN or state is held back by row number and returned as an error report. An opening balance column (with To collect or To pay) is posted against opening balance equity on the opening date, once per party.',
+    args: ['csv', 'kind', 'openingBalances', 'openingDate'],
+    run: (state, args = {}) => {
+      if (!args.csv) return fail('csv required');
+      const result = importParties(state, args);
+      if (!result.ok) return fail(result.error, { need: result.need, held: result.held });
+      state.imports.push({ source: 'parties', at: new Date().toISOString(), count: result.added + result.updated, skipped: result.held.length, heldBack: heldBackFrom(result.held.map((h) => ({ voucherNo: `row ${h.row}`, reason: h.reason }))) });
+      return ok(result);
+    },
+  },
+  {
+    name: 'import_items',
+    title: 'Import items',
+    description: 'Read a sheet of items (CSV, TSV or Excel, including Vyapar and Tally exports: item name, item code, HSN or SAC, GST rate, unit, sale price, purchase price, opening stock, barcode) and add or update them. HSN, GST rate, unit and barcode are checked; a failing row is held back by row number and returned as an error report. Also reads Tally XML stock items. Opening stock is recorded as stock in.',
+    args: ['csv', 'openingStock'],
+    run: (state, args = {}) => {
+      if (!args.csv) return fail('csv required');
+      const result = importItems(state, args);
+      if (!result.ok) return fail(result.error, { need: result.need, held: result.held });
+      state.imports.push({ source: 'items', at: new Date().toISOString(), count: result.added + result.updated, skipped: result.held.length, heldBack: heldBackFrom(result.held.map((h) => ({ voucherNo: `row ${h.row}`, reason: h.reason }))) });
       return ok(result);
     },
   },

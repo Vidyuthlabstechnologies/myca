@@ -582,6 +582,17 @@ export function planLocalToolCall(state, message) {
     if (/\b(?:costing\s+method|inventory\s+costing|stock\s+lots?|cost\s+of\s+goods\s+(?:sold|out))\b/i.test(text)) return { kind: 'tool', name: 'inventory_costing', args: {} };
     const stock = /^stock\s+(in|out)\s+([A-Za-z0-9][A-Za-z0-9_./-]{0,63})\s+([\d.]+)(?:\s+(?:at|to|from|in)\s+([A-Za-z0-9][A-Za-z0-9 _-]{0,39}))?\s*$/i.exec(text.trim());
     if (stock && !isNegated(text)) return { kind: 'tool', name: 'record_stock', args: { sku: stock[2].toUpperCase(), qty: stock[1].toLowerCase() === 'in' ? Number(stock[3]) : -Number(stock[3]), ...(stock[4] ? { location: stock[4].trim().toLowerCase() } : {}) } };
+    if (/\bimport\s+(?:my\s+|the\s+|all\s+)?(?:customers?|suppliers?|vendors?|parties|party)\b|\b(?:customers?|suppliers?|parties)\s+(?:file|csv|sheet|excel)\b/i.test(text) && !isQuestion(text)) {
+      const csv = pendingFileContent(state);
+      if (!csv) return { kind: 'reply', reply: 'Attach a CSV or Excel sheet with a party name column (GSTIN, phone, email, address and state are read when present), then say "import customers" or "import suppliers".', tools: [] };
+      const kind = /\b(?:suppliers?|vendors?)\b/i.test(text) ? 'supplier' : /\bcustomers?\b/i.test(text) ? 'customer' : null;
+      return { kind: 'tool', name: 'import_parties', args: { csv, ...(kind ? { kind } : {}) }, clearsPendingFile: true };
+    }
+    if (/\bimport\s+(?:my\s+|the\s+|all\s+)?(?:items?|products?|stock\s+items?|inventory)\b|\b(?:items?|products?)\s+(?:file|csv|sheet|excel)\b/i.test(text) && !isQuestion(text)) {
+      const csv = pendingFileContent(state);
+      if (!csv) return { kind: 'reply', reply: 'Attach a CSV or Excel sheet with an item name column (item code, HSN, GST rate, unit, sale price, purchase price, opening stock and barcode are read when present), then say "import items".', tools: [] };
+      return { kind: 'tool', name: 'import_items', args: { csv }, clearsPendingFile: true };
+    }
     if (/\bimport\s+(?:sku\s+)?costs?\b|\bsku\s+costs?\s+(?:file|csv|sheet)\b/i.test(text) && !isQuestion(text)) {
       const csv = pendingFileContent(state);
       if (!csv) return { kind: 'reply', reply: 'Attach a sheet with sku and cost columns (name and HSN optional), then say "import sku costs".', tools: [] };

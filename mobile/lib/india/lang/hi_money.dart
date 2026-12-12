@@ -65,6 +65,10 @@ const hiMoney = <String, String>{
   'Set a cost': 'लागत डालें',
   'Import costs': 'लागत लाएँ',
   'Import SKU costs': 'SKU की लागत लाएँ',
+  'Import items': 'आइटम लाएँ',
+  'Import parties': 'पार्टियाँ लाएँ',
+  'Import items from a sheet': 'शीट से आइटम लाएँ',
+  'Import customers and suppliers from a sheet': 'शीट से ग्राहक और सप्लायर लाएँ',
 
   'Stock': 'स्टॉक',
   'No stock recorded': 'कोई स्टॉक दर्ज नहीं',

@@ -11,6 +11,8 @@ export const IMPORT_CONTENT_ARG = Object.freeze({
   import_tcs_statement: 'csv',
   import_26as_credits: 'csv',
   import_sku_costs: 'csv',
+  import_parties: 'csv',
+  import_items: 'csv',
   import_bank: 'content',
   import_gstr2b: 'csv',
   import_payroll_summary: 'csv',
