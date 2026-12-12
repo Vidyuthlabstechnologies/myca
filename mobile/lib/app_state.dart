@@ -344,11 +344,20 @@ class AppState extends ChangeNotifier {
     await refresh();
   }
 
-  Future<void> signOut() async {
+  Future<void> signOut({bool accountDeleted = false}) async {
     try {
       await api.signOut();
     } on MycaApiException catch (err) {
       error = err.message;
+    }
+    try {
+      if (accountDeleted) {
+        await offline?.eraseAll();
+      } else {
+        await offline?.forgetCaches();
+      }
+    } on Exception {
+      // Clearing local copies must never stop the sign-out itself.
     }
     await google?.signOut().catchError((Object _) {});
     if (cloud != null) snapshot = null;

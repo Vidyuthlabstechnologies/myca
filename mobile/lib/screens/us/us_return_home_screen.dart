@@ -164,7 +164,7 @@ class _UsReturnHomeScreenState extends State<UsReturnHomeScreen> {
     if (sure != true) return;
     try {
       await state.cloud!.deleteAccount();
-      await state.signOut();
+      await state.signOut(accountDeleted: true);
     } on MycaApiException catch (err) {
       messenger.showSnackBar(SnackBar(content: Text(err.message)));
     }

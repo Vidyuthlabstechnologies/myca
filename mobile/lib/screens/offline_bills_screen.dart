@@ -24,7 +24,49 @@ String offlineProblemWords(String error, String hint) {
     'INVOICE_NOT_FOUND' => off('The invoice is not in your books.'),
     _ => error.isEmpty ? off('MyCA did not take this entry.') : off('MyCA did not take this entry ({error}).', {'error': error}),
   };
-  return hint.isEmpty ? said : '$said $hint';
+  final told = offlineHintWords(hint);
+  return told.isEmpty ? said : '$said $told';
+}
+
+// The server's hints are English sentences. Fixed ones are looked up as they are; the few that carry a value are taken apart
+// and put back together in the app's language. A hint that is not known stays as the server wrote it.
+String offlineHintWords(String hint) {
+  if (hint.isEmpty) return '';
+  final locked = RegExp(r'^The books are locked through (\S+?)\. Ask the owner').firstMatch(hint);
+  if (locked != null) return off('The books are locked through {date}. Ask the owner to unlock that period on MyCA, then sync again.', {'date': locked.group(1)});
+  final series = RegExp(r'^This phone numbers its bills dated (\S+) as (\S+) onwards\.$').firstMatch(hint);
+  if (series != null) return off('This phone numbers its bills dated {date} as {first} onwards.', {'date': series.group(1), 'first': series.group(2)});
+  final taken = RegExp(r'^Another bill is already numbered (\S+)\. Give this bill').firstMatch(hint);
+  if (taken != null) return off('Another bill is already numbered {id}. Give this bill the next free number on the phone and sync again.', {'id': taken.group(1)});
+  final due = RegExp(r'^Only (.+) is due on this bill\.$').firstMatch(hint);
+  if (due != null) return off('Only {amount} is due on this bill.', {'amount': due.group(1)});
+  return switch (hint) {
+    'The bill has a date MyCA cannot read.' => off('The bill has a date MyCA cannot read.'),
+    'The buyer\'s GSTIN is not valid. Correct the GSTIN and sync again.' => off('The buyer\'s GSTIN is not valid. Correct the GSTIN and sync again.'),
+    'A line has a quantity, rate or GST rate MyCA cannot use.' => off('A line has a quantity, rate or GST rate MyCA cannot use.'),
+    'The bill adds up to nothing.' => off('The bill adds up to nothing.'),
+    'The bill has no lines.' => off('The bill has no lines.'),
+    'A line has no GST rate.' => off('A line has no GST rate.'),
+    'Finish setting up the business on MyCA first.' => off('Finish setting up the business on MyCA first.'),
+    'MyCA does not have that bill yet. Sync the bill first, then the receipt.' => off('MyCA does not have that bill yet. Sync the bill first, then the receipt.'),
+    'That bill is cancelled, so nothing can be received against it.' => off('That bill is cancelled, so nothing can be received against it.'),
+    'A receipt cannot be dated before its bill.' => off('A receipt cannot be dated before its bill.'),
+    'The amount must be more than zero.' => off('The amount must be more than zero.'),
+    'MyCA keeps an item\'s GST rate between 0 and 40.' => off('MyCA keeps an item\'s GST rate between 0 and 40.'),
+    'A barcode is 4 to 32 letters, digits or -.' => off('A barcode is 4 to 32 letters, digits or -.'),
+    'Another item already has this barcode.' => off('Another item already has this barcode.'),
+    'The time to cancel this bill by a credit note has passed. Ask your CA.' => off('The time to cancel this bill by a credit note has passed. Ask your CA.'),
+    'Part of this bill is already credited, so it cannot be cancelled in full. Issue a credit note for the rest on the server.' => off('Part of this bill is already credited, so it cannot be cancelled in full. Issue a credit note for the rest on the server.'),
+    'This phone\'s offline invoice series was set up by another member of the business. Only that member can sync its bills; sign in as them, or bill online.' => off('This phone\'s offline invoice series was set up by another member of the business. Only that member can sync its bills; sign in as them, or bill online.'),
+    'This phone is not registered for offline billing. Open the app online once so it gets its own invoice series, then sync again.' => off('This phone is not registered for offline billing. Open the app online once so it gets its own invoice series, then sync again.'),
+    'An export needs the exchange rate and shipping details that only the server takes. Bill it online.' => off('An export needs the exchange rate and shipping details that only the server takes. Bill it online.'),
+    'A supply to an SEZ or a deemed export needs the server. Bill it online.' => off('A supply to an SEZ or a deemed export needs the server. Bill it online.'),
+    'A sale to a buyer outside India needs the server. Bill it online.' => off('A sale to a buyer outside India needs the server. Bill it online.'),
+    'A line with compensation cess needs the server. Bill it online.' => off('A line with compensation cess needs the server. Bill it online.'),
+    'This business issues e-invoices, so a sale to a registered buyer needs an IRN from the server before it is given out. Bill it online.' => off('This business issues e-invoices, so a sale to a registered buyer needs an IRN from the server before it is given out. Bill it online.'),
+    'MyCA works out different GST or totals for this bill. Check the bill, then keep MyCA\'s figures to post it.' => off('MyCA works out different GST or totals for this bill. Check the bill, then keep MyCA\'s figures to post it.'),
+    _ => hint,
+  };
 }
 
 String _statusWords(EntryStatus status) => switch (status) {
