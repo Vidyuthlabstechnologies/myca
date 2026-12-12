@@ -132,7 +132,7 @@ export function deletePriceList(state, args = {}) {
 
 export function listPriceLists(state) {
   const book = priceLists(state);
-  return { ok: true, data: Object.entries(book.lists).map(([name, list]) => ({ name, items: Object.keys(clean(list.prices)).length, parties: Object.entries(book.parties).filter(([, l]) => l === name).map(([party]) => party) })) };
+  return { ok: true, data: { lists: Object.entries(book.lists).map(([name, list]) => ({ name, items: Object.keys(clean(list.prices)).length, prices: clean(list.prices), parties: Object.entries(book.parties).filter(([, l]) => l === name).map(([party]) => party) })) } };
 }
 
 export function partyListName(state, partyName, partyGstin) {

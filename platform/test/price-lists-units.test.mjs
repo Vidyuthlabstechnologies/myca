@@ -48,9 +48,9 @@ test('price list stored, survives save and load, and can be deleted', async () =
   const state = await setup();
   await runTool(state, 'set_price_list', { name: 'Dealer', prices: [{ sku: 'PEN', price: 6 }], partyNames: ['A'] });
   const again = deserialize(serialize(state));
-  assert.equal((await runTool(again, 'list_price_lists', {})).data[0].items, 1);
+  assert.equal((await runTool(again, 'list_price_lists', {})).data.lists[0].items, 1);
   assert.equal((await runTool(again, 'delete_price_list', { name: 'dealer' })).ok, true);
-  assert.equal((await runTool(again, 'list_price_lists', {})).data.length, 0);
+  assert.equal((await runTool(again, 'list_price_lists', {})).data.lists.length, 0);
 });
 
 test('bad inputs are refused', async () => {
