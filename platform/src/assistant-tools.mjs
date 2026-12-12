@@ -146,6 +146,8 @@ const TOOL_RISK = {
   loyalty_balance: 'read_only',
   loyalty_adjust: 'writes_books',
   import_sku_costs: 'writes_books',
+  import_parties: 'writes_books',
+  import_items: 'writes_books',
   record_stock: 'writes_books',
   set_costing_method: 'writes_books',
   inventory_costing: 'read_only',

@@ -1,3 +1,4 @@
+import { bulkImportWords } from './bulk-import.mjs';
 import { TOOLS, runTool } from './tools.mjs';
 import { engineWords } from './countries/engines.mjs';
 import { templateWords } from './invoice-template.mjs';
@@ -651,6 +652,7 @@ function fmtToolResultCore(name, result, args) {
   if (name === 'set_item_units' && result.sku) return itemUnitsWords(result);
   if (name === 'set_sku_cost' && result.sku) return `${result.sku}${result.name ? ` (${result.name})` : ''}: cost ${money(result.cost)} per unit${result.before?.cost != null && result.before.cost !== result.cost ? ` (was ${money(result.before.cost)})` : ''}. Margins use it from now.`;
   if (name === 'import_sku_costs' && result.data) return `Recorded costs for ${result.data.updated === 1 ? '1 SKU' : `${result.data.updated} SKUs`}${result.data.held.length ? `; ${result.data.held.length} rows held back` : ''}.`;
+  if ((name === 'import_parties' || name === 'import_items') && result.data) return bulkImportWords(name === 'import_items' ? 'items' : 'parties', result.data);
   if (name === 'record_stock' && result.move) return `${result.from ? `Moved ${result.move.qty} of ${result.move.sku} from ${result.from} to ${result.move.location}` : `${result.move.qty > 0 ? `Added ${result.move.qty}` : `Removed ${-result.move.qty}`} of ${result.move.sku} at ${result.move.location}${result.move.batch ? `, batch ${result.move.batch}` : ''}`}; now ${result.onHand} there.${(result.warnings || []).map((warning) => ` ${warningWords(warning)}`).join('')}`;
   if (name === 'set_costing_method' && result.method) return costingMethodWords(result);
   if (name === 'inventory_costing' && result.data) return inventoryCostingWords(result.data, money);

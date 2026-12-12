@@ -31,6 +31,7 @@ class OfflineServer implements MycaApi {
   bool einvoiceB2b;
   String lockThrough;
   bool dropNextReply = false;
+  Future<void> Function()? duringConfirm;
   num serverDue = 1180;
   Map<String, Object?>? series;
   final posted = <String, Map<String, Object?>>{};
@@ -105,6 +106,11 @@ class OfflineServer implements MycaApi {
     }
     if (name == 'create_invoice') {
       result = {'ok': true, 'invoice': {'id': 'INV-0041', 'date': '2026-11-21', 'total': 59, 'lines': <Object?>[]}};
+    }
+    final hook = duringConfirm;
+    if (hook != null) {
+      duringConfirm = null;
+      await hook();
     }
     if (dropNextReply) {
       dropNextReply = false;
