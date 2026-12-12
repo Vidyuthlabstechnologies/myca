@@ -564,6 +564,16 @@ export const BOOKS_TOOL_SCHEMAS = {
     additionalProperties: false,
     properties: { csv: { type: 'string' }, documentSha256: { type: 'string', pattern: '^[0-9a-f]{64}$' } },
   },
+  import_parties: {
+    type: 'object',
+    additionalProperties: false,
+    properties: { csv: { type: 'string' }, documentSha256: { type: 'string', pattern: '^[0-9a-f]{64}$' }, kind: { type: 'string', enum: ['customer', 'supplier'] } },
+  },
+  import_items: {
+    type: 'object',
+    additionalProperties: false,
+    properties: { csv: { type: 'string' }, documentSha256: { type: 'string', pattern: '^[0-9a-f]{64}$' }, openingStock: { type: 'boolean' } },
+  },
   record_stock: {
     type: 'object',
     additionalProperties: false,

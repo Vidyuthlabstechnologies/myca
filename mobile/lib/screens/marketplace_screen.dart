@@ -63,7 +63,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> with ProposalFlow
 
   Future<void> _importFile(String tool, String said, {Map<String, Object?> extra = const {}}) async {
     final state = AppScope.of(context);
-    final picked = await state.pickTextFile(const ['csv', 'txt', 'tsv']);
+    final picked = await state.pickTextFile(const ['csv', 'txt', 'tsv', 'xlsx']);
     if (picked == null || !mounted) return;
     final String sha;
     try {
@@ -287,6 +287,8 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> with ProposalFlow
                         children: [
                           ActionChip(avatar: const Icon(Icons.price_change_outlined, size: 18), label: Text(inText(context, 'Set a cost')), onPressed: busy ? null : _setCost),
                           ActionChip(avatar: const Icon(Icons.upload_file, size: 18), label: Text(inText(context, 'Import costs')), onPressed: busy ? null : () => _importFile('import_sku_costs', inText(context, 'Import SKU costs'))),
+                          ActionChip(avatar: const Icon(Icons.inventory_2_outlined, size: 18), label: Text(inText(context, 'Import items')), onPressed: busy ? null : () => _importFile('import_items', inText(context, 'Import items from a sheet'))),
+                          ActionChip(avatar: const Icon(Icons.people_outline, size: 18), label: Text(inText(context, 'Import parties')), onPressed: busy ? null : () => _importFile('import_parties', inText(context, 'Import customers and suppliers from a sheet'))),
                         ],
                       ),
                       const SizedBox(height: 22),
