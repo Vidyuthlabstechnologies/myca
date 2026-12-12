@@ -32,7 +32,7 @@ export async function speechReply(body, { env = process.env, fetchImpl = fetch }
     response = await fetchImpl(ENDPOINT, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'api-subscription-key': env.SARVAM_API_KEY },
-      body: JSON.stringify({ text, language_code: CODES[lang], model: 'bulbul:v3', pace: 0.95, speech_sample_rate: 22050, output_audio_codec: 'wav' }),
+      body: JSON.stringify({ text, language_code: CODES[lang], model: 'bulbul:v3', speaker: 'simran', pace: 0.95, speech_sample_rate: 22050, output_audio_codec: 'wav' }),
       signal: AbortSignal.timeout(12000),
     });
   } catch {
