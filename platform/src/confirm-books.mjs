@@ -12,6 +12,7 @@ import { planPartyImport, planItemImport, reasonWords } from './bulk-import.mjs'
 import { planSettlement, settlementWords } from './settlements.mjs';
 import { planOrderImport, settlementInvoices } from './marketplace-orders.mjs';
 import { planChannelIdentity } from './marketplace-credits.mjs';
+import { planItemUnits, planPriceList, priceLists } from './price-lists.mjs';
 import { planSkuCost, parseSkuCostsCsv, planStock } from './sku-margins.mjs';
 import { planCatalogueSettings, planCatalogueItems, planStoreOrderAction } from './catalogue.mjs';
 import { planLoyaltySettings, planLoyaltyAdjust, loyaltySettingsWords, pointsValue, loyaltySettings } from './loyalty.mjs';
@@ -656,6 +657,42 @@ export function loyaltyAdjustPreview(state, args) {
     ],
     figures: { points, balanceBefore, balanceAfter },
   };
+}
+
+const UNIT_BLOCKS = { SKU_REQUIRED: 'Say which item.', UNKNOWN_SKU: 'I do not have that item yet. Save it with its price and unit first.', BAD_UNIT: 'Say the unit, for example BOX.', BAD_FACTOR: 'Say how many of the item\'s own unit make one, for example 12.', BASE_UNIT_REQUIRED: 'Give the item its own unit first (for example NOS).', SAME_AS_BASE: 'That is already the item\'s own unit.', TOO_MANY_UNITS: 'An item can carry at most 8 other units.', NOTHING_TO_CHANGE: 'That unit is not on the item.' };
+
+export function itemUnitsPreview(state, args) {
+  const planned = planItemUnits(state, args);
+  if (!planned.ok) return { blockers: [UNIT_BLOCKS[planned.error] || planned.hint || planned.error], summary: '', effects: [], figures: {} };
+  const { plan } = planned;
+  return {
+    blockers: [],
+    summary: plan.removed ? `${plan.sku}: stop selling in ${plan.unit}` : `${plan.sku}: 1 ${plan.unit} = ${plan.perBase} ${plan.base}`,
+    effects: [plan.removed ? `${plan.unit} comes off ${plan.sku}; existing bills are not changed.` : `Bills and purchases of ${plan.sku} in ${plan.unit} move ${plan.perBase} ${plan.base} of stock for each ${plan.unit}; the box price on a price list is worked out from the ${plan.base} price.`],
+    figures: { perBase: plan.perBase },
+  };
+}
+
+export function priceListPreview(state, args) {
+  const planned = planPriceList(state, args);
+  if (!planned.ok) return { blockers: [{ NAME_REQUIRED: 'Name the price list, for example Wholesale.', TOO_MANY_LISTS: 'There are already 50 price lists.', TOO_MANY_ROWS: 'At most 2,000 items in one go.', TOO_MANY_PARTIES: 'Too many customers on price lists.', NOTHING_TO_CHANGE: planned.hint || 'Nothing to change on this list.', NO_VALID_ROWS: 'None of those items are saved yet.' }[planned.error] || planned.error], summary: '', effects: [], figures: {} };
+  const { plan } = planned;
+  const effects = [];
+  if (plan.created) effects.push(`New list ${plan.name}.`);
+  effects.push(`${Object.keys(plan.prices).length} item price${Object.keys(plan.prices).length === 1 ? '' : 's'} on the list.`);
+  if (plan.added.length) effects.push(`Billed from this list: ${plan.added.join(', ')}.`);
+  if (plan.dropped.length) effects.push(`Taken off the list: ${plan.dropped.join(', ')}.`);
+  if (plan.held.length) effects.push(`Skipped ${plan.held.length} row${plan.held.length === 1 ? '' : 's'} (item not saved or bad price): ${plan.held.slice(0, 5).map((row) => row.sku || '?').join(', ')}.`);
+  effects.push('A line with no rate takes the list price; a rate you type always wins. Nothing posts to the ledger.');
+  return { blockers: [], summary: `Price list ${plan.name}`, effects, figures: { items: Object.keys(plan.prices).length } };
+}
+
+export function priceListDeletePreview(state, args) {
+  const name = String(args?.name || '').trim().replace(/\s+/g, ' ').toUpperCase();
+  const book = priceLists(state);
+  if (!book.lists[`k:${name}`]) return { blockers: ['I do not have that price list.'], summary: '', effects: [], figures: {} };
+  const users = Object.values(book.parties).filter((list) => list === name).length;
+  return { blockers: [], summary: `Delete price list ${name}`, effects: [`${users === 1 ? '1 customer goes' : `${users} customers go`} back to item prices.`], figures: {} };
 }
 
 const IMPORT_BLOCKERS = {

@@ -6,6 +6,7 @@ import { settlementWords, settlementStatusWords } from './settlements.mjs';
 import { orderImportWords } from './marketplace-orders.mjs';
 import { creditsWords, sectionWords } from './marketplace-credits.mjs';
 import { isTdsReceipt } from './tds-credits.mjs';
+import { priceListWords, itemUnitsWords } from './price-lists.mjs';
 import { marginsWords, stockWords, stockMovesWords } from './sku-margins.mjs';
 import { costingMethodWords, inventoryCostingWords, stockAlertsWords, warningWords } from './inventory-costing.mjs';
 import { valuationWords, valuationsWords } from './inventory.mjs';
@@ -646,6 +647,9 @@ function fmtToolResultCore(name, result, args) {
   if (name === 'import_26as_credits' && result.data) return `Recorded ${result.data.imported === 1 ? '1 entry' : `${result.data.imported} entries`} of TDS from Form 26AS totalling ${money(result.data.total)}${result.data.imported ? ` (${sectionWords(result.data.bySection)})` : ''}${result.data.otherSections ? `; ${rowsCounted(result.data.otherSections)} with no readable section left out` : ''}.`;
   if (name === 'tds_credit_check' && result.data) return creditCheckWords(result.data, money);
   if (name === 'marketplace_credits' && result.data) return creditsWords(result.data, money);
+  if (name === 'set_price_list' && result.name) return priceListWords(result);
+  if (name === 'delete_price_list' && result.name) return priceListWords(result);
+  if (name === 'set_item_units' && result.sku) return itemUnitsWords(result);
   if (name === 'set_sku_cost' && result.sku) return `${result.sku}${result.name ? ` (${result.name})` : ''}: cost ${money(result.cost)} per unit${result.before?.cost != null && result.before.cost !== result.cost ? ` (was ${money(result.before.cost)})` : ''}. Margins use it from now.`;
   if (name === 'import_sku_costs' && result.data) return `Recorded costs for ${result.data.updated === 1 ? '1 SKU' : `${result.data.updated} SKUs`}${result.data.held.length ? `; ${result.data.held.length} rows held back` : ''}.`;
   if ((name === 'import_parties' || name === 'import_items') && result.data) return bulkImportWords(name === 'import_items' ? 'items' : 'parties', result.data);

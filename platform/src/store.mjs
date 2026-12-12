@@ -88,6 +88,7 @@ export function createState() {
     tdsCreditStatements: [],
     catalogue: {},
     skus: {},
+    priceLists: { lists: {}, parties: {} },
     stockMoves: [],
     inventoryValuations: [],
     offlineSeries: [],
@@ -209,6 +210,7 @@ export function serialize(state) {
     tdsCreditStatements: state.tdsCreditStatements || [],
     catalogue: state.catalogue || {},
     skus: state.skus || {},
+    priceLists: state.priceLists || { lists: {}, parties: {} },
     stockMoves: state.stockMoves || [],
     inventoryValuations: state.inventoryValuations || [],
     offlineSeries: state.offlineSeries || [],
@@ -411,6 +413,7 @@ export function deserialize(raw) {
   state.tdsCreditStatements = Array.isArray(raw.tdsCreditStatements) ? raw.tdsCreditStatements : [];
   state.catalogue = raw.catalogue && typeof raw.catalogue === 'object' && !Array.isArray(raw.catalogue) ? raw.catalogue : {};
   state.skus = raw.skus && typeof raw.skus === 'object' ? raw.skus : {};
+  state.priceLists = raw.priceLists && typeof raw.priceLists === 'object' && raw.priceLists.lists && typeof raw.priceLists.lists === 'object' ? { lists: raw.priceLists.lists, parties: raw.priceLists.parties && typeof raw.priceLists.parties === 'object' ? raw.priceLists.parties : {} } : { lists: {}, parties: {} };
   state.stockMoves = Array.isArray(raw.stockMoves) ? raw.stockMoves : [];
   state.inventoryValuations = Array.isArray(raw.inventoryValuations) ? raw.inventoryValuations : [];
   state.offlineSeries = Array.isArray(raw.offlineSeries) ? raw.offlineSeries : [];

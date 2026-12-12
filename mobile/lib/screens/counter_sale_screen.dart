@@ -18,6 +18,7 @@ import 'offline_bills_screen.dart';
 import 'loyalty_screen.dart';
 import 'counter_draft.dart';
 import 'counter_items.dart';
+import 'price_lists_screen.dart';
 import 'stock_alerts_screen.dart';
 import '../widgets/glass.dart';
 
@@ -563,6 +564,12 @@ class _CounterSaleScreenState extends State<CounterSaleScreen> {
               icon: const Icon(Icons.loyalty_outlined),
               onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AppScope(state: AppScope.of(context), child: const LoyaltyScreen()))),
             ),
+          IconButton(
+            key: const Key('counter-price-lists'),
+            tooltip: inText(context, 'Price lists and units'),
+            icon: const Icon(Icons.sell_outlined),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AppScope(state: AppScope.of(context), child: const PriceListsScreen()))),
+          ),
           IconButton(
             key: const Key('counter-alerts'),
             tooltip: inText(context, 'Expiring soon and low stock'),

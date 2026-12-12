@@ -13,6 +13,7 @@ import { setChannelIdentity, importTcsStatement, import26asCredits, marketplaceC
 import { recordTdsWithheld, tdsCreditCheck } from './tds-credits.mjs';
 import { offlineKit, registerOfflineDevice, postOfflineSales } from './offline-sales.mjs';
 import { loyaltyInvoice, loyaltyAfterInvoice, loyaltyAfterCreditNote, setLoyaltySettings, loyaltyBalance, loyaltyAdjust } from './loyalty.mjs';
+import { setItemUnits, setPriceList, deletePriceList, listPriceLists } from './price-lists.mjs';
 import { importParties, importItems } from './bulk-import.mjs';
 import { findItem, searchItems, setSkuCost, importSkuCosts, recordStock, stockPosition, skuMargins, stockMoves } from './sku-margins.mjs';
 import { dailyClose } from './daily-close.mjs';
@@ -2330,6 +2331,34 @@ export const TOOLS = [
     description: 'Record a product\'s unit cost (and name, HSN, GST rate, barcode, selling price, GST unit of quantity and reorder level) so margins by SKU and channel can be computed, a scanned barcode fills a bill, bills and GSTR-1 carry the unit, and low stock is flagged. The cost is what you paid per unit, landed. Owner only.',
     args: ['sku', 'cost', 'name', 'hsn', 'gstRate', 'barcode', 'price', 'unit', 'reorderLevel', 'reorderQty', 'on'],
     run: (state, args = {}) => setSkuCost(state, args),
+  },
+  {
+    name: 'set_item_units',
+    title: 'Item units (box, carton, dozen)',
+    description: 'Teach an item another unit it is sold or bought in, as a number of its own unit: for example 1 BOX = 12 NOS. A bill in BOX then charges the box rate and moves 12 NOS of stock per box. India only; the item must already have a unit. Pass remove to take the unit off. Owner only.',
+    args: ['sku', 'unit', 'perBase', 'remove'],
+    run: (state, args = {}) => setItemUnits(state, args),
+  },
+  {
+    name: 'set_price_list',
+    title: 'Customer price list',
+    description: 'Make or change a named price list (for example Wholesale or Dealer): a selling price per item, optionally in a unit such as BOX, and the customers who are billed from it. A bill to a listed customer fills any line without a rate from the list, else from the item\'s own price. Pass a price of null to drop an item from the list, partyNames to put customers on it and removeParties to take them off. India only. Owner only.',
+    args: ['name', 'prices', 'partyNames', 'removeParties'],
+    run: (state, args = {}) => setPriceList(state, args),
+  },
+  {
+    name: 'delete_price_list',
+    title: 'Delete a price list',
+    description: 'Remove a price list; its customers go back to item prices. Owner only.',
+    args: ['name'],
+    run: (state, args = {}) => deletePriceList(state, args),
+  },
+  {
+    name: 'list_price_lists',
+    title: 'Price lists',
+    description: 'The price lists with how many items each prices and which customers use them. Read-only.',
+    args: [],
+    run: (state) => listPriceLists(state),
   },
   {
     name: 'find_item',
