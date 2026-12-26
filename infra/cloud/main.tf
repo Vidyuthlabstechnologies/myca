@@ -303,6 +303,19 @@ locals {
   } : name => value if nonsensitive(!contains(["", "unset"], trimspace(value))) }
   secrets      = merge(local.generated, local.given, { MYCA_DATABASE_URL = local.database_url }, local.optional_secrets)
   secret_names = sort(nonsensitive(keys(local.secrets)))
+  # Keys the owner adds by hand (docs/release/KEY-SETUP.md and the key setup page) with
+  # `gcloud secrets versions add`, so no key passes through Terraform variables or state.
+  # Terraform only makes the empty secret (first version "unset", which the server reads as
+  # not set), lets the service read it, and wires it into the service. It never rewrites the
+  # value, so a later apply cannot wipe a key added by hand. A name whose Terraform variable
+  # is set is managed above instead; do not use both ways for one key.
+  external_secret_candidates = [
+    "MYCA_GSP_TEST_API_KEY", "MYCA_GSP_TEST_API_SECRET",
+    "MYCA_SMOKE_IRP_USER", "MYCA_SMOKE_IRP_PASSWORD", "MYCA_SMOKE_IRP_GSTIN",
+    "MYCA_AA_PROVIDER", "MYCA_AA_CLIENT_ID", "MYCA_AA_CLIENT_SECRET", "MYCA_AA_PRODUCT_INSTANCE_ID",
+    "SARVAM_API_KEY",
+  ]
+  external_secret_names = sort([for n in local.external_secret_candidates : n if !contains(local.secret_names, n)])
   environment = { for name, value in {
     TZ                             = var.daily_job_time_zone
     MYCA_REGION                    = var.region
@@ -380,6 +393,42 @@ resource "google_secret_manager_secret_version" "api" {
 
   secret      = google_secret_manager_secret.api[each.key].id
   secret_data = local.secrets[each.key]
+}
+
+resource "google_secret_manager_secret" "external" {
+  for_each = toset(local.external_secret_names)
+
+  secret_id = "${local.secret_prefix}${replace(lower(each.key), "_", "-")}"
+  labels    = local.labels
+
+  replication {
+    user_managed {
+      replicas {
+        location = var.region
+      }
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
+resource "google_secret_manager_secret_version" "external_placeholder" {
+  for_each = toset(local.external_secret_names)
+
+  secret      = google_secret_manager_secret.external[each.key].id
+  secret_data = "unset"
+
+  lifecycle {
+    ignore_changes = [secret_data, enabled]
+  }
+}
+
+resource "google_secret_manager_secret_iam_member" "external" {
+  for_each = toset(local.external_secret_names)
+
+  secret_id = google_secret_manager_secret.external[each.key].id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${google_service_account.api.email}"
 }
 
 resource "google_secret_manager_secret_iam_member" "api" {
@@ -477,6 +526,19 @@ resource "google_cloud_run_v2_service" "api" {
         }
       }
 
+      dynamic "env" {
+        for_each = toset(local.external_secret_names)
+        content {
+          name = env.value
+          value_source {
+            secret_key_ref {
+              secret  = google_secret_manager_secret.external[env.value].secret_id
+              version = "latest"
+            }
+          }
+        }
+      }
+
       volume_mounts {
         name       = "cloudsql"
         mount_path = "/cloudsql"
@@ -506,6 +568,8 @@ resource "google_cloud_run_v2_service" "api" {
   depends_on = [
     google_secret_manager_secret_iam_member.api,
     google_secret_manager_secret_version.api,
+    google_secret_manager_secret_iam_member.external,
+    google_secret_manager_secret_version.external_placeholder,
     google_project_iam_member.api_sql,
   ]
 }
