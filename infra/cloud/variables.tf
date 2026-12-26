@@ -278,13 +278,13 @@ variable "public_url" {
 }
 
 variable "sms_provider" {
-  description = "SMS sender for phone sign-in codes: \"twilio\", \"msg91\" or empty for none (then Google or OIDC sign-in must be set)."
+  description = "Sender for phone sign-in codes: \"whatsapp\" (through the WhatsApp gateway; needs enable_whatsapp_gateway or waha_url), \"twilio\", \"msg91\" or empty for none (then Google or OIDC sign-in must be set)."
   type        = string
   default     = ""
 
   validation {
-    condition     = contains(["", "twilio", "msg91"], var.sms_provider)
-    error_message = "sms_provider is twilio, msg91 or empty."
+    condition     = contains(["", "whatsapp", "twilio", "msg91"], var.sms_provider)
+    error_message = "sms_provider is whatsapp, twilio, msg91 or empty."
   }
 }
 
@@ -404,6 +404,47 @@ variable "waha_api_key" {
   type        = string
   default     = ""
   sensitive   = true
+}
+
+variable "enable_whatsapp_gateway" {
+  description = "Build the WhatsApp gateway (WAHA Core on one small always-on VM with a certificate and a persistent session disk) and point the API at it. Production only. Leave waha_url empty. Costs about 1,000 rupees a month. After the apply, scan the QR once (DEPLOYMENT.md, WhatsApp gateway)."
+  type        = bool
+  default     = false
+}
+
+variable "gateway_zone" {
+  description = "Zone of the WhatsApp gateway VM and its session disk. Must be inside region."
+  type        = string
+  default     = "asia-south1-b"
+}
+
+variable "gateway_machine_type" {
+  description = "Machine type of the WhatsApp gateway VM. e2-small is enough for one number on the NOWEB engine."
+  type        = string
+  default     = "e2-small"
+}
+
+variable "gateway_engine" {
+  description = "WAHA engine. NOWEB talks to WhatsApp directly and needs no browser, so it is light; WEBJS runs Chromium and needs a larger machine."
+  type        = string
+  default     = "NOWEB"
+
+  validation {
+    condition     = contains(["NOWEB", "WEBJS"], var.gateway_engine)
+    error_message = "gateway_engine is NOWEB or WEBJS."
+  }
+}
+
+variable "gateway_waha_image" {
+  description = "WAHA Core image. Pin a version tag once the number is linked, so a restart never changes the engine under it."
+  type        = string
+  default     = "devlikeapro/waha:latest"
+}
+
+variable "gateway_caddy_image" {
+  description = "Caddy image that terminates https in front of WAHA."
+  type        = string
+  default     = "caddy:2"
 }
 
 variable "waha_session" {

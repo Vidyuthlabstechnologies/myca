@@ -31,7 +31,7 @@ locals {
   staging_refused = [for setting, on in {
     "provider_mode live or test" = contains(["live", "test"], var.provider_mode)
     enable_channel_pulls         = var.enable_channel_pulls
-    waha_url                     = var.waha_url != ""
+    waha_url                     = var.waha_url != "" || var.enable_whatsapp_gateway
     waha_api_key                 = nonsensitive(var.waha_api_key != "")
     whatsapp_app_secret          = nonsensitive(!contains(["", "unset"], var.whatsapp_app_secret))
     whatsapp_access_token        = nonsensitive(!contains(["", "unset"], var.whatsapp_access_token))
@@ -259,7 +259,7 @@ resource "random_password" "waha_webhook_secret" {
 locals {
   database_url = "postgres://${google_sql_user.api.name}:${random_password.db.result}@localhost/${google_sql_database.main.name}?host=/cloudsql/${google_sql_database_instance.main.connection_name}"
   given        = { for name, value in var.carried_secrets : name => value if nonsensitive(trimspace(value) != "") }
-  generated = {
+  generated = merge({
     MYCA_TOKEN_SECRET          = random_password.token_secret.result
     MYCA_BOOKS_KEY             = random_password.books_key.result
     MYCA_CONNECTOR_KEY         = random_password.connector_key.result
@@ -268,7 +268,7 @@ locals {
     MYCA_WHATSAPP_VERIFY_TOKEN = random_password.whatsapp_verify_token.result
     MYCA_PLAY_NOTIFY_TOKEN     = random_password.play_notify_token.result
     MYCA_WAHA_WEBHOOK_SECRET   = random_password.waha_webhook_secret.result
-  }
+  }, local.gateway_on ? { MYCA_WAHA_API_KEY = random_password.waha_api_key[0].result } : {})
   reviewer_sign_in      = var.reviewer_phone != ""
   reviewer_code_present = nonsensitive(var.reviewer_code != "")
   reviewer_code_valid   = nonsensitive(length(regexall("^[0-9]{6}$", var.reviewer_code)) == 1)
@@ -314,9 +314,9 @@ locals {
     MYCA_DOCUMENT_BUCKET           = google_storage_bucket.documents.name
     MYCA_ENABLE_CHANNEL_PULLS      = var.enable_channel_pulls ? "1" : "0"
     MYCA_INBOUND_EMAIL_DOMAIN      = var.inbound_email_domain
-    MYCA_WHATSAPP_PROVIDER         = var.waha_url != "" ? "waha" : ""
-    MYCA_WAHA_URL                  = var.waha_url
-    MYCA_WAHA_SESSION              = var.waha_url != "" ? var.waha_session : ""
+    MYCA_WHATSAPP_PROVIDER         = local.waha_base_url != "" ? "waha" : ""
+    MYCA_WAHA_URL                  = local.waha_base_url
+    MYCA_WAHA_SESSION              = local.waha_base_url != "" ? var.waha_session : ""
     MYCA_WHATSAPP_PHONE_NUMBER_ID  = var.whatsapp_phone_number_id == "unset" ? "" : var.whatsapp_phone_number_id
     MYCA_MOCK_MODE                 = var.provider_mode == "simulated" ? "1" : "0"
     MYCA_PROVIDER_ENV              = contains(["live", "test"], var.provider_mode) ? var.provider_mode : "off"

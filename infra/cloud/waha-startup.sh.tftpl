@@ -1,0 +1,72 @@
+#!/bin/bash
+# Boot script of the WhatsApp gateway VM. Runs on every boot and is safe to run again.
+# It holds no secret: they are read from Secret Manager with this VM's own identity.
+set -euo pipefail
+
+PROJECT="${project_id}"
+HOST="${host}"
+DATA=/mnt/waha
+
+if ! command -v docker >/dev/null 2>&1; then
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update -y
+  apt-get install -y docker.io python3 curl
+  systemctl enable --now docker
+fi
+
+# Session disk: format once, mount every boot.
+DEV=/dev/disk/by-id/google-waha-sessions
+if ! blkid "$DEV" >/dev/null 2>&1; then mkfs.ext4 -F "$DEV"; fi
+mkdir -p "$DATA"
+grep -q "$DATA" /etc/fstab || echo "$DEV $DATA ext4 defaults,nofail 0 2" >> /etc/fstab
+mountpoint -q "$DATA" || mount "$DATA"
+mkdir -p "$DATA/sessions" "$DATA/caddy-data" "$DATA/caddy-config"
+
+TOKEN=$(curl -sf -H 'Metadata-Flavor: Google' \
+  'http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token' \
+  | python3 -c 'import sys,json;print(json.load(sys.stdin)["access_token"])')
+
+secret() {
+  curl -sf -H "Authorization: Bearer $TOKEN" \
+    "https://secretmanager.googleapis.com/v1/projects/$PROJECT/secrets/$1/versions/latest:access" \
+    | python3 -c 'import sys,json,base64;sys.stdout.write(base64.b64decode(json.load(sys.stdin)["payload"]["data"]).decode())'
+}
+
+API_KEY=$(secret "${key_secret}")
+HMAC_KEY=$(secret "${hmac_secret}")
+DASH_PASS=$(secret "${dash_secret}")
+
+docker network create waha >/dev/null 2>&1 || true
+docker pull "${waha_image}"
+docker pull "${caddy_image}"
+docker rm -f waha caddy >/dev/null 2>&1 || true
+
+# Only Caddy is reachable from outside; WAHA listens on the private docker network.
+docker run -d --name waha --restart always --network waha \
+  -v "$DATA/sessions:/app/.sessions" \
+  -e WAHA_API_KEY="$API_KEY" \
+  -e WAHA_DASHBOARD_ENABLED=true \
+  -e WAHA_DASHBOARD_USERNAME="${dashboard_user}" \
+  -e WAHA_DASHBOARD_PASSWORD="$DASH_PASS" \
+  -e WHATSAPP_SWAGGER_ENABLED=false \
+  -e WHATSAPP_DEFAULT_ENGINE="${engine}" \
+  -e WHATSAPP_START_SESSION="${session_name}" \
+  -e WHATSAPP_RESTART_ALL_SESSIONS=True \
+  -e WHATSAPP_HOOK_URL="${hook_url}" \
+  -e WHATSAPP_HOOK_EVENTS=message \
+  -e WHATSAPP_HOOK_HMAC_KEY="$HMAC_KEY" \
+  -e WAHA_PRINT_QR=False \
+  -e WAHA_BASE_URL="https://$HOST" \
+  "${waha_image}"
+
+cat > "$DATA/Caddyfile" <<CADDY
+$HOST {
+  respond /healthz 200
+  reverse_proxy waha:3000
+}
+CADDY
+
+docker run -d --name caddy --restart always --network waha -p 80:80 -p 443:443 \
+  -v "$DATA/Caddyfile:/etc/caddy/Caddyfile:ro" \
+  -v "$DATA/caddy-data:/data" -v "$DATA/caddy-config:/config" \
+  "${caddy_image}"
