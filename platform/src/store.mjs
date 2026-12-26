@@ -10,7 +10,8 @@ import { serializeBook, deserializeBook, emptyBooks, normalizeClientId, isValidC
 
 import { migrateLegacyBooks } from './govt.mjs';
 import { withoutPin, pinRecords, applyPinRecords } from './identity.mjs';
-import { persistablePending, restoredPending, restoredConfirmation } from './chat-confirm.mjs';
+import { persistablePending, restoredPending, restoredConfirmation, persistableParked, restoredParked } from './chat-confirm.mjs';
+import { persistableDrafts, restoredDrafts } from './drafts.mjs';
 import { encryptSecret, decryptSecret } from './credential-vault.mjs';
 
 export function defaultDataPath() {
@@ -36,6 +37,8 @@ export function createState() {
     files: {},
     attachments: {},
     pendingChatAction: null,
+    pendingParked: {},
+    drafts: [],
     lastConfirmation: null,
     exceptions: [],
     exceptionSeq: 0,
@@ -159,6 +162,8 @@ export function serialize(state) {
     attachments: state.attachments || {},
     lockThrough: state.lockThrough || '',
     pendingChatAction: persistablePending(state.pendingChatAction),
+    pendingParked: persistableParked(state.pendingParked),
+    drafts: persistableDrafts(state.drafts),
     lastConfirmation: state.lastConfirmation || null,
     exceptions: state.exceptions || [],
     exceptionSeq: state.exceptionSeq || 0,
@@ -362,6 +367,8 @@ export function deserialize(raw) {
   state.attachments = raw.attachments && typeof raw.attachments === 'object' ? raw.attachments : {};
   state.lockThrough = raw.lockThrough || '';
   state.pendingChatAction = restoredPending(raw.pendingChatAction);
+  state.pendingParked = restoredParked(raw.pendingParked);
+  state.drafts = restoredDrafts(raw.drafts);
   state.lastConfirmation = restoredConfirmation(raw.lastConfirmation);
   state.exceptions = Array.isArray(raw.exceptions) ? raw.exceptions : [];
   state.exceptionSeq = raw.exceptionSeq || 0;

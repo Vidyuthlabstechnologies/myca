@@ -1,3 +1,4 @@
+import { listBills, listParties } from './paged-lists.mjs';
 import { itcInterest } from './gst-setoff.mjs';
 import { compositionReturn } from './composition.mjs';
 import { usBrokerageCsv } from './us-brokerage-import.mjs';
@@ -3625,6 +3626,20 @@ export const TOOLS = [
     description: 'Move a posted expense to another head with a new entry, and remember the choice for that payee and description.',
     args: ['id', 'head'],
     run: (state, args) => retagExpense(state, args),
+  },
+  {
+    name: 'list_bills',
+    title: 'Supplier bills',
+    description: 'Supplier bills, newest first, a page at a time, optionally between two dates and open, paid or cancelled. Read-only.',
+    args: ['from', 'to', 'state', 'cursor', 'limit'],
+    run: (state, args = {}) => listBills(state, args),
+  },
+  {
+    name: 'list_parties',
+    title: 'Customers and suppliers',
+    description: 'Customers and suppliers by name, a page at a time, optionally searched by name or GSTIN. Read-only.',
+    args: ['kind', 'search', 'cursor', 'limit'],
+    run: (state, args = {}) => listParties(state, args),
   },
   {
     name: 'list_expenses',

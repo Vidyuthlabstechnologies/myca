@@ -40,6 +40,7 @@ const MATRIX = {
   'connector-sync': [NO_GET, OWNER_WRITES],
   connectors: [OWNER, OWNER_WRITES],
   discard: [NO_GET, LIVE_BOOKS],
+  drafts: [LIVE_BOOKS, LIVE_BOOKS],
   einvoice: [NO_GET, LIVE_BOOKS],
   ewaybill: [NO_GET, OWNER_AND_LIVE_ACCOUNTANT],
   export: [OWNER, NO_POST],

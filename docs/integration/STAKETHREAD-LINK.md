@@ -1,4 +1,4 @@
-# Stakethread link (releases 0 and 1)
+# Stakethread link (releases 0, 1 and 2)
 
 MyCA is the books, GST and payroll engine behind Stakethread. The plan and the shared contract are in the
 "One platform: Stakethread with MyCA inside" Doc (tab "Contract for the builders"). This file records what the
@@ -35,3 +35,19 @@ A pass is checked for: `iss`, `aud` `myca-link`, RS256 with a published `kid`, `
 * Books created through a link start tracking returns on the day they are linked. Invoices dated earlier do not make earlier PF or PMT-06 months show as late, and those months are left out of `deadlines`.
 * The overview picks the GST period of the earliest GSTR-3B that is not filed. For a quarterly (`qrmp`) company that period is the quarter, for example `Q3 2026-27`, and the figures are for the three months together: output tax, input credit and the amount to pay after set-off. For `composition` and `none` there is no GSTR-3B, so `gst` is null. `asOf` and every `daysUntil` count from the Indian date. `deadlines` keeps MyCA's `returnType`, `returnLabel`, `period`, `dueDate`, `daysUntil` and `level`, without `before_start` rows. `toSort` is the number of held invoices in the GST review.
 * The overview needs the person to have accepted the privacy notice (`403 CONSENT_REQUIRED`), so the first call for a new person is a session, then the consent call with the session token.
+
+## Release 2: daily books and saved drafts
+
+All of it is off unless `MYCA_LINK_ISSUER` is set. A session token from `/v1/link/session` may call these on its own business.
+
+* `POST /v1/businesses/:id/drafts` takes `name`, `args`, `sources`, `note` and `key`. `GET /v1/businesses/:id/drafts?state=open|posted|dropped|all` answers `{drafts, next}`, newest first, with `limit` and `cursor`.
+  `POST /drafts/:draftId/preview` works the entry out again on today's books and answers the usual preview, with `preview.token` for `confirm`. `DELETE /drafts/:draftId` takes a `reason` (`400 REASON_REQUIRED` without one).
+  A draft never changes a figure. Only tools that `propose` accepts can be drafted (`400 NOT_PROPOSABLE`). At most 200 are open for a company (`409 DRAFTS_FULL`). The same `key` returns the first draft. A closed month, a deleted customer or a changed bill shows in `blockers`.
+  Posting the previewed token with `confirm` marks the draft `posted` in the same save. Making, previewing, posting and dropping a draft are in the books' change history (`draft.created`, `draft.previewed`, `draft.posted`, `draft.dropped`), which also lands in `audit_log`.
+* `query` accepts two paged reads. `list_bills` takes `from`, `to`, `state` (`all`, `open`, `paid`, `cancelled`), `cursor` and `limit`. `list_parties` takes `kind` (`all`, `customer`, `supplier`), `search`, `cursor` and `limit`. Both answer `{data: {…, next, total}}`, 50 a page, 200 at most.
+* Each person has their own waiting preview, so two people can preview and confirm at the same time. A preview still expires after 10 minutes and works once.
+* **Choices where the contract was silent.**
+  * Drafts live inside the books, not in a table, so making, posting and dropping are one save with the books and carry their own change history.
+  * An agent session is a link pass with the optional claim `kind: "agent"` (`"person"` is the default). It is carried in the session token. `confirm` and `ask` answer `403 PERSON_NEEDED` for it, and `preparedBy.kind` on a draft is `agent`. If Stakethread names this differently, only the claim name changes.
+  * Who may drop a draft: the owner or the CA any draft, staff only their own (`403 NOT_YOUR_DRAFT`). Staff cannot draft the tools only the owner or CA may propose (`403 OWNER_OR_CA_ONLY`). A CA with a shared-view copy of the books gets `403 SHARED_VIEW_READ_ONLY`.
+  * A linked company stays on the Pro limits after the 14-day trial, because the trial rule would otherwise turn it read-only. Release 10 replaces this with the plan Stakethread sends.

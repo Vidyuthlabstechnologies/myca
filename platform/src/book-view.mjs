@@ -2,7 +2,7 @@ export const BOOK_KEYS = new Set([
   'company', 'ledger', 'parties', 'vendors', 'invoices', 'purchases',
   'countryData',
   'invoiceSeq', 'invoiceSeqByFy', 'billSeq', 'selfInvoiceSeq', 'transferSeq', 'imports', 'lockThrough',
-  'files', 'attachments', 'pendingFile', 'pendingChatAction', 'lastConfirmation',
+  'files', 'attachments', 'pendingFile', 'pendingChatAction', 'pendingParked', 'drafts', 'lastConfirmation',
   'exceptions', 'exceptionSeq',
   'expenses', 'expenseSeq', 'expenseTags',
   'creditNotes', 'creditNoteSeq',

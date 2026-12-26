@@ -567,6 +567,68 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
     return membership.role;
   }
 
+  async function proposeFor({ businessId, name, args, user, role, req, context, actor, draftId = '' }) {
+    const run = (session, given) => (draftId ? session.draftPreview(draftId, given, actor) : session.propose(name, given, actor));
+    if (isImport(name)) {
+      if (IMPORT_CONTENT_ARG[name] in args || typeof args.documentSha256 !== 'string') throw httpError(400, 'IMPORT_NEEDS_UPLOAD');
+      return withBooks(businessId, context, (session) => run(session, args), { hashes: [args.documentSha256] });
+    }
+    const unprotected = await secondStepMissing(user.userId, name);
+    if (unprotected) return unprotected;
+    if (name === US_FILE_TOOL) {
+      const paid = await billing.usFilingAllowed(businessId, args.taxYear);
+      if (!paid.ok) return paid;
+    }
+    if (!PROPOSABLE.has(name)) throw httpError(400, 'NOT_PROPOSABLE', { tool: name });
+    if (role === 'staff' && OWNER_OR_CA_TOOLS.has(name)) throw httpError(403, 'OWNER_OR_CA_ONLY', { tool: name, hint: 'The owner or the accountant changes this setting.' });
+    const proposed = ENGINE_ADDRESS_TOOLS.includes(name) ? withServerDeviceFacts(args, clientAddress(req)) : name === 'sign_us_return' ? withRequestAddress(args, clientAddress(req)) : name === US_FILE_TOOL ? { ...args, partnerScope: businessId, shareTins: await usConsents.valid(user.userId, PARTNER_TINS) } : args;
+    return withBooks(businessId, context, (session) => run(session, proposed));
+  }
+
+  async function draftsRoute({ method, parts, url, req, businessId, user, role, context, actor }) {
+    const draftId = parts[4] || '';
+    const sub = parts[5] || '';
+    if (parts.length === 4 && method === 'GET') {
+      const asked = { state: url.searchParams.get('state') || 'open', cursor: url.searchParams.get('cursor') || '', limit: url.searchParams.get('limit') || 50 };
+      const out = await runner.withReadOnlyBooks(businessId, context, (session) => session.draftList(asked, actor));
+      if (!out.ok) throw httpError(400, out.error, out);
+      return out;
+    }
+    const posting = await billing.allows(businessId, 'post');
+    if (!posting.ok) return posting;
+    if (parts.length === 4 && method === 'POST') {
+      const body = await readJson(req);
+      const name = String(body.name || '');
+      const args = body.args && typeof body.args === 'object' && !Array.isArray(body.args) ? body.args : {};
+      if (!PROPOSABLE.has(name) && !isImport(name)) throw httpError(400, 'NOT_PROPOSABLE', { tool: name });
+      if (role === 'staff' && OWNER_OR_CA_TOOLS.has(name)) throw httpError(403, 'OWNER_OR_CA_ONLY', { tool: name, hint: 'The owner or the accountant changes this setting.' });
+      if (isImport(name) && (IMPORT_CONTENT_ARG[name] in args || typeof args.documentSha256 !== 'string')) throw httpError(400, 'IMPORT_NEEDS_UPLOAD');
+      const out = await withBooks(businessId, context, (session) => session.draftCreate({ name, args, sources: body.sources, note: body.note, key: body.key }, actor));
+      if (!out.ok) throw httpError(out.error === 'DRAFTS_FULL' ? 409 : 400, out.error, out);
+      return out.existing ? { ok: true, draft: out.draft, existing: true } : { ok: true, draft: out.draft };
+    }
+    if (parts.length === 6 && sub === 'preview' && method === 'POST') {
+      const found = await runner.withReadOnlyBooks(businessId, context, (session) => session.draftGet(draftId, actor));
+      if (!found.ok) throw httpError(404, found.error);
+      if (found.draft.state !== 'open') throw httpError(409, 'DRAFT_NOT_OPEN', { state: found.draft.state });
+      const stored = await runner.withReadOnlyBooks(businessId, context, (session) => session.draftArgs(draftId, actor));
+      const out = await proposeFor({ businessId, name: found.draft.name, args: stored.args, user, role, req, context, actor, draftId });
+      if (out && out.error === 'DRAFT_NOT_OPEN') throw httpError(409, 'DRAFT_NOT_OPEN', out);
+      if (out && out.error === 'DRAFT_NOT_FOUND') throw httpError(404, 'DRAFT_NOT_FOUND');
+      return out;
+    }
+    if (parts.length === 5 && method === 'DELETE') {
+      const body = await readJson(req).catch(() => ({}));
+      const found = await runner.withReadOnlyBooks(businessId, context, (session) => session.draftGet(draftId, actor));
+      if (!found.ok) throw httpError(404, found.error);
+      if (role === 'staff' && found.draft.preparedByUserId !== user.userId) throw httpError(403, 'NOT_YOUR_DRAFT', { hint: 'Staff drop their own drafts. The owner or the accountant drops others.' });
+      const out = await withBooks(businessId, context, (session) => session.draftDrop(draftId, body && body.reason, actor));
+      if (!out.ok) throw httpError(out.error === 'DRAFT_NOT_FOUND' ? 404 : out.error === 'REASON_REQUIRED' ? 400 : 409, out.error, out);
+      return out;
+    }
+    throw httpError(404, 'NOT_FOUND');
+  }
+
   async function route(req, requestId, url) {
     if (!url) throw httpError(404, 'NOT_FOUND');
     const parts = url.pathname.split('/').filter(Boolean);
@@ -890,7 +952,7 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
       return members.changeRole(businessId, context, role, parts[4], String((await readJson(req)).role || ''));
     }
 
-    if (parts[1] === 'businesses' && parts.length === 5 && method === 'DELETE') {
+    if (parts[1] === 'businesses' && parts.length === 5 && parts[3] !== 'drafts' && method === 'DELETE') {
       const businessId = parts[2];
       if (!isUuid(businessId)) throw httpError(404, 'BUSINESS_NOT_FOUND');
       const role = await member(user, businessId);
@@ -923,14 +985,14 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
       }
     }
 
-    if (parts[1] === 'businesses' && parts.length === 4) {
+    if (parts[1] === 'businesses' && (parts.length === 4 || (parts[3] === 'drafts' && parts.length <= 6))) {
       const businessId = parts[2];
       if (!isUuid(businessId)) throw httpError(404, 'BUSINESS_NOT_FOUND');
       const membership = await businesses.membership(user.userId, businessId);
       if (!membership) throw httpError(404, 'BUSINESS_NOT_FOUND');
       const role = membership.role;
       const context = { userId: user.userId, deviceId: user.deviceId, requestId };
-      const actor = { actor: { userId: user.userId, role: engineRole(role), name: user.name || user.userId } };
+      const actor = { actor: { userId: user.userId, role: engineRole(role), name: user.name || user.userId, kind: user.agent ? 'agent' : 'person' } };
       const action = parts[3];
       if (membership.demo && method === 'POST' && DEMO_BLOCKED_ACTIONS.has(action)) {
         throw httpError(403, 'DEMO_BUSINESS', { hint: 'This is a demo business with fictional data, so it cannot reach the GST portal, the IRP, connected services, billing or other people. Create your own business to do that.' });
@@ -949,6 +1011,12 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
       }
       const sync = await syncOf((text, params) => db.query(text, params), businessId);
       const sharedView = role === 'accountant' && sync && sync.mode !== 'live';
+
+      if (action === 'drafts') {
+        if (sharedView) throw httpError(403, 'SHARED_VIEW_READ_ONLY', { sharedAsOf: sync.asOf });
+        return draftsRoute({ method, parts, url, req, businessId, user, role, context, actor });
+      }
+      if (parts.length !== 4) throw httpError(404, 'NOT_FOUND');
 
       if (method === 'GET' && action === 'snapshot') {
         if (sharedView) {
@@ -1200,24 +1268,12 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
       if (action === 'propose') {
         const name = String(body.name || '');
         const args = body.args && typeof body.args === 'object' ? body.args : {};
-        if (isImport(name)) {
-          if (IMPORT_CONTENT_ARG[name] in args || typeof args.documentSha256 !== 'string') throw httpError(400, 'IMPORT_NEEDS_UPLOAD');
-          return withBooks(businessId, context, (session) => session.propose(name, args, actor), { hashes: [args.documentSha256] });
-        }
-        const unprotected = await secondStepMissing(user.userId, name);
-        if (unprotected) return unprotected;
-        if (name === US_FILE_TOOL) {
-          const paid = await billing.usFilingAllowed(businessId, args.taxYear);
-          if (!paid.ok) return paid;
-        }
-        if (!PROPOSABLE.has(name)) throw httpError(400, 'NOT_PROPOSABLE', { tool: name });
-        if (role === 'staff' && OWNER_OR_CA_TOOLS.has(name)) throw httpError(403, 'OWNER_OR_CA_ONLY', { tool: name, hint: 'The owner or the accountant changes this setting.' });
-        const proposed = ENGINE_ADDRESS_TOOLS.includes(name) ? withServerDeviceFacts(args, clientAddress(req)) : name === 'sign_us_return' ? withRequestAddress(args, clientAddress(req)) : name === US_FILE_TOOL ? { ...args, partnerScope: businessId, shareTins: await usConsents.valid(user.userId, PARTNER_TINS) } : args;
-        return withBooks(businessId, context, (session) => session.propose(name, proposed, actor));
+        return proposeFor({ businessId, name, args, user, role, req, context, actor });
       }
       if (action === 'confirm') {
+        if (user.agent) throw httpError(403, 'PERSON_NEEDED', { hint: 'A person posts this. An agent can prepare a draft, and a person confirms it.' });
         const token = String(body.token || '').slice(0, 80);
-        const confirmIn = async (session) => {
+        const confirmCore = async (session) => {
           const unprotected = await secondStepMissing(user.userId, session.state.pendingChatAction?.name);
           if (unprotected) return unprotected;
           const unpaid = await unpaidFiling(businessId, session);
@@ -1226,6 +1282,11 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
           // reach the IRS or the e-file partner, at the service's own provider setting.
           if (session.state.pendingChatAction?.name === US_FILE_TOOL) return asUsFiling(session, businessId, user.userId, () => session.confirm(body.token, actor));
           return asEngineProviderCall(session, user.userId, clientAddress(req), () => session.confirm(body.token, actor));
+        };
+        const confirmIn = async (session) => {
+          const out = await confirmCore(session);
+          if (token && out && typeof out === 'object' && out.posted === true && out.replayed !== true) await session.draftPosted(token, actor);
+          return out;
         };
         // An ordinary confirm takes the books lock exactly as it always did. If, once it has the
         // books, it finds a provider tool waiting, it steps aside before calling out and does the
@@ -1253,6 +1314,7 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
         return queried;
       }
       if (action === 'ask') {
+        if (user.agent) throw httpError(403, 'PERSON_NEEDED', { hint: 'Chat is for a person. An agent reads the books and prepares drafts.' });
         const message = chatText(body.message);
         if (!message.trim()) throw httpError(400, 'MESSAGE_REQUIRED');
         const asker = withChatLanguage(actor, body.lang);

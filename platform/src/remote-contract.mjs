@@ -8,6 +8,8 @@ export const REMOTE_QUERY_TOOLS = new Set([
   'record_share',
   'eway_bill_status',
   'list_expenses',
+  'list_bills',
+  'list_parties',
   'list_credit_notes',
   'business_summary',
   'gst_review',

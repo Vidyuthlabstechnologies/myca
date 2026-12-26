@@ -262,6 +262,45 @@ export function openPending(state, plan, preview, now = Date.now()) {
   return pending;
 }
 
+export function seatPending(state, userId, now = Date.now()) {
+  const me = String(userId || '');
+  if (!me || !state) return;
+  const parked = state.pendingParked && typeof state.pendingParked === 'object' ? state.pendingParked : {};
+  const slot = state.pendingChatAction;
+  if (slot && slot.proposedBy && String(slot.proposedBy) !== me) {
+    if (Date.parse(slot.expiresAt) > now) parked[String(slot.proposedBy)] = slot;
+    state.pendingChatAction = null;
+  }
+  for (const [who, held] of Object.entries(parked)) {
+    if (!held || Date.parse(held.expiresAt) <= now) delete parked[who];
+  }
+  if (!state.pendingChatAction && parked[me]) {
+    state.pendingChatAction = parked[me];
+    delete parked[me];
+  }
+  state.pendingParked = parked;
+}
+
+export function persistableParked(parked) {
+  if (!parked || typeof parked !== 'object') return {};
+  const out = {};
+  for (const [who, held] of Object.entries(parked).slice(0, 20)) {
+    const kept = persistablePending(held);
+    if (kept) out[who] = kept;
+  }
+  return out;
+}
+
+export function restoredParked(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out = {};
+  for (const [who, held] of Object.entries(raw).slice(0, 20)) {
+    const kept = restoredPending(held);
+    if (kept) out[who] = kept;
+  }
+  return out;
+}
+
 export function clearPending(state) {
   state.pendingChatAction = null;
 }

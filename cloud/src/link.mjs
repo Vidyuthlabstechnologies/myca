@@ -116,12 +116,17 @@ export function createPassVerifier({ issuer, audience = PASS_AUDIENCE, keys, now
       name: text(claims.name, 80),
       email: text(claims.email, 254),
       jti: claims.jti,
+      kind: 'person',
       iat: Math.floor(iat),
       exp: Math.ceil(exp),
       company: '',
       role: '',
       companies: null,
     };
+    if (claims.kind !== undefined) {
+      if (claims.kind !== 'person' && claims.kind !== 'agent') throw badPass('BAD_KIND');
+      pass.kind = claims.kind;
+    }
     if (claims.companies !== undefined) {
       if (!Array.isArray(claims.companies) || claims.companies.length < 1 || claims.companies.length > MAX_OVERVIEW_COMPANIES || claims.company !== undefined || claims.role !== undefined) throw badPass('BAD_COMPANIES');
       const seen = new Set();
@@ -377,7 +382,7 @@ export function createLink({ config, keys = null, googleKeys = null, googleClien
     });
     return {
       ok: true,
-      accessToken: signAccessToken({ userId: out.userId, deviceId: out.deviceId, businessId: out.businessId }, secret, now()),
+      accessToken: signAccessToken({ userId: out.userId, deviceId: out.deviceId, businessId: out.businessId, agent: pass.kind === 'agent' }, secret, now()),
       expiresIn: ACCESS_TTL_SECONDS,
       businessId: out.businessId,
       role: out.role,

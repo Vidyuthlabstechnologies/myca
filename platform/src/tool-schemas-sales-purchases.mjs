@@ -507,6 +507,27 @@ export const SALES_PURCHASE_TOOL_SCHEMAS = {
       head: { type: 'string', pattern: '^5[0-9]{3}$' },
     },
   },
+  list_bills: {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      from: { type: 'string', pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' },
+      to: { type: 'string', pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' },
+      state: { type: 'string', enum: ['all', 'open', 'paid', 'cancelled'] },
+      cursor: { type: 'string', maxLength: 160 },
+      limit: { type: 'integer', minimum: 1, maximum: 200 },
+    },
+  },
+  list_parties: {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      kind: { type: 'string', enum: ['all', 'customer', 'supplier'] },
+      search: { type: 'string', maxLength: 80 },
+      cursor: { type: 'string', maxLength: 160 },
+      limit: { type: 'integer', minimum: 1, maximum: 200 },
+    },
+  },
   list_expenses: {
     type: 'object',
     additionalProperties: false,
