@@ -21,3 +21,11 @@ create table link_revocations (
 );
 
 alter table memberships add column link_managed boolean not null default false;
+
+create table company_link_history (
+  company_id uuid primary key,
+  business_id uuid not null references businesses (id) on delete cascade,
+  unlinked_at timestamptz not null,
+  setup jsonb not null default '{}'::jsonb,
+  setup_confirmed_at timestamptz
+);

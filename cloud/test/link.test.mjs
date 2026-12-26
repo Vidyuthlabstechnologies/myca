@@ -426,3 +426,122 @@ test('the many-client overview answers each company and does not fail on one tha
   const unaccepted = await link('POST', '/v1/link/overview', make([{ id: mine[0].company, role: 'staff' }]).constructor === Object ? pass({ sub: randomUUID(), company: undefined, role: undefined, companies: [{ id: mine[0].company, role: 'staff' }] }) : null);
   assert.equal(unaccepted.status, 403);
 });
+
+async function withSale(who) {
+  const session = await sessionFor(who);
+  await agree(session.accessToken);
+  const proposed = await api.call('POST', `/v1/businesses/${who.businessId}/propose`, { token: session.accessToken, body: { name: 'create_invoice', args: { ...SALE, date: new Date(api.clock.now).toISOString().slice(0, 10) } } });
+  assert.equal(proposed.status, 200, proposed.text);
+  const confirmed = await api.call('POST', `/v1/businesses/${who.businessId}/confirm`, { token: session.accessToken, body: { token: proposed.body.preview.token } });
+  assert.equal(confirmed.status, 200, confirmed.text);
+  return session;
+}
+
+test('a quarterly filer gets the figures for the whole quarter', async () => {
+  const who = await linkedCompany({ gstScheme: 'qrmp' });
+  await withSale(who);
+  const view = await link('GET', `/v1/link/companies/${who.company}/overview`, fresh(who));
+  assert.equal(view.status, 200, view.text);
+  assert.match(view.body.gst.period, /^Q[1-4] \d{4}-\d{2}$/);
+  assert.equal(view.body.gst.outputTax, 1440);
+  assert.equal(view.body.gst.toPay, 1440);
+  assert.equal(view.body.gst.twoBLoaded, false);
+  assert.ok(view.body.deadlines.some((row) => row.returnType === 'GSTR-3B' && /^Q[1-4] /.test(row.period)));
+});
+
+test('a composition dealer or an unregistered business gets no GSTR-3B figures', async () => {
+  const composition = await linkedCompany({ gstScheme: 'composition' });
+  await withSale(composition);
+  const compositionView = await link('GET', `/v1/link/companies/${composition.company}/overview`, fresh(composition));
+  assert.equal(compositionView.status, 200, compositionView.text);
+  assert.equal(compositionView.body.gst, null);
+  const none = await linkedCompany({ gstScheme: 'none', gstin: '', deductsTds: false, tan: '' });
+  const noneSession = await sessionFor(none);
+  await agree(noneSession.accessToken);
+  const noneView = await link('GET', `/v1/link/companies/${none.company}/overview`, fresh(none));
+  assert.equal(noneView.status, 200, noneView.text);
+  assert.equal(noneView.body.gst, null);
+  assert.equal(noneView.body.toSort, 0);
+});
+
+test('days until a due date count from the Indian date', async () => {
+  const who = await linkedCompany();
+  const session = await sessionFor(who);
+  await agree(session.accessToken);
+  const saved = api.clock.now;
+  const day = new Date(saved).toISOString().slice(0, 10);
+  api.clock.now = Date.parse(`${day}T20:00:00Z`);
+  try {
+    const view = await link('GET', `/v1/link/companies/${who.company}/overview`, fresh(who));
+    assert.equal(view.status, 200, view.text);
+    const india = new Date(Date.parse(`${day}T20:00:00Z`) + 330 * 60000).toISOString().slice(0, 10);
+    assert.equal(view.body.asOf, india);
+    assert.notEqual(india, day);
+    assert.ok(view.body.deadlines.length > 0);
+    for (const row of view.body.deadlines) {
+      assert.equal(row.daysUntil, Math.round((Date.parse(`${row.dueDate}T00:00:00Z`) - Date.parse(`${india}T00:00:00Z`)) / 86400000), row.period);
+    }
+  } finally {
+    api.clock.now = Math.max(saved, api.clock.now - 20 * 3600000) + 1000;
+  }
+});
+
+test('a co-owner the link added is removed when revoked with no access, the one who owned the books stays', async () => {
+  const who = await linkedCompany();
+  const co = { sub: randomUUID(), company: who.company, role: 'owner' };
+  await sessionFor(co);
+  const coPerson = await api.db.query('select id from users where oidc_sub = $1', [co.sub]);
+  const kept = await api.db.query('select link_managed from memberships where user_id = $1 and business_id = $2', [coPerson.rows[0].id, who.businessId]);
+  assert.equal(kept.rows[0].link_managed, true);
+  api.clock.advance(3000);
+  assert.equal((await link('POST', '/v1/link/revoke', fresh(co, { role: 'none' }))).status, 200);
+  const gone = await api.db.query('select 1 from memberships where user_id = $1 and business_id = $2', [coPerson.rows[0].id, who.businessId]);
+  assert.equal(gone.rowCount, 0);
+  api.clock.advance(3000);
+  assert.equal((await link('POST', '/v1/link/revoke', fresh(who, { role: 'none' }))).status, 200);
+  const founder = await api.db.query("select 1 from memberships where business_id = $1 and role = 'owner'", [who.businessId]);
+  assert.equal(founder.rowCount, 1);
+});
+
+test('reconnecting after an unlink gives back the old books to the same owner', async () => {
+  const who = await linkedCompany();
+  const before = await api.db.query('select count(*)::int as n from businesses');
+  assert.equal((await link('DELETE', `/v1/link/companies/${who.company}`, fresh(who))).status, 200);
+  api.clock.advance(2000);
+  const back = await link('PUT', `/v1/link/companies/${who.company}`, fresh(who), { mode: 'create', name: 'Dynamic Labs Pvt Ltd', state: '36', gstin: '36AAACD0000D1ZQ' });
+  assert.equal(back.status, 200, back.text);
+  assert.equal(back.body.businessId, who.businessId);
+  assert.equal(back.body.setupComplete, true);
+  const after = await api.db.query('select count(*)::int as n from businesses');
+  assert.equal(after.rows[0].n, before.rows[0].n);
+  const history = await api.db.query('select 1 from company_link_history where company_id = $1', [who.company]);
+  assert.equal(history.rowCount, 0);
+  const session = await sessionFor(who);
+  assert.equal(session.businessId, who.businessId);
+});
+
+test('reconnecting as someone who does not own the old books starts new books', async () => {
+  const who = await linkedCompany();
+  assert.equal((await link('DELETE', `/v1/link/companies/${who.company}`, fresh(who))).status, 200);
+  api.clock.advance(2000);
+  const stranger = { sub: randomUUID(), company: who.company, role: 'owner' };
+  const made = await link('PUT', `/v1/link/companies/${who.company}`, fresh(stranger), { mode: 'create', name: 'New owner Pvt Ltd', state: '29' });
+  assert.equal(made.status, 200, made.text);
+  assert.notEqual(made.body.businessId, who.businessId);
+});
+
+test('a repeat call saves a new name, state or GSTIN and says what changed', async () => {
+  const who = await linkedCompany();
+  const out = await link('PUT', `/v1/link/companies/${who.company}`, fresh(who), { mode: 'create', name: 'Dynamic Labs Renamed Pvt Ltd', state: '29', gstin: '29AAACD0000D1ZL' });
+  assert.equal(out.status, 200, out.text);
+  assert.equal(out.body.businessId, who.businessId);
+  assert.deepEqual(out.body.updated.sort(), ['gstin', 'name', 'state']);
+  const row = await api.db.query('select name, gstin from businesses where id = $1', [who.businessId]);
+  assert.equal(row.rows[0].name, 'Dynamic Labs Renamed Pvt Ltd');
+  assert.equal(row.rows[0].gstin, '29AAACD0000D1ZL');
+  const same = await link('PUT', `/v1/link/companies/${who.company}`, fresh(who), { mode: 'create', name: 'Dynamic Labs Renamed Pvt Ltd' });
+  assert.equal(same.status, 200, same.text);
+  assert.equal(same.body.updated, undefined);
+  const bad = await link('PUT', `/v1/link/companies/${who.company}`, fresh(who), { mode: 'create', gstin: 'NOT-A-GSTIN' });
+  assert.equal(bad.status, 400, bad.text);
+});

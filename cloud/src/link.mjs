@@ -7,6 +7,8 @@ import { engineRole } from './businesses.mjs';
 import { runTool } from '../../platform/src/tools.mjs';
 import { setDeductor } from '../../platform/src/tds-deduction.mjs';
 import { appendAuditEvent, stateDigest } from '../../platform/src/ca-api.mjs';
+import { parseQuarter } from '../../platform/src/tds-return.mjs';
+import { setOff } from '../../platform/src/gst-setoff.mjs';
 
 export const PASS_AUDIENCE = 'myca-link';
 export const PASS_MAX_SECONDS = 60;
@@ -166,6 +168,37 @@ function amount(value) {
   return Number.isFinite(Number(value)) ? Number(value) : 0;
 }
 
+const HEADS = ['igst', 'cgst', 'sgst'];
+const roundMoney = (value) => Math.round(Number(value || 0) * 100) / 100;
+
+function headTotals(parts) {
+  const sum = Object.fromEntries(HEADS.map((head) => [head, roundMoney(parts.reduce((total, part) => total + amount(part?.[head]), 0))]));
+  return { ...sum, total: roundMoney(HEADS.reduce((total, head) => total + sum[head], 0)) };
+}
+
+function daysBetween(from, to) {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000);
+}
+
+function filesGstr3b(company) {
+  return Boolean(company && String(company.gstin || '').trim() && !company.composition);
+}
+
+async function quarterPayable(read, quarter, asOf) {
+  const months = [];
+  for (const month of quarter.months) months.push(await read('gst_payable', { period: month, payOn: asOf }));
+  if (months.some((month) => !month)) return null;
+  const output = headTotals(months.map((month) => month.output));
+  const credit = headTotals([months[0].broughtForward, ...months.map((month) => month.credit)]);
+  const result = setOff({ output, credit, onDate: `${quarter.months[2]}-28` });
+  if (!result.ok) return null;
+  const reverseCharge = headTotals(months.map((month) => month.reverseCharge));
+  const tcsAvailable = months[0].tcsAvailable || {};
+  const tcsUsed = headTotals([Object.fromEntries(HEADS.map((head) => [head, Math.min(amount(result.cash[head]), amount(tcsAvailable[head]))]))]);
+  const toPay = roundMoney(amount(result.cash.igst) + amount(result.cash.cgst) + amount(result.cash.sgst) - tcsUsed.total + reverseCharge.total);
+  return { period: quarter.label, output, credit, toPay, unreviewed: months.some((month) => month.unreviewed) || !result.attested };
+}
+
 export function createLink({ config, keys = null, googleKeys = null, googleClientIds = [], db, secret, now = () => Date.now(), businesses, runner, consent, take, providerMode, log = () => {} }) {
   if (!config || !config.issuer) return null;
   const problem = linkConfigProblem(config);
@@ -238,7 +271,7 @@ export function createLink({ config, keys = null, googleKeys = null, googleClien
   async function placeMember(q, userId, businessId, role) {
     const found = await q('select role from memberships where user_id = $1 and business_id = $2 for update', [userId, businessId]);
     if (!found.rowCount) {
-      await q('insert into memberships (user_id, business_id, role, link_managed) values ($1, $2, $3, $4)', [userId, businessId, role, role !== 'owner']);
+      await q('insert into memberships (user_id, business_id, role, link_managed) values ($1, $2, $3, true)', [userId, businessId, role]);
       return role;
     }
     const current = found.rows[0].role;
@@ -292,6 +325,39 @@ export function createLink({ config, keys = null, googleKeys = null, googleClien
       const shown = { entityType: answers.entityType, gstScheme: answers.gstScheme, deductsTds: answers.deductsTds, pf: answers.pf, esi: answers.esi };
       await q('update company_links set setup = $2::jsonb, setup_confirmed_at = $3 where business_id = $1', [businessId, JSON.stringify(shown), at()]);
       return { ok: true };
+    });
+  }
+
+  async function applyDetails(businessId, person, body, requestId) {
+    const wanted = {};
+    for (const field of ['name', 'state', 'gstin']) {
+      if (body && body[field] !== undefined) {
+        if (typeof body[field] !== 'string') return { ok: false, error: 'BAD_COMPANY_DETAIL', extra: { field } };
+        wanted[field] = field === 'gstin' ? body[field].trim().toUpperCase() : body[field].trim();
+      }
+    }
+    if (!Object.keys(wanted).length) return { ok: true, updated: [] };
+    const context = { userId: person.id, deviceId: '', requestId };
+    return runner.withBooks(businessId, context, async (session, q) => {
+      const state = session.state;
+      const changed = Object.keys(wanted).filter((field) => String(state.company?.[field] ?? '') !== wanted[field]);
+      if (!changed.length) return { ok: true, updated: [] };
+      const beforeHash = stateDigest(state);
+      const patch = Object.fromEntries(changed.map((field) => [field, wanted[field]]));
+      const set = await runTool(state, 'set_company', patch);
+      if (set.ok === false) return { ok: false, error: set.error || 'INVALID_COMPANY', extra: set.errors ? { errors: set.errors } : {} };
+      appendAuditEvent(state, {
+        actorId: person.id,
+        actorName: person.name || '',
+        clientId: String(state.activeClientId || 'SELF'),
+        action: 'link.details_updated',
+        beforeHash,
+        afterHash: stateDigest(state),
+        metadata: { fields: changed },
+      });
+      session.persist();
+      await q('update businesses set name = $2, gstin = $3 where id = $1', [businessId, String(state.company.name || ''), String(state.company.gstin || '')]);
+      return { ok: true, updated: changed };
     });
   }
 
@@ -361,7 +427,7 @@ export function createLink({ config, keys = null, googleKeys = null, googleClien
         const person = await personFor(q, pass);
         if (mode === 'attach') await placeMember(q, person.id, existing.businessId, 'owner');
         await logAccess(q, existing.businessId, person.id, null, requestId, 'PUT', 'link/relink', 'owner');
-        return { businessId: existing.businessId, person };
+        return { businessId: existing.businessId, person, existing: true };
       }
       let person;
       if (mode === 'attach') {
@@ -369,6 +435,26 @@ export function createLink({ config, keys = null, googleKeys = null, googleClien
         if (!known.rowCount) await q('update users set oidc_issuer = $2, oidc_sub = $3 where id = $1 and oidc_issuer is null', [ownerId, config.issuer, pass.sub]);
       }
       person = await personFor(q, pass);
+      let reused = '';
+      if (mode === 'create') {
+        const old = await q(
+          `select h.business_id from company_link_history h join memberships m on m.business_id = h.business_id and m.user_id = $2 and m.role = 'owner'
+             join businesses b on b.id = h.business_id
+            where h.company_id = $1 and b.deletion_requested_at is null and b.demo = false and b.kind = 'business'
+              and not exists (select 1 from company_links l where l.business_id = h.business_id)`,
+          [companyId, person.id],
+        );
+        if (old.rowCount) reused = old.rows[0].business_id;
+      }
+      if (reused) {
+        businessId = reused;
+        const history = await q('select setup, setup_confirmed_at from company_link_history where company_id = $1', [companyId]);
+        await q('insert into company_links (company_id, business_id, linked_by, linked_at, setup, setup_confirmed_at) values ($1, $2, $3, $4, $5::jsonb, $6)', [companyId, businessId, person.id, at(), JSON.stringify(history.rows[0].setup || {}), history.rows[0].setup_confirmed_at]);
+        await q('delete from company_link_history where company_id = $1', [companyId]);
+        await logAccess(q, businessId, person.id, null, requestId, 'PUT', 'link/reconnect', 'owner');
+        await logAudit(q, businessId, person.id, requestId, 'link.reconnected', { booksReused: true });
+        return { businessId, person, reconnected: true };
+      }
       if (mode === 'create') {
         const created = await businesses.create(
           person.id,
@@ -383,6 +469,7 @@ export function createLink({ config, keys = null, googleKeys = null, googleClien
         if (ownerId !== person.id) await placeMember(q, person.id, businessId, 'owner');
       }
       await q('insert into company_links (company_id, business_id, linked_by, linked_at) values ($1, $2, $3, $4)', [companyId, businessId, person.id, at()]);
+      await q('delete from company_link_history where company_id = $1', [companyId]);
       await logAccess(q, businessId, person.id, null, requestId, 'PUT', `link/${mode}`, 'owner');
       await logAudit(q, businessId, person.id, requestId, `link.${mode}`, { companyLinked: true });
       return { businessId, person };
@@ -390,6 +477,12 @@ export function createLink({ config, keys = null, googleKeys = null, googleClien
       if (err && err.code === '23505') throw refuse(409, 'ALREADY_LINKED');
       throw err;
     });
+    let updated = [];
+    if (out.existing || out.reconnected) {
+      const details = await applyDetails(out.businessId, out.person, body, requestId);
+      if (!details.ok) throw refuse(400, details.error, details.extra || {});
+      updated = details.updated;
+    }
     let setupComplete = false;
     let setupError = '';
     if (setup.answers) {
@@ -400,7 +493,7 @@ export function createLink({ config, keys = null, googleKeys = null, googleClien
       const state = await db.query('select setup_confirmed_at from company_links where company_id = $1', [companyId]);
       setupComplete = Boolean(state.rows[0]?.setup_confirmed_at);
     }
-    return { ok: true, businessId: out.businessId, status: 'linked', setupComplete, ...(setupError ? { setupError } : {}) };
+    return { ok: true, businessId: out.businessId, status: 'linked', setupComplete, ...(updated.length ? { updated } : {}), ...(setupError ? { setupError } : {}) };
   }
 
   async function deleteCompany(authorization, companyId, { requestId }) {
@@ -408,9 +501,14 @@ export function createLink({ config, keys = null, googleKeys = null, googleClien
     if (pass.company !== companyId) throw badPass('COMPANY_MISMATCH');
     return db.tx(async (q) => {
       await q('select pg_advisory_xact_lock(hashtext($1))', [`link-company:${companyId}`]);
-      const found = await q('delete from company_links where company_id = $1 returning business_id', [companyId]);
+      const found = await q('delete from company_links where company_id = $1 returning business_id, setup, setup_confirmed_at', [companyId]);
       if (!found.rowCount) throw refuse(404, 'COMPANY_NOT_LINKED');
       const businessId = found.rows[0].business_id;
+      await q(
+        `insert into company_link_history (company_id, business_id, unlinked_at, setup, setup_confirmed_at) values ($1, $2, $3, $4::jsonb, $5)
+         on conflict (company_id) do update set business_id = excluded.business_id, unlinked_at = excluded.unlinked_at, setup = excluded.setup, setup_confirmed_at = excluded.setup_confirmed_at`,
+        [companyId, businessId, at(), JSON.stringify(found.rows[0].setup || {}), found.rows[0].setup_confirmed_at],
+      );
       const person = await knownPerson(pass);
       await q("delete from memberships where business_id = $1 and link_managed = true and role <> 'owner'", [businessId]);
       await q('delete from link_revocations where business_id = $1', [businessId]);
@@ -429,16 +527,27 @@ export function createLink({ config, keys = null, googleKeys = null, googleClien
           const answer = await books.query(name, args, actor);
           return answer && answer.ok !== false ? answer.data ?? null : null;
         };
+        const asOf = indiaDate(now());
+        const company = books.state?.company || {};
         const summary = await read('business_summary');
         if (!summary) return null;
-        const due = await read('deadlines');
+        const due = await read('deadlines', { asOfDate: asOf });
         const rows = ((due && due.deadlines) || []).filter((row) => row.clientId === 'SELF' && row.level !== 'before_start');
-        const open = rows.filter((row) => row.returnType === 'GSTR-3B' && !CLOSED_LEVELS.has(row.level)).sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)))[0];
-        const period = open ? { period: open.period } : {};
         const forecast = await read('cash_forecast', { days: 30 });
-        const payable = await read('gst_payable', period);
-        const review = payable ? await read('gst_review', { period: payable.period }) : null;
-        const held = ((review && review.steps) || []).find((step) => step.id === 'held');
+        let payable = null;
+        let reviewed = [];
+        if (filesGstr3b(company)) {
+          const open = rows.filter((row) => row.returnType === 'GSTR-3B' && !CLOSED_LEVELS.has(row.level)).sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)))[0];
+          const quarter = open ? parseQuarter(open.period) : null;
+          const months = quarter ? quarter.months : [];
+          if (quarter) payable = await quarterPayable(read, quarter, asOf);
+          else if (open || String(company.gstFrequency || 'monthly').toLowerCase() !== 'quarterly') payable = await read('gst_payable', { ...(open ? { period: open.period } : {}), payOn: asOf });
+          if (payable) {
+            for (const month of quarter ? months : [payable.period]) reviewed.push(await read('gst_review', { period: month }));
+          }
+        }
+        const held = reviewed.reduce((total, review) => total + (((review && review.steps) || []).find((step) => step.id === 'held')?.lines?.length || 0), 0);
+        const review = payable ? { twoBLoaded: reviewed.length > 0 && reviewed.every((item) => item?.twoB?.loaded), approved: reviewed.length > 0 && reviewed.every((item) => item?.approved) } : null;
         return { summary, rows, forecast, payable, review, held };
       });
       if (!out) return { companyId, error: 'BOOKS_UNREADABLE' };
@@ -453,9 +562,9 @@ export function createLink({ config, keys = null, googleKeys = null, googleClien
         receivable: { total: amount(summary.owedToYou?.total), count: amount(summary.owedToYou?.invoices), overdueTotal: amount(summary.owedToYou?.overdue?.total), overdueCount: amount(summary.owedToYou?.overdue?.invoices) },
         payable: { total: amount(summary.owedBySuppliers?.total), count: amount(summary.owedBySuppliers?.bills) },
         gst: payable
-          ? { period: String(payable.period), outputTax: amount(payable.output?.total), inputCredit: amount(payable.credit?.total), toPay: amount(payable.toPay), twoBLoaded: Boolean(review?.twoB?.loaded), approved: Boolean(review?.approved) }
+          ? { period: String(payable.period), outputTax: amount(payable.output?.total), inputCredit: amount(payable.credit?.total), toPay: amount(payable.toPay), twoBLoaded: Boolean(review?.twoBLoaded), approved: Boolean(review?.approved) }
           : null,
-        toSort: held && Array.isArray(held.lines) ? held.lines.length : 0,
+        toSort: held,
         deadlines: rows.map(({ returnType, returnLabel, period, dueDate, daysUntil, level }) => ({ returnType, returnLabel, period, dueDate, daysUntil, level })),
         setupComplete: Boolean(link.setupConfirmedAt),
         unreviewedRules: Boolean(payable?.unreviewed),
