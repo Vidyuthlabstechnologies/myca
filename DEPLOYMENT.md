@@ -462,6 +462,28 @@ The deploy role trusts `token.actions.githubusercontent.com` for
 roles (`iam:PassRole` on those two ARNs only). Both workflows run on GitHub Actions minutes:
 `deploy-cloud` on each merge to `main` that touches the server, `play` on each `v*` tag.
 
+### WhatsApp gateway on Google Cloud (production)
+
+`infra/cloud/whatsapp.tf` builds the unofficial WhatsApp gateway (WAHA Core) when
+`enable_whatsapp_gateway = true` (production only, leave `waha_url` empty). It creates one
+`e2-small` VM in `gateway_zone` with a static IP, a separate session disk with daily snapshots,
+Caddy for https on `<ip>.sslip.io` (no domain needed), no ssh port, and gives the API the address,
+key and webhook secret itself. Cost is roughly 1,000 rupees a month. Staging refuses it.
+
+1. Use a spare WhatsApp number on a phone you keep, never the main or business number (WhatsApp can
+   ban numbers it thinks are automated).
+2. `terraform apply` (with the production variables plus `enable_whatsapp_gateway = true`). The VM
+   needs about two minutes to boot and get its certificate.
+3. Read the dashboard password: `terraform output -raw whatsapp_gateway_dashboard_password_secret`
+   gives the secret id, then `gcloud secrets versions access latest --secret=<id>`. The user name is `myca`.
+4. Open `<whatsapp_gateway_url>/dashboard`, sign in, open session `default`, and scan its QR from
+   WhatsApp on the spare phone: Settings, Linked devices, Link a device.
+5. Sign-in codes over WhatsApp are a separate switch: set `sms_provider = "whatsapp"` only after the
+   chat works.
+
+If the number is unlinked, open the dashboard and scan again. The session survives a VM replacement
+because it is on its own disk.
+
 ### Optional services on AWS (2026-11-10)
 
 `infra/aws` takes these as variables; an empty one leaves that service off and creates no

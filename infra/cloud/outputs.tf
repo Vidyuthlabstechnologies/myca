@@ -50,3 +50,18 @@ output "site_url" {
   description = "Public address of the site, privacy policy (/privacy) and account deletion page (/delete-account)."
   value       = one(google_cloud_run_v2_service.site[*].uri)
 }
+
+output "whatsapp_gateway_url" {
+  description = "Address of the WhatsApp gateway (empty while it is off). Open <this>/dashboard to scan the QR."
+  value       = local.waha_base_url
+}
+
+output "whatsapp_gateway_dashboard_user" {
+  description = "Dashboard user name of the gateway built by enable_whatsapp_gateway."
+  value       = local.gateway_on ? "myca" : ""
+}
+
+output "whatsapp_gateway_dashboard_password_secret" {
+  description = "Secret Manager id holding the gateway dashboard password. Read it with: gcloud secrets versions access latest --secret=<this>"
+  value       = local.gateway_on ? google_secret_manager_secret.waha_dashboard[0].secret_id : ""
+}
