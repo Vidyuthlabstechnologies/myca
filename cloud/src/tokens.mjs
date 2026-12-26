@@ -16,9 +16,10 @@ function mac(secret, body) {
   return createHmac('sha256', secret).update(`${PREFIX}.${body}`).digest();
 }
 
-export function signAccessToken({ userId, deviceId }, secret, now = Date.now()) {
+export function signAccessToken({ userId, deviceId, businessId = '' }, secret, now = Date.now()) {
   const issued = Math.floor(now / 1000);
-  const body = Buffer.from(JSON.stringify({ sub: userId, dev: deviceId, iat: issued, exp: issued + ACCESS_TTL_SECONDS })).toString('base64url');
+  const claims = { sub: userId, dev: deviceId, ...(businessId ? { biz: businessId } : {}), iat: issued, exp: issued + ACCESS_TTL_SECONDS };
+  const body = Buffer.from(JSON.stringify(claims)).toString('base64url');
   return `${PREFIX}.${body}.${mac(assertSecret(secret), body).toString('base64url')}`;
 }
 
@@ -37,8 +38,9 @@ export function verifyAccessToken(token, secret, now = Date.now()) {
   if (typeof claims?.sub !== 'string' || typeof claims?.dev !== 'string' || !Number.isFinite(claims?.exp)) {
     return { ok: false, error: 'MALFORMED_TOKEN' };
   }
+  if (claims.biz !== undefined && typeof claims.biz !== 'string') return { ok: false, error: 'MALFORMED_TOKEN' };
   if (claims.exp * 1000 <= now) return { ok: false, error: 'TOKEN_EXPIRED' };
-  return { ok: true, userId: claims.sub, deviceId: claims.dev, expiresAt: claims.exp * 1000 };
+  return { ok: true, userId: claims.sub, deviceId: claims.dev, businessId: claims.biz || '', issuedAt: Number.isFinite(claims.iat) ? claims.iat : 0, expiresAt: claims.exp * 1000 };
 }
 
 export function newRefreshToken() {

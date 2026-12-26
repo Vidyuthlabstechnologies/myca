@@ -48,7 +48,7 @@ export const MAX_OWNED_BUSINESSES = 10;
 
 export function createBusinesses({ db, now = () => Date.now(), booksKey = '', maxOwned = MAX_OWNED_BUSINESSES }) {
   return {
-    async create(userId, { name, gstin = '', state = '', country = '', address = '', city = '', pin = '', kind = '', composition = false, businessType = '' } = {}, { demo = false, unlimited = false } = {}) {
+    async create(userId, { name, gstin = '', state = '', country = '', address = '', city = '', pin = '', kind = '', composition = false, businessType = '' } = {}, { demo = false, unlimited = false, tx = null, onCreated = null } = {}) {
       if (demo) {
         name = DEMO_NAME;
         gstin = DEMO_GSTIN;
@@ -65,10 +65,10 @@ export function createBusinesses({ db, now = () => Date.now(), booksKey = '', ma
       if (composition !== false && composition !== true) return fail('BAD_COMPOSITION', { hint: 'true or false' });
       const opening = await openingBooks({ name: String(name ?? ''), gstin: String(gstin ?? ''), state: String(state ?? ''), country: String(country ?? ''), address: String(address ?? ''), city: String(city ?? ''), pin: String(pin ?? ''), entityType: String(kind ?? '').trim().toLowerCase(), composition }, new Date(now()));
       if (!opening.ok) return opening;
-      return db.tx(async (q) => {
+      const run = async (q) => {
         if (!unlimited) {
           await q('select pg_advisory_xact_lock(hashtext($1))', [`owned-businesses:${userId}`]);
-          const owned = await q("select count(*)::int as n from memberships m join businesses b on b.id = m.business_id where m.user_id = $1 and m.role = 'owner' and b.deletion_requested_at is null", [userId]);
+          const owned = await q("select count(*)::int as n from memberships m join businesses b on b.id = m.business_id where m.user_id = $1 and m.role = 'owner' and b.deletion_requested_at is null and not exists (select 1 from company_links l where l.business_id = b.id)", [userId]);
           if (owned.rows[0].n >= maxOwned) return { ok: false, error: 'BUSINESS_LIMIT', max: maxOwned };
         }
         const business = await q('insert into businesses (name, gstin, created_by, created_at, demo, kind, business_type) values ($1, $2, $3, $4, $5, $6, $7) returning id', [
@@ -90,8 +90,11 @@ export function createBusinesses({ db, now = () => Date.now(), booksKey = '', ma
             [id, userId, JSON.stringify({ source: 'POST /v1/businesses demo', why: 'A fictional business for trying the app; it cannot use live providers and is purged when unused.' })],
           );
         }
-        return { ok: true, business: { id, name: opening.company.name, gstin: opening.company.gstin, country: opening.company.country || 'IN', kind: opening.company.entityType === 'household' ? 'household' : 'business', role: 'owner', demo: Boolean(demo) } };
-      });
+        const made = { ok: true, business: { id, name: opening.company.name, gstin: opening.company.gstin, country: opening.company.country || 'IN', kind: opening.company.entityType === 'household' ? 'household' : 'business', role: 'owner', demo: Boolean(demo) } };
+        if (onCreated) await onCreated(q, made.business);
+        return made;
+      };
+      return tx ? run(tx) : db.tx(run);
     },
 
     async setType(businessId, businessType) {

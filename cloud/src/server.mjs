@@ -5,6 +5,7 @@ import { createConsoleSender } from './auth.mjs';
 import { createDb, migrate } from './db.mjs';
 import { clientIdsFrom } from './google.mjs';
 import { oidcConfigFromEnv } from './oidc.mjs';
+import { linkConfigFromEnv, linkConfigProblem } from './link.mjs';
 import { appleClientIdsFromEnv } from './apple.mjs';
 import { createDocumentVault, documentVaultConfigFromEnv } from './document-vault.mjs';
 import { connectorKeyFromEnv } from './connectors.mjs';
@@ -76,6 +77,8 @@ const tlsProblem = databaseTlsProblem();
 if (tlsProblem) throw new Error(tlsProblem);
 const hopsProblem = proxyHopsProblem();
 if (hopsProblem) throw new Error(hopsProblem);
+const linkProblem = linkConfigProblem(linkConfigFromEnv(process.env));
+if (linkProblem) throw new Error(linkProblem);
 const billingProblem = billingConfigProblem(process.env);
 if (billingProblem) throw new Error(billingProblem);
 const db = createDb(required('MYCA_DATABASE_URL'), { statementTimeoutMs: STATEMENT_TIMEOUT_MS, lockTimeoutMs: LOCK_TIMEOUT_MS, idleInTransactionMs: IDLE_IN_TRANSACTION_MS, onError: (err) => log({ db: 'idle connection lost', error: String(err && err.message ? err.message : err) }) });
@@ -92,6 +95,7 @@ const handler = createApi({
   otpSender: otpSender(),
   googleClientIds: clientIdsFrom(process.env.MYCA_GOOGLE_CLIENT_IDS),
   oidc: oidcConfigFromEnv(process.env),
+  link: linkConfigFromEnv(process.env),
   appleClientIds: appleClientIdsFromEnv(process.env),
   documentVault: createDocumentVault({ ...documentVaultConfigFromEnv(process.env), log }),
   connectorKey: connectorKeyFromEnv(process.env),
