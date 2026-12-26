@@ -311,3 +311,126 @@ test('a person who is not an agent keeps the chat as before', async () => {
   const out = await call(who, owner, 'POST', 'ask', { message: 'hello' });
   assert.notEqual(out.status, 403, out.text);
 });
+
+const BANK = 'Date,Narration,Withdrawal,Deposit,Balance\n01-08-2026,UPI rent,100,,900\n02-08-2026,NEFT sale,,500,1400\n';
+const invoiceCount = async (who, user) => {
+  const rows = await call(who, user, 'POST', 'query', { name: 'list_invoices', args: {} });
+  return (rows.body.data.invoices || rows.body.data).length;
+};
+
+test('one draft previewed by two people posts once, and the second confirm is refused', async () => {
+  const who = await company();
+  const owner = await person(who);
+  const ca = await person(who, 'accountant');
+  const made = await call(who, owner, 'POST', 'drafts', { name: 'create_invoice', args: sale() });
+  const id = made.body.draft.id;
+  const a = await call(who, owner, 'POST', `drafts/${id}/preview`, {});
+  const b = await call(who, ca, 'POST', `drafts/${id}/preview`, {});
+  assert.equal(a.status, 200, a.text);
+  assert.equal(b.status, 200, b.text);
+  const first = await call(who, owner, 'POST', 'confirm', { token: a.body.preview.token });
+  assert.equal(first.body.posted, true, first.text);
+  const second = await call(who, ca, 'POST', 'confirm', { token: b.body.preview.token });
+  assert.equal(second.status, 409, second.text);
+  assert.equal(second.body.error, 'DRAFT_NOT_OPEN');
+  assert.equal(await invoiceCount(who, owner), 1);
+  const done = await call(who, owner, 'GET', 'drafts?state=posted');
+  assert.equal(done.body.drafts.length, 1);
+});
+
+test('a draft dropped after it was previewed can no longer be posted', async () => {
+  const who = await company();
+  const owner = await person(who);
+  const ca = await person(who, 'accountant');
+  const made = await call(who, owner, 'POST', 'drafts', { name: 'create_invoice', args: sale() });
+  const id = made.body.draft.id;
+  const previewed = await call(who, ca, 'POST', `drafts/${id}/preview`, {});
+  const dropped = await call(who, owner, 'DELETE', `drafts/${id}`, { reason: 'wrong customer' });
+  assert.equal(dropped.status, 200, dropped.text);
+  const out = await call(who, ca, 'POST', 'confirm', { token: previewed.body.preview.token });
+  assert.equal(out.status, 409, out.text);
+  assert.equal(out.body.error, 'DRAFT_NOT_OPEN');
+  assert.equal(await invoiceCount(who, owner), 0);
+});
+
+test('a statement waiting for one person still has its file when another person previews', async () => {
+  const who = await company();
+  const owner = await person(who);
+  const ca = await person(who, 'accountant');
+  const upload = await call(who, owner, 'POST', 'uploads', { name: 'bank.csv', content: BANK });
+  assert.equal(upload.status, 200, upload.text);
+  const held = await call(who, owner, 'POST', 'propose', { name: 'import_bank', args: { documentSha256: upload.body.sha256, type: 'csv' } });
+  assert.equal(held.body.awaitingConfirmation, true, held.text);
+  const other = await call(who, ca, 'POST', 'propose', { name: 'create_invoice', args: sale() });
+  assert.equal(other.status, 200, other.text);
+  const posted = await call(who, owner, 'POST', 'confirm', { token: held.body.preview.token });
+  assert.equal(posted.body.posted, true, posted.text);
+  assert.notEqual(posted.body.error, 'DOCUMENT_BYTES_MISSING');
+});
+
+test('a new import draft shows no false blocker, and previews and posts later', async () => {
+  const who = await company();
+  const owner = await person(who);
+  const upload = await call(who, owner, 'POST', 'uploads', { name: 'bank.csv', content: BANK });
+  const made = await call(who, owner, 'POST', 'drafts', { name: 'import_bank', args: { documentSha256: upload.body.sha256, type: 'csv' } });
+  assert.equal(made.status, 200, made.text);
+  assert.deepEqual(made.body.draft.blockers, [], made.text);
+  const previewed = await call(who, owner, 'POST', `drafts/${made.body.draft.id}/preview`, {});
+  assert.equal(previewed.body.awaitingConfirmation, true, previewed.text);
+  const posted = await call(who, owner, 'POST', 'confirm', { token: previewed.body.preview.token });
+  assert.equal(posted.body.posted, true, posted.text);
+});
+
+test('staff cannot read or find drafts for work they cannot see', async () => {
+  const who = await company();
+  const owner = await person(who);
+  const staff = await person(who, 'staff');
+  const ca = await person(who, 'accountant');
+  const hired = await call(who, owner, 'POST', 'drafts', { name: 'change_salary', args: { employeeId: 'E-001', salary: 90000 } });
+  assert.equal(hired.status, 200, hired.text);
+  const plain = await call(who, owner, 'POST', 'drafts', { name: 'create_invoice', args: sale() });
+  for (const reader of [staff, ca]) {
+    const listed = await call(who, reader, 'GET', 'drafts?state=open');
+    assert.equal(listed.status, 200, listed.text);
+    assert.deepEqual(listed.body.drafts.map((draft) => draft.id), [plain.body.draft.id]);
+    assert.equal(listed.text.includes('90000'), false);
+    const byId = await call(who, reader, 'POST', `drafts/${hired.body.draft.id}/preview`, {});
+    assert.equal(byId.status, 404, byId.text);
+    const dropped = await call(who, reader, 'DELETE', `drafts/${hired.body.draft.id}`, { reason: 'x' });
+    assert.equal(dropped.status, 404, dropped.text);
+  }
+  const mine = await call(who, owner, 'GET', 'drafts?state=open');
+  assert.equal(mine.body.drafts.length, 2);
+});
+
+test('a document just uploaded can be attached to a bill', async () => {
+  const who = await company();
+  const owner = await person(who);
+  const bill = await call(who, owner, 'POST', 'propose', { name: 'create_purchase', args: { supplierInvoiceNo: 'S-9', date: today(), partyName: 'Vendor One', partyGstin: '', lines: [{ description: 'Goods', qty: 1, rate: 500, gstRate: 18 }] } });
+  assert.equal(bill.status, 200, bill.text);
+  const done = await call(who, owner, 'POST', 'confirm', { token: bill.body.preview.token });
+  assert.equal(done.body.posted, true, done.text);
+  const billId = done.body.tools[0].result.invoice.id;
+  assert.ok(billId, done.text);
+  const upload = await call(who, owner, 'POST', 'uploads', { name: 'bill.csv', content: 'bill photo bytes' });
+  const held = await call(who, owner, 'POST', 'propose', { name: 'attach_document', args: { documentSha256: upload.body.sha256, id: billId } });
+  assert.equal(held.status, 200, held.text);
+  assert.equal(held.body.awaitingConfirmation, true, held.text);
+  const kept = await call(who, owner, 'POST', 'confirm', { token: held.body.preview.token });
+  assert.equal(kept.body.posted, true, kept.text);
+});
+
+test('the firm overview says how many things need a person, with counts only', async () => {
+  const who = await company();
+  const owner = await person(who);
+  await call(who, owner, 'POST', 'drafts', { name: 'create_invoice', args: sale() });
+  await call(who, owner, 'POST', 'drafts', { name: 'create_invoice', args: sale() });
+  const out = await linkCall('POST', '/v1/link/overview', pass({ sub: owner.sub, company: undefined, role: undefined, companies: [{ id: who.company, role: 'owner' }] }));
+  assert.equal(out.status, 200, out.text);
+  const need = out.body.overviews[0].needsYou;
+  assert.deepEqual(Object.keys(need).sort(), ['drafts', 'exceptions', 'oldestAt', 'remindersDue']);
+  assert.equal(need.drafts, 2);
+  assert.ok(Number.isInteger(need.exceptions) && Number.isInteger(need.remindersDue));
+  assert.match(need.oldestAt, /^\d{4}-\d{2}-\d{2}T/);
+  assert.equal(JSON.stringify(need).includes('Kiran'), false);
+});

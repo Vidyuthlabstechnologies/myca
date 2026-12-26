@@ -25,6 +25,8 @@ function referencedHashes(state) {
   for (const book of books) {
     for (const attachment of Object.values(book?.attachments || {})) note(attachment?.sha256);
     note(book?.pendingChatAction?.args?.documentSha256);
+    for (const held of Object.values(book?.pendingParked || {})) note(held?.args?.documentSha256);
+    for (const draft of book?.drafts || []) if (draft?.state === 'open') note(draft?.args?.documentSha256);
     for (const reminder of book?.reminders || []) note(reminder?.documentSha256);
   }
   return [...hashes];

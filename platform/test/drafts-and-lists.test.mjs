@@ -6,6 +6,7 @@ import { seatPending, openPending } from '../src/chat-confirm.mjs';
 import { createDraft, listDrafts, dropDraft, markDraftPosted, notePreview, findDraft, MAX_OPEN_DRAFTS } from '../src/drafts.mjs';
 import { listBills, listParties } from '../src/paged-lists.mjs';
 import { TOOLS } from '../src/tools.mjs';
+import { previewOf } from '../src/chat-confirm.mjs';
 
 const SALE = { date: '2026-08-01', partyName: 'Apna Retail', partyGstin: '', lines: [{ description: 'Fabric', qty: 1, rate: 1000, gstRate: 5 }] };
 const NOW = '2026-12-26T10:00:00.000Z';
@@ -54,8 +55,9 @@ test('drafts: open limit, same key returns the first, drop needs a reason, poste
   assert.equal(createDraft(state, { name: 'create_invoice', args: {}, sources: [{ kind: 'upload', sha256: 'zz', label: '' }] }, ann, NOW).error, 'BAD_SOURCES');
   assert.equal(dropDraft(state, made.draft.id, '', ann, NOW).error, 'REASON_REQUIRED');
   notePreview(made.draft, { preview: { token: 'tok-1', summary: 's', blockers: [] } }, ann, NOW);
-  assert.equal(markDraftPosted(state, 'other', ann, NOW), null);
-  assert.equal(markDraftPosted(state, 'tok-1', ann, NOW).state, 'posted');
+  assert.equal(markDraftPosted(state, 'drf_missing', ann, NOW), null);
+  assert.equal(markDraftPosted(state, made.draft.id, ann, NOW).state, 'posted');
+  assert.equal(markDraftPosted(state, made.draft.id, ann, NOW), null);
   assert.equal(dropDraft(state, made.draft.id, 'late', ann, NOW).error, 'DRAFT_NOT_OPEN');
   for (let index = 0; index < MAX_OPEN_DRAFTS; index += 1) assert.equal(createDraft(state, { name: 'create_invoice', args: SALE }, ann, new Date(Date.parse(NOW) + index).toISOString()).ok, true);
   assert.equal(createDraft(state, { name: 'create_invoice', args: SALE }, ann, NOW).error, 'DRAFTS_FULL');
@@ -107,4 +109,21 @@ test('the two new reads are query tools with strict arguments', () => {
     const tool = TOOLS.find((item) => item.name === name);
     assert.ok(tool, name);
   }
+});
+
+test('an exception read in one request can be decided in the next, which starts with an empty saved queue', () => {
+  const run = (state, name, args) => TOOLS.find((tool) => tool.name === name).run(state, args);
+  const state = createState();
+  state.company.gstin = '36AAACD0000D1ZQ';
+  createInvoice(state, { id: 'INV-1', date: '2026-01-05', partyName: 'A', partyGstin: '', lines: [{ description: 'x', qty: 1, rate: 1000, gstRate: 18 }] });
+  const read = run(state, 'exceptions', {});
+  const id = read.data.exceptions[0].id;
+  state.exceptions = [];
+  state.exceptionSeq = 0;
+  assert.deepEqual(previewOf(state, 'exception_decide', { id, decision: 'waive', note: 'seen' }).blockers, []);
+  state.exceptions = [];
+  state.exceptionSeq = 0;
+  const decided = run(state, 'exception_decide', { id, decision: 'waive', note: 'seen' });
+  assert.equal(decided.ok, true, JSON.stringify(decided));
+  assert.equal(decided.data.exception.status, 'waived');
 });

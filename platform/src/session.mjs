@@ -17,7 +17,7 @@ import { approvalStatus } from './approvals.mjs';
 import { bookView } from './book-view.mjs';
 import { liveCallsEnabled, mockModeEnabled, providerEnvironment } from './runtime-config.mjs';
 import { seatPending } from './chat-confirm.mjs';
-import { createDraft, listDrafts, findDraft, dropDraft, notePreview, markDraftPosted, draftView } from './drafts.mjs';
+import { createDraft, listDrafts, findDraft, dropDraft, notePreview, draftView } from './drafts.mjs';
 import { findUser, verifyUserPin, listUsers, withoutPin, pinRecords, applyPinRecords, changePin } from './identity.mjs';
 
 function hydrateAttachments(book, documents) {
@@ -284,6 +284,17 @@ export function openSession(target = defaultDataPath(), { seed = false } = {}) {
             details: (out.tools || []).map((tool) => auditDetails(tool.name, tool.result)),
           },
         });
+        if (out.draftId) {
+          appendAuditEvent(state, {
+            actorId: actor?.userId || 'renderer',
+            actorName: actor?.name || '',
+            clientId: String(state.activeClientId || 'SELF'),
+            action: 'draft.posted',
+            beforeHash,
+            afterHash: stateDigest(state),
+            metadata: { draftId: out.draftId },
+          });
+        }
         saveBooks();
         return out;
       });
@@ -335,6 +346,7 @@ export function openSession(target = defaultDataPath(), { seed = false } = {}) {
         if (!draft) return { ok: false, error: 'DRAFT_NOT_FOUND' };
         if (draft.state !== 'open') return { ok: false, error: 'DRAFT_NOT_OPEN', state: draft.state };
         const out = propose(view, draft.name, args || draft.args);
+        if (out.preview && view.pendingChatAction) view.pendingChatAction.draftId = draft.id;
         notePreview(draft, out, actor, new Date().toISOString());
         appendAuditEvent(state, {
           actorId: actor?.userId || 'renderer',
@@ -367,26 +379,6 @@ export function openSession(target = defaultDataPath(), { seed = false } = {}) {
         });
         saveBooks();
         return { ok: true, draft: draftView(dropped.draft) };
-      });
-    },
-    draftPosted(token, options) {
-      return exclusive(async () => {
-        const actor = actorOf(options);
-        const beforeHash = stateDigest(state);
-        const view = toolState(state, trustedActor(options));
-        const draft = markDraftPosted(view, token, actor, new Date().toISOString());
-        if (!draft) return { ok: true, marked: false };
-        appendAuditEvent(state, {
-          actorId: actor?.userId || 'renderer',
-          actorName: actor?.name || '',
-          clientId: String(state.activeClientId || 'SELF'),
-          action: 'draft.posted',
-          beforeHash,
-          afterHash: stateDigest(state),
-          metadata: { draftId: draft.id, tool: draft.name },
-        });
-        saveBooks();
-        return { ok: true, marked: true, draft: draftView(draft) };
       });
     },
     discard(options) {

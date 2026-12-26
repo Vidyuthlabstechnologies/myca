@@ -527,6 +527,21 @@ export function createLink({ config, keys = null, googleKeys = null, googleClien
     });
   }
 
+  async function needsYouOf(books, read, actor, asOf) {
+    const drafts = await books.draftList({ state: 'open', limit: 200 }, actor);
+    const open = drafts && drafts.ok ? drafts.drafts : [];
+    const exceptions = await read('exceptions', { asOfDate: asOf });
+    const raised = (exceptions && exceptions.exceptions) || [];
+    const reminders = await read('list_reminders', { today: asOf });
+    const due = ((reminders && reminders.reminders) || []).filter((item) => item.state === 'overdue' || item.state === 'today');
+    const stamps = [
+      ...open.map((draft) => String(draft.createdAt || '')),
+      ...raised.map((row) => String(row.raisedAt || '')),
+      ...due.map((item) => (item.due ? `${item.due}T00:00:00.000Z` : '')),
+    ].filter(Boolean).sort();
+    return { drafts: open.length, exceptions: raised.length, remindersDue: due.length, oldestAt: stamps[0] || null };
+  }
+
   async function overviewOf(companyId, link, role, person, requestId) {
     const context = { userId: person.id, deviceId: '', requestId };
     const actor = { actor: { userId: person.id, role: engineRole(role), name: person.name || person.id } };
@@ -557,10 +572,11 @@ export function createLink({ config, keys = null, googleKeys = null, googleClien
         }
         const held = reviewed.reduce((total, review) => total + (((review && review.steps) || []).find((step) => step.id === 'held')?.lines?.length || 0), 0);
         const review = payable ? { twoBLoaded: reviewed.length > 0 && reviewed.every((item) => item?.twoB?.loaded), approved: reviewed.length > 0 && reviewed.every((item) => item?.approved) } : null;
-        return { summary, rows, forecast, payable, review, held };
+        const needs = await needsYouOf(books, read, actor, asOf);
+        return { summary, rows, forecast, payable, review, held, needs };
       });
       if (!out) return { companyId, error: 'BOOKS_UNREADABLE' };
-      const { summary, rows, forecast, payable, review, held } = out;
+      const { summary, rows, forecast, payable, review, held, needs } = out;
       const result = {
         companyId,
         businessId: link.businessId,
@@ -574,6 +590,7 @@ export function createLink({ config, keys = null, googleKeys = null, googleClien
           ? { period: String(payable.period), outputTax: amount(payable.output?.total), inputCredit: amount(payable.credit?.total), toPay: amount(payable.toPay), twoBLoaded: Boolean(review?.twoBLoaded), approved: Boolean(review?.approved) }
           : null,
         toSort: held,
+        needsYou: needs,
         deadlines: rows.map(({ returnType, returnLabel, period, dueDate, daysUntil, level }) => ({ returnType, returnLabel, period, dueDate, daysUntil, level })),
         setupComplete: Boolean(link.setupConfirmedAt),
         unreviewedRules: Boolean(payable?.unreviewed),

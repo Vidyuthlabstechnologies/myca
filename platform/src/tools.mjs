@@ -152,7 +152,7 @@ import { runSandboxOperation } from './sandbox-adapter.mjs';
 import { QUICKO_TOOLS } from './quicko-tools.mjs';
 import { requestApproval, decideApproval, approvalStatus, normalizeActor } from './approvals.mjs';
 import { normalizeClientId, getBook } from './books.mjs';
-import { refreshExceptions, listExceptions, summarise, decideException } from './exceptions.mjs';
+import { refreshExceptions, listExceptions, summarise, decideException, setExceptionRefresher } from './exceptions.mjs';
 import { appendAuditEvent } from './ca-api.mjs';
 import { liveCallsEnabled, mockModeEnabled } from './runtime-config.mjs';
 import { seedDemo } from './store.mjs';
@@ -196,6 +196,21 @@ function reconcileFor(state, asOfDate) {
 function activeClientId(state) {
   return normalizeClientId(state.activeClientId);
 }
+
+function refreshClientExceptions(state, asOfDate, deadlines, clientId) {
+  const reconcile = state.files.gstr2b ? reconcileFor(state, asOfDate) : null;
+  const refreshed = refreshExceptions(state, { deadlines, reconcile }, { asOfDate, clientId });
+  return { refreshed, reconcile };
+}
+
+function refreshOwnExceptions(state) {
+  const asOfDate = localToday();
+  const clientId = String(state.activeClientId || 'SELF');
+  const mine = (deadlineRun(state, { asOfDate }).deadlines || []).filter((row) => row.clientId === clientId);
+  refreshClientExceptions(state, asOfDate, mine, clientId);
+}
+
+setExceptionRefresher(refreshOwnExceptions);
 
 export const TOOLS = [
   {
@@ -3578,10 +3593,7 @@ export const TOOLS = [
         return ok({ asOfDate, scope: 'firm', summary: summarise(rows), exceptions: rows });
       }
       const clientId = String(state.activeClientId || 'SELF');
-      const reconcile = state.files.gstr2b
-        ? reconcileFor(state, asOfDate)
-        : null;
-      const refreshed = refreshExceptions(state, { deadlines: byClient.get(clientId) || [], reconcile }, { asOfDate, clientId });
+      const { refreshed, reconcile } = refreshClientExceptions(state, asOfDate, byClient.get(clientId) || [], clientId);
       const rows = listExceptions(state, filter);
       return ok({ asOfDate, scope: 'client', clientId, refreshed, reconciled: Boolean(reconcile), summary: summarise(rows), exceptions: rows });
     },
@@ -3593,6 +3605,7 @@ export const TOOLS = [
     args: ['id', 'decision', 'note', 'owner'],
     run: (state, args = {}) => {
       const root = state.__root || state;
+      refreshOwnExceptions(state);
       const out = decideException(root, state, { ...args, clientId: String(state.activeClientId || 'SELF'), actorId: args.actorId || 'ca' });
       return out.ok ? ok(out) : fail(out.error);
     },

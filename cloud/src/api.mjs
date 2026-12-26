@@ -567,6 +567,8 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
     return membership.role;
   }
 
+  const heldFile = (given) => (given && typeof given.documentSha256 === 'string' ? [given.documentSha256] : []);
+
   async function proposeFor({ businessId, name, args, user, role, req, context, actor, draftId = '' }) {
     const run = (session, given) => (draftId ? session.draftPreview(draftId, given, actor) : session.propose(name, given, actor));
     if (isImport(name)) {
@@ -582,7 +584,7 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
     if (!PROPOSABLE.has(name)) throw httpError(400, 'NOT_PROPOSABLE', { tool: name });
     if (role === 'staff' && OWNER_OR_CA_TOOLS.has(name)) throw httpError(403, 'OWNER_OR_CA_ONLY', { tool: name, hint: 'The owner or the accountant changes this setting.' });
     const proposed = ENGINE_ADDRESS_TOOLS.includes(name) ? withServerDeviceFacts(args, clientAddress(req)) : name === 'sign_us_return' ? withRequestAddress(args, clientAddress(req)) : name === US_FILE_TOOL ? { ...args, partnerScope: businessId, shareTins: await usConsents.valid(user.userId, PARTNER_TINS) } : args;
-    return withBooks(businessId, context, (session) => run(session, proposed));
+    return withBooks(businessId, context, (session) => run(session, proposed), { hashes: heldFile(proposed) });
   }
 
   async function draftsRoute({ method, parts, url, req, businessId, user, role, context, actor }) {
@@ -603,7 +605,7 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
       if (!PROPOSABLE.has(name) && !isImport(name)) throw httpError(400, 'NOT_PROPOSABLE', { tool: name });
       if (role === 'staff' && OWNER_OR_CA_TOOLS.has(name)) throw httpError(403, 'OWNER_OR_CA_ONLY', { tool: name, hint: 'The owner or the accountant changes this setting.' });
       if (isImport(name) && (IMPORT_CONTENT_ARG[name] in args || typeof args.documentSha256 !== 'string')) throw httpError(400, 'IMPORT_NEEDS_UPLOAD');
-      const out = await withBooks(businessId, context, (session) => session.draftCreate({ name, args, sources: body.sources, note: body.note, key: body.key }, actor));
+      const out = await withBooks(businessId, context, (session) => session.draftCreate({ name, args, sources: body.sources, note: body.note, key: body.key }, actor), { hashes: heldFile(args) });
       if (!out.ok) throw httpError(out.error === 'DRAFTS_FULL' ? 409 : 400, out.error, out);
       return out.existing ? { ok: true, draft: out.draft, existing: true } : { ok: true, draft: out.draft };
     }
@@ -1283,24 +1285,24 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
           if (session.state.pendingChatAction?.name === US_FILE_TOOL) return asUsFiling(session, businessId, user.userId, () => session.confirm(body.token, actor));
           return asEngineProviderCall(session, user.userId, clientAddress(req), () => session.confirm(body.token, actor));
         };
-        const confirmIn = async (session) => {
-          const out = await confirmCore(session);
-          if (token && out && typeof out === 'object' && out.posted === true && out.replayed !== true) await session.draftPosted(token, actor);
+        const confirmIn = confirmCore;
+        const settled = (out) => {
+          if (out && out.error === 'DRAFT_NOT_OPEN') throw httpError(409, 'DRAFT_NOT_OPEN', { state: out.state, hint: 'That draft was already posted or dropped, so nothing was posted.' });
           return out;
         };
         // An ordinary confirm takes the books lock exactly as it always did. If, once it has the
         // books, it finds a provider tool waiting, it steps aside before calling out and does the
         // same work where no lock or transaction is held while the government answers.
         try {
-          return await withBooks(businessId, context, async (session) => {
+          return settled(await withBooks(businessId, context, async (session) => {
             const waiting = session.state.pendingChatAction?.name;
             if (token && (ENGINE_PROVIDER_TOOLS.includes(waiting) || waiting === US_FILE_TOOL)) throw new ProviderPath();
             return confirmIn(session);
-          });
+          }));
         } catch (err) {
           if (!(err instanceof ProviderPath)) throw err;
         }
-        return withProviderBooks(businessId, context, confirmIn, { key: `confirm:${token}`, replayMs: JOURNAL_KEEP_MS });
+        return settled(await withProviderBooks(businessId, context, confirmIn, { key: `confirm:${token}`, replayMs: JOURNAL_KEEP_MS }));
       }
       if (action === 'discard') return withBooks(businessId, context, (session) => session.discard(actor));
       if (action === 'query') {

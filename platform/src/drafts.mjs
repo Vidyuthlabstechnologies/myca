@@ -1,11 +1,18 @@
 import { randomBytes } from 'node:crypto';
 import { previewOf } from './chat-confirm.mjs';
+import { resolveImportContent } from './import-documents.mjs';
+import { salaryPrivate } from './employees.mjs';
 
 export const MAX_OPEN_DRAFTS = 200;
 export const MAX_CLOSED_DRAFTS = 500;
 const MAX_ARGS_BYTES = 60000;
 const MAX_SOURCES = 10;
 const STATES = ['open', 'posted', 'dropped'];
+const SALARY_TOOLS = new Set(['change_salary', 'add_employee', 'set_payroll_adjustment', 'approve_payroll', 'record_salary_payment', 'set_employee_bank', 'import_payroll_summary', 'import_payroll_tax_forms', 'end_employment']);
+
+function visible(state, draft) {
+  return !(SALARY_TOOLS.has(draft.name) && salaryPrivate(state));
+}
 
 function fail(error, extra = {}) {
   return { ok: false, error, ...extra };
@@ -71,13 +78,14 @@ export function createDraft(state, input = {}, by, nowIso = new Date().toISOStri
   const all = draftsOf(state);
   if (key) {
     const earlier = all.find((draft) => draft.key === key);
-    if (earlier) return { ok: true, draft: earlier, existing: true };
+    if (earlier) return visible(state, earlier) ? { ok: true, draft: earlier, existing: true } : fail('DRAFT_NOT_FOUND');
   }
   if (all.filter((draft) => draft.state === 'open').length >= MAX_OPEN_DRAFTS) return fail('DRAFTS_FULL', { max: MAX_OPEN_DRAFTS, hint: 'Post or drop some drafts first.' });
   if (JSON.stringify(args).length > MAX_ARGS_BYTES) return fail('DRAFT_TOO_LARGE');
   const sources = sourcesOf(input.sources);
   if (!sources.ok) return sources;
-  const preview = previewOf(state, name, args);
+  const resolved = resolveImportContent(state, name, args);
+  const preview = resolved.ok ? previewOf(state, name, resolved.args) : { summary: '', blockers: [`I could not read that file (${resolved.error}).`] };
   const draft = {
     id: `drf_${randomBytes(8).toString('hex')}`,
     state: 'open',
@@ -100,15 +108,20 @@ export function createDraft(state, input = {}, by, nowIso = new Date().toISOStri
   return { ok: true, draft };
 }
 
-export function findDraft(state, id) {
+export function rawDraft(state, id) {
   return draftsOf(state).find((draft) => draft.id === String(id || '')) || null;
+}
+
+export function findDraft(state, id) {
+  const found = draftsOf(state).find((draft) => draft.id === String(id || ''));
+  return found && visible(state, found) ? found : null;
 }
 
 export function listDrafts(state, { state: wanted = 'open', cursor = '', limit = 50 } = {}) {
   const which = wanted == null || wanted === '' ? 'open' : String(wanted);
   if (which !== 'all' && !STATES.includes(which)) return fail('BAD_DRAFT_STATE', { states: [...STATES, 'all'] });
   const size = Number.isInteger(Number(limit)) && Number(limit) >= 1 ? Math.min(Number(limit), 200) : 50;
-  const keyed = draftsOf(state).filter((draft) => which === 'all' || draft.state === which).map((draft) => ({ draft, key: `${draft.createdAt}|${draft.id}` }));
+  const keyed = draftsOf(state).filter((draft) => visible(state, draft) && (which === 'all' || draft.state === which)).map((draft) => ({ draft, key: `${draft.createdAt}|${draft.id}` }));
   keyed.sort((a, b) => b.key.localeCompare(a.key));
   const after = cursor ? keyed.filter((item) => item.key < String(cursor)) : keyed;
   const page = after.slice(0, size);
@@ -141,11 +154,9 @@ export function notePreview(draft, out, by, nowIso) {
   }
 }
 
-export function markDraftPosted(state, token, by, nowIso) {
-  const wanted = text(token, 80);
-  if (!wanted) return null;
-  const draft = draftsOf(state).find((item) => item.state === 'open' && item.previewToken === wanted);
-  if (!draft) return null;
+export function markDraftPosted(state, id, by, nowIso) {
+  const draft = rawDraft(state, id);
+  if (!draft || draft.state !== 'open') return null;
   draft.state = 'posted';
   draft.postedBy = who(by);
   draft.postedAt = nowIso;

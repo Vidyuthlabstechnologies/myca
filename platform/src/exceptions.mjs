@@ -538,6 +538,16 @@ export function refreshExceptions(book, inputs = {}, options = {}) {
   return { at, added, reopened, autoResolved, open: queue.filter((e) => OPEN_STATUSES.has(e.status)).length, total: queue.length };
 }
 
+let queueRefresher = null;
+
+export function setExceptionRefresher(fn) {
+  queueRefresher = typeof fn === 'function' ? fn : null;
+}
+
+export function refreshQueueNow(book) {
+  if (queueRefresher) queueRefresher(book);
+}
+
 export function listExceptions(book, filter = {}) {
   const queue = ensureQueue(book);
   const status = filter.status || 'open';

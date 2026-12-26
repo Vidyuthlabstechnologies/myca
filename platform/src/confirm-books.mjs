@@ -1,3 +1,4 @@
+import { refreshQueueNow } from './exceptions.mjs';
 import { planMonthClose } from './month-close.mjs';
 import { planSkuSupply } from './restock.mjs';
 import { planAttachDocument } from './receipt-match.mjs';
@@ -534,6 +535,7 @@ export function xmlPreview(state, args) {
 const DECISION_WORD = { waive: 'Waive', resolve: 'Resolve', assign: 'Assign', reopen: 'Reopen' };
 
 export function exceptionPreview(state, args) {
+  refreshQueueNow(state);
   const entry = (state.exceptions || []).find((e) => e.id === args.id);
   if (!entry) return { blockers: [`${args.id} is not in the queue.`], summary: '', effects: [], figures: {} };
   const reason = String(args.note || '').trim();
