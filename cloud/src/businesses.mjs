@@ -25,7 +25,7 @@ function fail(error, extra = {}) {
   return { ok: false, error, ...extra };
 }
 
-async function openingBooks({ name, gstin, state, country, address, city, pin, entityType, composition = false }, today) {
+async function openingBooks({ name, gstin, state, country, address, city, pin, entityType, composition = false, complianceFrom = '' }, today) {
   if (entityType && !['household', 'business'].includes(entityType)) return fail('UNKNOWN_KIND');
   if (entityType === 'household' && String(country).toUpperCase() !== 'US') return fail('HOUSEHOLD_US_ONLY');
   if (composition && !String(gstin || '').trim()) return fail('COMPOSITION_NEEDS_GSTIN', { hint: 'A composition dealer is registered under GST. Add the GSTIN, or leave composition off.' });
@@ -37,6 +37,7 @@ async function openingBooks({ name, gstin, state, country, address, city, pin, e
     if (!placed.ok) return placed;
   }
   if (set.ok === false) return fail(set.error || 'INVALID_COMPANY', { errors: set.errors });
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(complianceFrom))) books.company.complianceFrom = complianceFrom;
   if (countryPack(books.company.country || 'IN')?.requiresState && !books.company.state) return fail('STATE_REQUIRED');
   const elsewhere = residencyRefusal(books.company.country);
   if (elsewhere) return elsewhere;
@@ -48,7 +49,7 @@ export const MAX_OWNED_BUSINESSES = 10;
 
 export function createBusinesses({ db, now = () => Date.now(), booksKey = '', maxOwned = MAX_OWNED_BUSINESSES }) {
   return {
-    async create(userId, { name, gstin = '', state = '', country = '', address = '', city = '', pin = '', kind = '', composition = false, businessType = '' } = {}, { demo = false, unlimited = false, tx = null, onCreated = null } = {}) {
+    async create(userId, { name, gstin = '', state = '', country = '', address = '', city = '', pin = '', kind = '', composition = false, businessType = '' } = {}, { demo = false, unlimited = false, tx = null, onCreated = null, complianceFrom = '' } = {}) {
       if (demo) {
         name = DEMO_NAME;
         gstin = DEMO_GSTIN;
@@ -63,7 +64,7 @@ export function createBusinesses({ db, now = () => Date.now(), booksKey = '', ma
       businessType = String(businessType ?? '').trim().toLowerCase();
       if (businessType && !BUSINESS_TYPES.includes(businessType)) return fail('UNKNOWN_BUSINESS_TYPE', { types: BUSINESS_TYPES });
       if (composition !== false && composition !== true) return fail('BAD_COMPOSITION', { hint: 'true or false' });
-      const opening = await openingBooks({ name: String(name ?? ''), gstin: String(gstin ?? ''), state: String(state ?? ''), country: String(country ?? ''), address: String(address ?? ''), city: String(city ?? ''), pin: String(pin ?? ''), entityType: String(kind ?? '').trim().toLowerCase(), composition }, new Date(now()));
+      const opening = await openingBooks({ name: String(name ?? ''), gstin: String(gstin ?? ''), state: String(state ?? ''), country: String(country ?? ''), address: String(address ?? ''), city: String(city ?? ''), pin: String(pin ?? ''), entityType: String(kind ?? '').trim().toLowerCase(), composition, complianceFrom }, new Date(now()));
       if (!opening.ok) return opening;
       const run = async (q) => {
         if (!unlimited) {

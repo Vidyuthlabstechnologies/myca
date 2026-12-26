@@ -441,16 +441,17 @@ export function createLink({ config, keys = null, googleKeys = null, googleClien
           `select h.business_id from company_link_history h join memberships m on m.business_id = h.business_id and m.user_id = $2 and m.role = 'owner'
              join businesses b on b.id = h.business_id
             where h.company_id = $1 and b.deletion_requested_at is null and b.demo = false and b.kind = 'business'
-              and not exists (select 1 from company_links l where l.business_id = h.business_id)`,
+              and not exists (select 1 from company_links l where l.business_id = h.business_id)
+            order by h.unlinked_at desc limit 1`,
           [companyId, person.id],
         );
         if (old.rowCount) reused = old.rows[0].business_id;
       }
       if (reused) {
         businessId = reused;
-        const history = await q('select setup, setup_confirmed_at from company_link_history where company_id = $1', [companyId]);
+        const history = await q('select setup, setup_confirmed_at from company_link_history where company_id = $1 and business_id = $2', [companyId, businessId]);
         await q('insert into company_links (company_id, business_id, linked_by, linked_at, setup, setup_confirmed_at) values ($1, $2, $3, $4, $5::jsonb, $6)', [companyId, businessId, person.id, at(), JSON.stringify(history.rows[0].setup || {}), history.rows[0].setup_confirmed_at]);
-        await q('delete from company_link_history where company_id = $1', [companyId]);
+        await q('delete from company_link_history where company_id = $1 and business_id = $2', [companyId, businessId]);
         await logAccess(q, businessId, person.id, null, requestId, 'PUT', 'link/reconnect', 'owner');
         await logAudit(q, businessId, person.id, requestId, 'link.reconnected', { booksReused: true });
         return { businessId, person, reconnected: true };
@@ -459,7 +460,7 @@ export function createLink({ config, keys = null, googleKeys = null, googleClien
         const created = await businesses.create(
           person.id,
           { name: body.name, state: body.state, businessType: body.businessType, gstin: body.gstin ?? '', composition: setup.answers?.gstScheme === 'composition' },
-          { unlimited: true, tx: q },
+          { unlimited: true, tx: q, complianceFrom: indiaDate(now()) },
         );
         if (!created.ok) throw refuse(400, created.error, { ...(created.errors ? { errors: created.errors } : {}), ...(created.hint ? { hint: created.hint } : {}), ...(created.types ? { types: created.types } : {}) });
         businessId = created.business.id;
@@ -469,7 +470,6 @@ export function createLink({ config, keys = null, googleKeys = null, googleClien
         if (ownerId !== person.id) await placeMember(q, person.id, businessId, 'owner');
       }
       await q('insert into company_links (company_id, business_id, linked_by, linked_at) values ($1, $2, $3, $4)', [companyId, businessId, person.id, at()]);
-      await q('delete from company_link_history where company_id = $1', [companyId]);
       await logAccess(q, businessId, person.id, null, requestId, 'PUT', `link/${mode}`, 'owner');
       await logAudit(q, businessId, person.id, requestId, `link.${mode}`, { companyLinked: true });
       return { businessId, person };
@@ -506,11 +506,15 @@ export function createLink({ config, keys = null, googleKeys = null, googleClien
       const businessId = found.rows[0].business_id;
       await q(
         `insert into company_link_history (company_id, business_id, unlinked_at, setup, setup_confirmed_at) values ($1, $2, $3, $4::jsonb, $5)
-         on conflict (company_id) do update set business_id = excluded.business_id, unlinked_at = excluded.unlinked_at, setup = excluded.setup, setup_confirmed_at = excluded.setup_confirmed_at`,
+         on conflict (company_id, business_id) do update set unlinked_at = excluded.unlinked_at, setup = excluded.setup, setup_confirmed_at = excluded.setup_confirmed_at`,
         [companyId, businessId, at(), JSON.stringify(found.rows[0].setup || {}), found.rows[0].setup_confirmed_at],
       );
       const person = await knownPerson(pass);
-      await q("delete from memberships where business_id = $1 and link_managed = true and role <> 'owner'", [businessId]);
+      await q(
+        `delete from memberships m where m.business_id = $1 and m.link_managed = true
+           and (m.role <> 'owner' or exists (select 1 from memberships o where o.business_id = m.business_id and o.role = 'owner' and o.link_managed = false))`,
+        [businessId],
+      );
       await q('delete from link_revocations where business_id = $1', [businessId]);
       await logAccess(q, businessId, person?.id, null, requestId, 'DELETE', 'link/unlink', 'owner');
       await logAudit(q, businessId, person?.id, requestId, 'link.unlinked', { booksKept: true });

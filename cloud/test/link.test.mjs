@@ -545,3 +545,50 @@ test('a repeat call saves a new name, state or GSTIN and says what changed', asy
   const bad = await link('PUT', `/v1/link/companies/${who.company}`, fresh(who), { mode: 'create', gstin: 'NOT-A-GSTIN' });
   assert.equal(bad.status, 400, bad.text);
 });
+
+test('books of an earlier link stay recoverable when someone else adds books in between', async () => {
+  const first = await linkedCompany();
+  assert.equal((await link('DELETE', `/v1/link/companies/${first.company}`, fresh(first))).status, 200);
+  api.clock.advance(2000);
+  const other = { sub: randomUUID(), company: first.company, role: 'owner' };
+  const made = await link('PUT', `/v1/link/companies/${first.company}`, fresh(other), { mode: 'create', name: 'Second Pvt Ltd', state: '29' });
+  assert.equal(made.status, 200, made.text);
+  assert.notEqual(made.body.businessId, first.businessId);
+  const kept = await api.db.query('select 1 from company_link_history where company_id = $1 and business_id = $2', [first.company, first.businessId]);
+  assert.equal(kept.rowCount, 1);
+  api.clock.advance(2000);
+  assert.equal((await link('DELETE', `/v1/link/companies/${first.company}`, fresh(other))).status, 200);
+  api.clock.advance(2000);
+  const back = await link('PUT', `/v1/link/companies/${first.company}`, fresh(first), { mode: 'create', name: 'Dynamic Labs Pvt Ltd', state: '36' });
+  assert.equal(back.status, 200, back.text);
+  assert.equal(back.body.businessId, first.businessId);
+});
+
+test('an unlink also removes a co-owner the link added', async () => {
+  const who = await linkedCompany();
+  const co = { sub: randomUUID(), company: who.company, role: 'owner' };
+  await sessionFor(co);
+  const coPerson = await api.db.query('select id from users where oidc_sub = $1', [co.sub]);
+  api.clock.advance(2000);
+  assert.equal((await link('DELETE', `/v1/link/companies/${who.company}`, fresh(who))).status, 200);
+  const gone = await api.db.query('select 1 from memberships where user_id = $1 and business_id = $2', [coPerson.rows[0].id, who.businessId]);
+  assert.equal(gone.rowCount, 0);
+  const founder = await api.db.query("select 1 from memberships where business_id = $1 and role = 'owner'", [who.businessId]);
+  assert.equal(founder.rowCount, 1);
+});
+
+test('invoices dated before the company joined do not make earlier returns look late', async () => {
+  const who = await linkedCompany();
+  const session = await sessionFor(who);
+  await agree(session.accessToken);
+  const old = new Date(api.clock.now - 120 * 86400000).toISOString().slice(0, 10);
+  const proposed = await api.call('POST', `/v1/businesses/${who.businessId}/propose`, { token: session.accessToken, body: { name: 'create_invoice', args: { ...SALE, date: old } } });
+  assert.equal(proposed.status, 200, proposed.text);
+  const confirmed = await api.call('POST', `/v1/businesses/${who.businessId}/confirm`, { token: session.accessToken, body: { token: proposed.body.preview.token } });
+  assert.equal(confirmed.status, 200, confirmed.text);
+  const view = await link('GET', `/v1/link/companies/${who.company}/overview`, fresh(who));
+  assert.equal(view.status, 200, view.text);
+  const month = view.body.asOf.slice(0, 7);
+  const early = view.body.deadlines.filter((row) => /^\d{4}-\d{2}$/.test(row.period) && row.period < month && row.level === 'overdue');
+  assert.deepEqual(early, []);
+});
