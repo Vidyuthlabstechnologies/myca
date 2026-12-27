@@ -269,40 +269,40 @@ export function openPending(state, plan, preview, now = Date.now()) {
 export function seatPending(state, userId, now = Date.now()) {
   const me = String(userId || '');
   if (!me || !state) return;
-  const parked = Object.assign(Object.create(null), state.pendingParked && typeof state.pendingParked === 'object' ? state.pendingParked : {});
+  const parked = new Map(Object.entries(state.pendingParked && typeof state.pendingParked === 'object' ? state.pendingParked : {}));
   const slot = state.pendingChatAction;
   if (slot && slot.proposedBy && String(slot.proposedBy) !== me) {
-    if (Date.parse(slot.expiresAt) > now) parked[String(slot.proposedBy)] = slot;
+    if (Date.parse(slot.expiresAt) > now) parked.set(String(slot.proposedBy), slot);
     state.pendingChatAction = null;
   }
-  for (const [who, held] of Object.entries(parked)) {
-    if (!held || Date.parse(held.expiresAt) <= now) delete parked[who];
+  for (const [who, held] of [...parked]) {
+    if (!held || Date.parse(held.expiresAt) <= now) parked.delete(who);
   }
-  if (!state.pendingChatAction && parked[me]) {
-    state.pendingChatAction = parked[me];
-    delete parked[me];
+  if (!state.pendingChatAction && parked.has(me)) {
+    state.pendingChatAction = parked.get(me);
+    parked.delete(me);
   }
-  state.pendingParked = { ...parked };
+  state.pendingParked = Object.fromEntries(parked);
 }
 
 export function persistableParked(parked) {
   if (!parked || typeof parked !== 'object') return {};
-  const out = Object.create(null);
+  const out = new Map();
   for (const [who, held] of Object.entries(parked).slice(0, 20)) {
     const kept = persistablePending(held);
-    if (kept) out[who] = kept;
+    if (kept) out.set(who, kept);
   }
-  return out;
+  return Object.fromEntries(out);
 }
 
 export function restoredParked(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
-  const out = {};
+  const out = new Map();
   for (const [who, held] of Object.entries(raw).slice(0, 20)) {
     const kept = restoredPending(held);
-    if (kept) out[who] = kept;
+    if (kept) out.set(who, kept);
   }
-  return out;
+  return Object.fromEntries(out);
 }
 
 export function clearPending(state) {
