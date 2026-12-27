@@ -20,7 +20,7 @@ import { salesTaxRatePreview, contractorPreview, nexusPreview, salesTaxReviewAns
 import { gstPaymentPreview, advanceTaxPreview, creditOpeningPreview, deductorPreview, tdsDepositPreview, filingPreview, reviewAnswerPreview, tdsReviewAnswerPreview, gstr2bPreview, imsPreview, registrationPreview, retireRegistrationPreview, tcsStatementPreview, credits26asPreview, tdsWithheldPreview, billTdsPreview, irnPreview } from './confirm-tax.mjs';
 import { amendmentPreview, documentPreview, receiptPreview, paymentPreview, paymentRunPreview, supplierBankPreview, purchaseOrderPreview, collectionReminderPreview, supplierReminderPreview, expensePreview, creditNotePreview, debitNotePreview, purchaseNotePreview, supplierNotePreview, reminderPreview, completeReminderPreview, invoiceTemplatePreview, invoiceNumberingPreview, transportPreview, businessAddressPreview, addressPreview, termsPreview, supplierTermsPreview, recurringPreview, stopRecurringPreview, quotePreview, markQuotePreview, convertPreview } from './confirm-sales-purchases.mjs';
 import { payrollApprovalPreview, salaryPaymentPreview, employeePreview, salaryChangePreview, leavingPreview, employeeBankPreview, payrollAdjustmentPreview, attendancePreview } from './confirm-payroll.mjs';
-import { yearClosePreview, tallyPushPreview, attachDocumentPreview, skuSupplyPreview, monthClosePreview, cashReadingPreview, askPreview, replyPreview, closePreview, tallyPreview, matchPreview, unmatchPreview, chargesPreview, addRulePreview, removeRulePreview, runRulesPreview, setAccountPreview, transferPreview, bankPreview, zohoPreview, inventoryValuationPreview, skuCostPreview, itemUnitsPreview, priceListPreview, priceListDeletePreview, skuCostsImportPreview, partyImportPreview, itemImportPreview, catalogueSettingsPreview, catalogueItemsPreview, storeOrderActionPreview, channelIdentityPreview, stockTransferPreview, stockPreview, ordersPreview, settlementPreview, posImportPreview, xmlPreview, exceptionPreview, loyaltySettingsPreview, loyaltyAdjustPreview, costingMethodPreview } from './confirm-books.mjs';
+import { yearClosePreview, tallyPushPreview, attachDocumentPreview, skuSupplyPreview, monthClosePreview, cashReadingPreview, askPreview, replyPreview, closePreview, tallyPreview, matchPreview, unmatchPreview, chargesPreview, addRulePreview, removeRulePreview, runRulesPreview, setAccountPreview, transferPreview, openingBalancePreview, ownerMoneyPreview, correctOwnerEntryPreview, checkOwnerEntriesPreview, bankPreview, zohoPreview, inventoryValuationPreview, skuCostPreview, itemUnitsPreview, priceListPreview, priceListDeletePreview, skuCostsImportPreview, partyImportPreview, itemImportPreview, catalogueSettingsPreview, catalogueItemsPreview, storeOrderActionPreview, channelIdentityPreview, stockTransferPreview, stockPreview, ordersPreview, settlementPreview, posImportPreview, xmlPreview, exceptionPreview, loyaltySettingsPreview, loyaltyAdjustPreview, costingMethodPreview } from './confirm-books.mjs';
 
 import { documentStockPlan, withItemUnits } from './document-stock.mjs';
 import { checkConvert, invoiceArgsFromQuote } from './quotes.mjs';
@@ -47,7 +47,7 @@ function withQuoteStock(state, args, preview) {
 
 export const CONFIRM_TOOLS = new Set([
   'sign_us_return', 'file_us_return', 'import_payroll_tax_forms',
-  'create_invoice', 'create_purchase', 'record_receipt', 'record_payment', 'record_filing', 'record_supplier_reminder', 'record_collection_reminder', 'record_payment_run', 'month_close_approve', 'set_sku_supply', 'record_purchase_order', 'record_advance_tax', 'set_supplier_bank', 'attach_document', 'push_tally', 'import_payroll_summary', 'add_employee', 'change_salary', 'set_payroll_adjustment', 'mark_attendance', 'end_employment', 'approve_payroll', 'record_salary_payment', 'set_tds_deductor', 'record_tds_deposit', 'tds_review_answer', 'set_gst_credit_opening', 'record_gst_payment', 'close_year', 'post_expense', 'set_expense_head', 'create_credit_note', 'create_debit_note', 'create_purchase_note', 'record_supplier_debit_note', 'cancel_invoice', 'gst_review_answer', 'import_gstr2b', 'ims_decide', 'add_reminder', 'complete_reminder', 'set_cash_balance', 'set_payment_terms', 'set_party_address', 'set_business_address', 'set_transport', 'set_sales_tax_rate', 'set_contractor', 'set_sales_tax_nexus', 'sales_tax_review_answer', 'record_sales_tax_payment', 'record_sales_tax_filing', 'set_withholding', 'set_suta_rate', 'import_us_invoices', 'import_pos_sales', 'import_settlement', 'import_marketplace_orders', 'import_tcs_statement', 'import_26as_credits', 'record_tds_withheld', 'add_bill_tds', 'record_stock', 'set_costing_method', 'record_stock_transfer', 'set_sku_cost', 'set_item_units', 'set_price_list', 'delete_price_list', 'loyalty_settings', 'loyalty_adjust', 'import_sku_costs', 'import_parties', 'import_items', 'value_inventory', 'set_registration', 'retire_registration', 'set_channel_identity', 'ask_ca', 'reply_ca', 'close_ca', 'create_quote', 'mark_quote', 'convert_quote', 'add_recurring', 'stop_recurring', 'amend_invoice', 'match_bank_line', 'unmatch_bank_line', 'book_bank_charges', 'add_bank_rule', 'remove_bank_rule', 'run_bank_rules', 'set_bank_account', 'record_transfer',
+  'create_invoice', 'create_purchase', 'record_receipt', 'record_payment', 'record_filing', 'record_supplier_reminder', 'record_collection_reminder', 'record_payment_run', 'month_close_approve', 'set_sku_supply', 'record_purchase_order', 'record_advance_tax', 'set_supplier_bank', 'attach_document', 'push_tally', 'import_payroll_summary', 'add_employee', 'change_salary', 'set_payroll_adjustment', 'mark_attendance', 'end_employment', 'approve_payroll', 'record_salary_payment', 'set_tds_deductor', 'record_tds_deposit', 'tds_review_answer', 'set_gst_credit_opening', 'record_gst_payment', 'close_year', 'post_expense', 'set_expense_head', 'create_credit_note', 'create_debit_note', 'create_purchase_note', 'record_supplier_debit_note', 'cancel_invoice', 'gst_review_answer', 'import_gstr2b', 'ims_decide', 'add_reminder', 'complete_reminder', 'set_cash_balance', 'set_payment_terms', 'set_party_address', 'set_business_address', 'set_transport', 'set_sales_tax_rate', 'set_contractor', 'set_sales_tax_nexus', 'sales_tax_review_answer', 'record_sales_tax_payment', 'record_sales_tax_filing', 'set_withholding', 'set_suta_rate', 'import_us_invoices', 'import_pos_sales', 'import_settlement', 'import_marketplace_orders', 'import_tcs_statement', 'import_26as_credits', 'record_tds_withheld', 'add_bill_tds', 'record_stock', 'set_costing_method', 'record_stock_transfer', 'set_sku_cost', 'set_item_units', 'set_price_list', 'delete_price_list', 'loyalty_settings', 'loyalty_adjust', 'import_sku_costs', 'import_parties', 'import_items', 'value_inventory', 'set_registration', 'retire_registration', 'set_channel_identity', 'ask_ca', 'reply_ca', 'close_ca', 'create_quote', 'mark_quote', 'convert_quote', 'add_recurring', 'stop_recurring', 'amend_invoice', 'match_bank_line', 'unmatch_bank_line', 'record_opening_balance', 'record_owner_money', 'correct_owner_entry', 'check_owner_entries', 'book_bank_charges', 'add_bank_rule', 'remove_bank_rule', 'run_bank_rules', 'set_bank_account', 'record_transfer',
   'set_invoice_template', 'set_invoice_numbering', 'set_supplier_terms',
   'catalogue_settings', 'catalogue_items', 'store_order_action',
   'set_us_taxpayer', 'add_us_tax_form', 'remove_us_tax_form', 'answer_us_interview', 'import_us_prior_year', 'start_us_amended_return', 'set_us_amended_return',
@@ -152,6 +152,10 @@ const PREVIEWERS = {
   run_bank_rules: runRulesPreview,
   set_bank_account: setAccountPreview,
   record_transfer: transferPreview,
+  record_opening_balance: openingBalancePreview,
+  record_owner_money: ownerMoneyPreview,
+  correct_owner_entry: correctOwnerEntryPreview,
+  check_owner_entries: checkOwnerEntriesPreview,
   stop_recurring: stopRecurringPreview,
   reply_ca: replyPreview,
   close_ca: closePreview,
@@ -262,6 +266,45 @@ export function openPending(state, plan, preview, now = Date.now()) {
   return pending;
 }
 
+export function seatPending(state, userId, now = Date.now()) {
+  const me = String(userId || '');
+  if (!me || !state) return;
+  const parked = new Map(Object.entries(state.pendingParked && typeof state.pendingParked === 'object' ? state.pendingParked : {}));
+  const slot = state.pendingChatAction;
+  if (slot && slot.proposedBy && String(slot.proposedBy) !== me) {
+    if (Date.parse(slot.expiresAt) > now) parked.set(String(slot.proposedBy), slot);
+    state.pendingChatAction = null;
+  }
+  for (const [who, held] of [...parked]) {
+    if (!held || Date.parse(held.expiresAt) <= now) parked.delete(who);
+  }
+  if (!state.pendingChatAction && parked.has(me)) {
+    state.pendingChatAction = parked.get(me);
+    parked.delete(me);
+  }
+  state.pendingParked = Object.fromEntries(parked);
+}
+
+export function persistableParked(parked) {
+  if (!parked || typeof parked !== 'object') return {};
+  const out = new Map();
+  for (const [who, held] of Object.entries(parked).slice(0, 20)) {
+    const kept = persistablePending(held);
+    if (kept) out.set(who, kept);
+  }
+  return Object.fromEntries(out);
+}
+
+export function restoredParked(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out = new Map();
+  for (const [who, held] of Object.entries(raw).slice(0, 20)) {
+    const kept = restoredPending(held);
+    if (kept) out.set(who, kept);
+  }
+  return Object.fromEntries(out);
+}
+
 export function clearPending(state) {
   state.pendingChatAction = null;
 }
@@ -276,12 +319,21 @@ export function confirmationIntent(text) {
 }
 
 // A pending action is single use and expires, so a stray "yes" much later posts nothing.
+const MAX_WRONG_TRIES = 5;
+
 export function takePending(state, intent, now = Date.now()) {
   const pending = pendingFor(state);
   if (!pending) return { ok: false, error: 'NOTHING_PENDING' };
+  const wrong = typeof intent === 'object' && intent.token && intent.token !== pending.token;
+  if (wrong && Date.parse(pending.expiresAt) > now) {
+    pending.wrongTries = (Number(pending.wrongTries) || 0) + 1;
+    if (pending.wrongTries < MAX_WRONG_TRIES) return { ok: false, error: 'TOKEN_MISMATCH', pending, kept: true };
+    clearPending(state);
+    return { ok: false, error: 'TOKEN_MISMATCH', pending, tooMany: true };
+  }
   clearPending(state);
   if (Date.parse(pending.expiresAt) <= now) return { ok: false, error: 'EXPIRED', pending };
-  if (typeof intent === 'object' && intent.token && intent.token !== pending.token) return { ok: false, error: 'TOKEN_MISMATCH', pending };
+  if (wrong) return { ok: false, error: 'TOKEN_MISMATCH', pending };
   return { ok: true, pending };
 }
 

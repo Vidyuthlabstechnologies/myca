@@ -357,7 +357,7 @@ export function createBilling({ db, config = {}, now = () => Date.now(), fetchIm
 
   async function entitlement(businessId) {
     const at = now();
-    const business = await db.query('select b.created_at as "createdAt", b.demo, b.kind, u.trial_started_at as "trialStartedAt" from businesses b left join users u on u.id = b.created_by where b.id = $1', [businessId]);
+    const business = await db.query('select b.created_at as "createdAt", b.demo, b.kind, u.trial_started_at as "trialStartedAt", exists(select 1 from company_links cl where cl.business_id = b.id) as linked from businesses b left join users u on u.id = b.created_by where b.id = $1', [businessId]);
     if (business.rows[0]?.kind === 'household') {
       const plan = PLANS.household;
       return { ok: true, enforced: playOn, plan: plan.id, planTitle: plan.title, limits: plan.limits, features: plan.features, trial: null, subscription: null, manageUrl: '', usReturn: { enforced: usSold(), filingOpen: usFilingOpen() === true, priceUsd: returnPrice(), listPriceUsd: cfg.usReturn.priceUsd, productId: cfg.usReturn.productId, checkout: checkoutKind() }, usPlus: await usPlus(businessId) };
@@ -373,7 +373,7 @@ export function createBilling({ db, config = {}, now = () => Date.now(), fetchIm
     const paidUntil = paidUntilOf(sub);
     const paying = Boolean(sub && isPaidPlan(sub.plan) && paidUntil > at);
     const inTrial = !paying && at < trialEndsAt;
-    const plan = paying ? sub.plan : inTrial ? 'pro' : 'lapsed';
+    const plan = paying ? sub.plan : (inTrial || business.rows[0].linked) ? 'pro' : 'lapsed';
     return {
       ok: true,
       enforced: playOn,

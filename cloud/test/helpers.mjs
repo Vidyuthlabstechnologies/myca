@@ -69,7 +69,7 @@ export async function startApi(options = {}) {
   const sender = createCaptureSender();
   const clock = { now: Date.now(), advance(ms) { this.now += ms; } };
   const logs = [];
-  const handler = createApi({ billing: options.billing ? options.billing({ db, now: () => clock.now }) : null, db, secret: SECRET, otpSender: options.phone === false ? null : sender, googleClientIds: [GOOGLE_CLIENT], googleKeys: TEST_GOOGLE_KEYS, oidc: options.oidc || {}, oidcKeys: options.oidcKeys || null, appleClientIds: options.appleClientIds || [], appleKeys: options.appleKeys || null, documentVault: options.documentVault || null, connectorKey: options.connectorKey || '', booksKey: options.booksKey === undefined ? BOOKS_KEY : options.booksKey, now: () => clock.now, log: (entry) => logs.push(entry), jobToken: options.jobToken || '', inboundEmail: options.inboundEmail || {}, whatsapp: options.whatsapp || {}, whatsappSender: options.whatsappSender || null, gspFetch: options.gspFetch || null, ifscFetch: options.ifscFetch || null, aaFetch: options.aaFetch || null, aaProvider: options.aaProvider || null, smokeFetch: options.smokeFetch || null, ...(options.testSignIn ? { testSignIn: options.testSignIn } : {}), ...(options.otpGlobalPerHour ? { otpGlobalPerHour: options.otpGlobalPerHour } : {}), ...(options.environment ? { environment: options.environment } : {}), ...(options.playPush ? { playPush: options.playPush } : {}), ...(options.rateLimits ? { rateLimits: options.rateLimits } : {}), ...(options.adminUserIds ? { adminUserIds: options.adminUserIds } : {}), ...(options.growth ? { growth: options.growth } : {}) });
+  const handler = createApi({ billing: options.billing ? options.billing({ db, now: () => clock.now }) : null, db, secret: SECRET, otpSender: options.phone === false ? null : sender, googleClientIds: [GOOGLE_CLIENT], googleKeys: TEST_GOOGLE_KEYS, oidc: options.oidc || {}, oidcKeys: options.oidcKeys || null, appleClientIds: options.appleClientIds || [], appleKeys: options.appleKeys || null, documentVault: options.documentVault || null, connectorKey: options.connectorKey || '', booksKey: options.booksKey === undefined ? BOOKS_KEY : options.booksKey, now: () => clock.now, log: (entry) => logs.push(entry), jobToken: options.jobToken || '', inboundEmail: options.inboundEmail || {}, whatsapp: options.whatsapp || {}, whatsappSender: options.whatsappSender || null, gspFetch: options.gspFetch || null, ifscFetch: options.ifscFetch || null, aaFetch: options.aaFetch || null, aaProvider: options.aaProvider || null, smokeFetch: options.smokeFetch || null, ...(options.testSignIn ? { testSignIn: options.testSignIn } : {}), ...(options.otpGlobalPerHour ? { otpGlobalPerHour: options.otpGlobalPerHour } : {}), ...(options.environment ? { environment: options.environment } : {}), ...(options.playPush ? { playPush: options.playPush } : {}), ...(options.rateLimits ? { rateLimits: options.rateLimits } : {}), ...(options.adminUserIds ? { adminUserIds: options.adminUserIds } : {}), ...(options.growth ? { growth: options.growth } : {}), ...(options.link ? { link: options.link, linkKeys: options.linkKeys || null } : {}) });
   const server = createServer(handler);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -80,14 +80,15 @@ export async function startApi(options = {}) {
       headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers },
       body: raw !== undefined ? raw : body === undefined ? undefined : JSON.stringify(body),
     });
-    const text = await res.text();
+    const bytes = Buffer.from(await res.arrayBuffer());
+    const text = bytes.toString('utf8');
     let parsed;
     try {
       parsed = JSON.parse(text);
     } catch {
       parsed = { unparsed: text };
     }
-    return { status: res.status, body: parsed, text, requestId: res.headers.get('x-request-id') };
+    return { status: res.status, body: parsed, text, bytes, headers: res.headers, requestId: res.headers.get('x-request-id') };
   }
 
   async function signIn(phone, { agree = true } = {}) {

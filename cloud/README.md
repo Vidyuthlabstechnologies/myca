@@ -354,6 +354,7 @@ The server logs one `startup: services` line listing which optional services are
 | `MYCA_BODY_BUDGET_BYTES` | no | from memory limit | no | Total bytes of request bodies held at once. |
 | `MYCA_GOOGLE_CLIENT_IDS` | for Google sign-in | | no | Comma list of accepted OAuth client ids (web + Android). |
 | `MYCA_OIDC_ISSUER`, `MYCA_OIDC_CLIENT_IDS`, `MYCA_OIDC_JWKS_URL` | for OIDC sign-in | | no | A firm's identity provider. |
+| `MYCA_LINK_ISSUER`, `MYCA_LINK_JWKS_URL`, `MYCA_LINK_GOOGLE_CLIENT_IDS` | for the Stakethread link | | no | Switches on `/v1/link`. Off when the issuer is unset. The keys address defaults to `<issuer>/.well-known/jwks.json`; the client ids are accepted for `ownerIdToken` only. See `docs/integration/STAKETHREAD-LINK.md`. |
 | `MYCA_APPLE_CLIENT_IDS` | for Sign in with Apple (US iOS app) | | no | Comma list of accepted audiences: the bundle id `com.mldynamic.myca.us`, plus a Services ID if a web flow is added. Off when unset. |
 | `MYCA_SMS_PROVIDER` | for phone sign-in | | no | `twilio`, `msg91` or `whatsapp`. |
 | `MYCA_SMS_TWILIO_SID`, `MYCA_SMS_TWILIO_TOKEN`, `MYCA_SMS_TWILIO_FROM` | with twilio | | token yes | Twilio sender. |

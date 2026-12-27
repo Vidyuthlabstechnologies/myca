@@ -1,7 +1,7 @@
 import { gstSplit, partyStateOf } from './chart.mjs';
 import { localToday, postingDate } from './dates.mjs';
 import { rules } from './sprint-load.mjs';
-import { createInvoice } from './invoice.mjs';
+import { createInvoice, partyStateProblem } from './invoice.mjs';
 import { daysBetween } from './reminders.mjs';
 import { countryOf } from './country.mjs';
 import { rateFor, normalizeJurisdiction, createUsInvoice } from './us-sales.mjs';
@@ -85,6 +85,8 @@ function planQuoteLines(state, args = {}) {
   const raw = Array.isArray(args.lines) ? args.lines : [];
   if (!raw.length) return { ok: false, error: 'NO_LINES' };
   const company = state.company || {};
+  const stateProblem = countryOf(state) === 'US' ? null : partyStateProblem(args.partyState);
+  if (stateProblem) return stateProblem;
   const givenState = String(args.partyState ?? '').trim();
   const pos = (/^\d{1,2}$/.test(givenState) ? givenState.padStart(2, '0') : '') || partyStateOf(partyGstin) || company.state;
   const lines = [];
@@ -194,7 +196,7 @@ export function invoiceArgsFromQuote(quote, args = {}) {
   return {
     partyName: quote.partyName,
     ...(quote.partyGstin ? { partyGstin: quote.partyGstin } : {}),
-    ...(quote.country !== 'US' && quote.placeOfSupply ? { partyState: quote.placeOfSupply } : {}),
+    ...(quote.country !== 'US' ? (/^\d{1,2}$/.test(String(args.partyState ?? '').trim()) ? { partyState: String(args.partyState).trim().padStart(2, '0') } : quote.placeOfSupply ? { partyState: quote.placeOfSupply } : {}) : {}),
     date: args.date == null || args.date === '' ? localToday() : args.date,
     lines: quote.lines.map((line) => (quote.country === 'US' ? { description: line.description, qty: line.qty, rate: line.rate, taxable: line.taxable > 0 } : { description: line.description, hsn: line.hsn, ...itemFieldsOf(line), qty: line.qty, rate: line.rate, gstRate: line.gstRate })),
     ...(quote.country === 'US' ? (quote.taxExempt ? { taxExempt: true, exemptionReason: quote.exemptionReason } : { taxJurisdiction: quote.taxJurisdiction }) : {}),
@@ -202,6 +204,8 @@ export function invoiceArgsFromQuote(quote, args = {}) {
 }
 
 export function checkConvert(state, args = {}) {
+  const stateProblem = partyStateProblem(args.partyState);
+  if (stateProblem) return stateProblem;
   const quote = findQuote(state, args.id);
   if (!quote) return { ok: false, error: 'QUOTE_NOT_FOUND', id: args.id };
   if (quote.status === 'invoiced') return { ok: false, error: 'ALREADY_INVOICED', invoiceId: quote.invoiceId };

@@ -87,6 +87,8 @@ function withTdsDeposits(rows, bookOf) {
 const DATED_BOOK_KEYS = ['invoices', 'purchases', 'expenses', 'creditNotes', 'debitNotes', 'purchaseNotes', 'quotes'];
 
 export function booksStartDate(book) {
+  const fixed = String(book?.company?.complianceFrom || '');
+  if (/^\d{4}-\d{2}-\d{2}$/.test(fixed)) return fixed;
   const days = [];
   for (const key of DATED_BOOK_KEYS) {
     for (const doc of Array.isArray(book?.[key]) ? book[key] : []) if (/^\d{4}-\d{2}-\d{2}/.test(String(doc?.date || ''))) days.push(String(doc.date).slice(0, 10));

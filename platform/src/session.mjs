@@ -16,6 +16,8 @@ import { getBook } from './books.mjs';
 import { approvalStatus } from './approvals.mjs';
 import { bookView } from './book-view.mjs';
 import { liveCallsEnabled, mockModeEnabled, providerEnvironment } from './runtime-config.mjs';
+import { seatPending } from './chat-confirm.mjs';
+import { createDraft, listDrafts, findDraft, dropDraft, notePreview, draftView } from './drafts.mjs';
 import { findUser, verifyUserPin, listUsers, withoutPin, pinRecords, applyPinRecords, changePin } from './identity.mjs';
 
 function hydrateAttachments(book, documents) {
@@ -78,7 +80,9 @@ const PIN_CHANGE_HINT = 'This user still has the starting PIN 1234. Change it fi
 
 function toolState(state, actor = null) {
   const id = String(state.activeClientId || 'SELF');
-  return bookView(state, id === 'SELF' ? state : getBook(state, id), { actor });
+  const view = bookView(state, id === 'SELF' ? state : getBook(state, id), { actor });
+  if (actor && actor.userId) seatPending(view, actor.userId);
+  return view;
 }
 
 function clockOf(view) {
@@ -88,7 +92,7 @@ function clockOf(view) {
 function trustedActor(options) {
   const actor = options && options.actor;
   if (!actor || typeof actor !== 'object' || !actor.userId) return null;
-  return { userId: String(actor.userId), role: String(actor.role || ''), name: String(actor.name || actor.userId) };
+  return { userId: String(actor.userId), role: String(actor.role || ''), name: String(actor.name || actor.userId), kind: actor.kind === 'agent' ? 'agent' : 'person' };
 }
 
 function conflict(error) {
@@ -280,8 +284,101 @@ export function openSession(target = defaultDataPath(), { seed = false } = {}) {
             details: (out.tools || []).map((tool) => auditDetails(tool.name, tool.result)),
           },
         });
+        if (out.draftId) {
+          appendAuditEvent(state, {
+            actorId: actor?.userId || 'renderer',
+            actorName: actor?.name || '',
+            clientId: String(state.activeClientId || 'SELF'),
+            action: 'draft.posted',
+            beforeHash,
+            afterHash: stateDigest(state),
+            metadata: { draftId: out.draftId },
+          });
+        }
         saveBooks();
         return out;
+      });
+    },
+    draftCreate(input, options) {
+      return exclusive(async () => {
+        const actor = actorOf(options);
+        const beforeHash = stateDigest(state);
+        const view = toolState(state, trustedActor(options));
+        const made = createDraft(view, input, actor, new Date().toISOString());
+        if (!made.ok || made.existing) return made.ok ? { ok: true, existing: true, draft: draftView(made.draft) } : made;
+        appendAuditEvent(state, {
+          actorId: actor?.userId || 'renderer',
+          actorName: actor?.name || '',
+          clientId: String(state.activeClientId || 'SELF'),
+          action: 'draft.created',
+          beforeHash,
+          afterHash: stateDigest(state),
+          metadata: { draftId: made.draft.id, tool: made.draft.name, preparedBy: made.draft.preparedBy.kind, blockers: made.draft.blockers.length },
+        });
+        saveBooks();
+        return { ok: true, existing: false, draft: draftView(made.draft) };
+      });
+    },
+    draftList(args, options) {
+      return exclusive(async () => {
+        const view = toolState(state, trustedActor(options));
+        return listDrafts(view, args || {});
+      });
+    },
+    draftGet(id, options) {
+      return exclusive(async () => {
+        const draft = findDraft(toolState(state, trustedActor(options)), id);
+        return draft ? { ok: true, draft: { ...draftView(draft), preparedByUserId: draft.preparedBy.userId || '' } } : { ok: false, error: 'DRAFT_NOT_FOUND' };
+      });
+    },
+    draftArgs(id, options) {
+      return exclusive(async () => {
+        const draft = findDraft(toolState(state, trustedActor(options)), id);
+        return draft ? { ok: true, args: draft.args } : { ok: false, error: 'DRAFT_NOT_FOUND' };
+      });
+    },
+    draftPreview(id, args, options) {
+      return exclusive(async () => {
+        const actor = actorOf(options);
+        const beforeHash = stateDigest(state);
+        const view = toolState(state, trustedActor(options));
+        const draft = findDraft(view, id);
+        if (!draft) return { ok: false, error: 'DRAFT_NOT_FOUND' };
+        if (draft.state !== 'open') return { ok: false, error: 'DRAFT_NOT_OPEN', state: draft.state };
+        const out = propose(view, draft.name, args || draft.args);
+        if (out.preview && view.pendingChatAction) view.pendingChatAction.draftId = draft.id;
+        notePreview(draft, out, actor, new Date().toISOString());
+        appendAuditEvent(state, {
+          actorId: actor?.userId || 'renderer',
+          actorName: actor?.name || '',
+          clientId: String(state.activeClientId || 'SELF'),
+          action: 'draft.previewed',
+          beforeHash,
+          afterHash: stateDigest(state),
+          metadata: { draftId: draft.id, tool: draft.name, blocked: Boolean(out.blocked) },
+        });
+        saveBooks();
+        return { ...out, draft: draftView(draft) };
+      });
+    },
+    draftDrop(id, reason, options) {
+      return exclusive(async () => {
+        const actor = actorOf(options);
+        const beforeHash = stateDigest(state);
+        const view = toolState(state, trustedActor(options));
+        const dropped = dropDraft(view, id, reason, actor, new Date().toISOString());
+        if (!dropped.ok) return dropped;
+        appendAuditEvent(state, {
+          actorId: actor?.userId || 'renderer',
+          actorName: actor?.name || '',
+          clientId: String(state.activeClientId || 'SELF'),
+          action: 'draft.dropped',
+          beforeHash,
+          afterHash: stateDigest(state),
+          metadata: { draftId: dropped.draft.id, tool: dropped.draft.name, reason: dropped.draft.droppedReason },
+        });
+        saveBooks();
+        return { ok: true, draft: draftView(dropped.draft) };
       });
     },
     discard(options) {
@@ -399,6 +496,8 @@ export function openSession(target = defaultDataPath(), { seed = false } = {}) {
         for (const content of Object.values(documents)) stores.documents.put(content);
         next.approvals = [];
         next.pendingChatAction = null;
+        next.pendingParked = {};
+        if (Array.isArray(next.drafts)) for (const draft of next.drafts) if (draft && typeof draft === 'object') draft.previewToken = '';
         next._dataDir = state._dataDir;
         next._documents = stores.documents;
         next.firmUsers = (next.firmUsers || []).map(withoutPin);

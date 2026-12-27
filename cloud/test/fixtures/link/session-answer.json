@@ -1,0 +1,8 @@
+{
+  "ok": true,
+  "accessToken": "v1.<body>.<mac>",
+  "expiresIn": 900,
+  "businessId": "33333333-3333-4333-8333-333333333333",
+  "role": "owner",
+  "consent": { "document": "privacy", "version": "india-2026-11-23", "accepted": false }
+}

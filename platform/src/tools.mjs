@@ -1,3 +1,4 @@
+import { listBills, listParties } from './paged-lists.mjs';
 import { itcInterest } from './gst-setoff.mjs';
 import { compositionReturn } from './composition.mjs';
 import { usBrokerageCsv } from './us-brokerage-import.mjs';
@@ -99,6 +100,7 @@ import { importUsInvoices } from './import-us-books.mjs';
 import { exportTrialBalance } from './trial-balance-export.mjs';
 import { profitAndLoss, balanceSheet, cashFlow, customerStatement } from './statements.mjs';
 import { salaryAnnexureII } from './salary-annexure.mjs';
+import { recordOpeningBalance, recordOwnerMoney, ownerEntries, correctOwnerEntry, checkOwnerEntries } from './opening-money.mjs';
 import { recordSupplierNote } from './supplier-notes.mjs';
 import { tdsCertificates } from './tds-certificates.mjs';
 import { importPosSales } from './import-pos.mjs';
@@ -151,7 +153,7 @@ import { runSandboxOperation } from './sandbox-adapter.mjs';
 import { QUICKO_TOOLS } from './quicko-tools.mjs';
 import { requestApproval, decideApproval, approvalStatus, normalizeActor } from './approvals.mjs';
 import { normalizeClientId, getBook } from './books.mjs';
-import { refreshExceptions, listExceptions, summarise, decideException } from './exceptions.mjs';
+import { refreshExceptions, listExceptions, summarise, decideException, setExceptionRefresher } from './exceptions.mjs';
 import { appendAuditEvent } from './ca-api.mjs';
 import { liveCallsEnabled, mockModeEnabled } from './runtime-config.mjs';
 import { seedDemo } from './store.mjs';
@@ -195,6 +197,21 @@ function reconcileFor(state, asOfDate) {
 function activeClientId(state) {
   return normalizeClientId(state.activeClientId);
 }
+
+function refreshClientExceptions(state, asOfDate, deadlines, clientId) {
+  const reconcile = state.files.gstr2b ? reconcileFor(state, asOfDate) : null;
+  const refreshed = refreshExceptions(state, { deadlines, reconcile }, { asOfDate, clientId });
+  return { refreshed, reconcile };
+}
+
+function refreshOwnExceptions(state) {
+  const asOfDate = localToday();
+  const clientId = String(state.activeClientId || 'SELF');
+  const mine = (deadlineRun(state, { asOfDate }).deadlines || []).filter((row) => row.clientId === clientId);
+  refreshClientExceptions(state, asOfDate, mine, clientId);
+}
+
+setExceptionRefresher(refreshOwnExceptions);
 
 export const TOOLS = [
   {
@@ -1380,7 +1397,7 @@ export const TOOLS = [
     name: 'create_quote',
     title: 'Quote, proforma, sales order or delivery challan',
     description: 'Make a sales document for a customer with GST worked out as on an invoice: a quotation (kind quote, the default, QT-), a proforma invoice (proforma, PI-), a sales order (order, SO-) or a delivery challan for goods moved without a sale (challan, DC-, with the reason: job-work, approval, line-sale, exhibition, own-use or other). Quotes and proformas are valid for a number of days (30 unless given). It posts nothing to the books and is not in any return until it becomes an invoice.',
-    args: ['partyName', 'partyGstin', 'lines', 'date', 'validDays', 'taxJurisdiction', 'taxExempt', 'exemptionReason', 'kind', 'reason'],
+    args: ['partyName', 'partyGstin', 'partyState', 'lines', 'date', 'validDays', 'taxJurisdiction', 'taxExempt', 'exemptionReason', 'kind', 'reason'],
     run: (state, args = {}) => createQuote(state, countryOf(state) === 'IN' ? withItemUnits(state, args) : args),
   },
   {
@@ -1394,7 +1411,7 @@ export const TOOLS = [
     name: 'convert_quote',
     title: 'Invoice from quote, proforma, order or challan',
     description: 'Raise the tax invoice for a quote, proforma, sales order or delivery challan with the same lines, linked both ways. A declined, cancelled, returned or already-invoiced document is refused, and so is a job-work challan, which is not a sale.',
-    args: ['id', 'date'],
+    args: ['id', 'date', 'partyState'],
     run: (state, args = {}) => {
       const checked = countryOf(state) === 'IN' ? checkConvert(state, args) : null;
       const expired = checked?.ok ? expiredSale(state, invoiceArgsFromQuote(checked.quote, args)) : null;
@@ -1418,7 +1435,7 @@ export const TOOLS = [
     name: 'add_recurring',
     title: 'Repeat an invoice, bill or expense',
     description: 'Set an invoice (kind invoice: partyName, partyGstin, lines), a supplier bill (kind bill: partyName, partyGstin, lines) or an expense paid from the bank (kind expense: amount, narration, payee, head, gstRate, supplierGstin) to repeat every week, month, quarter, half-year or year from a start date, optionally until an end date. The daily run posts each one on its date exactly as if it was entered by hand. Owner only.',
-    args: ['kind', 'every', 'startDate', 'endDate', 'partyName', 'partyGstin', 'lines', 'paymentTermsDays', 'taxJurisdiction', 'taxExempt', 'exemptionReason', 'narration', 'amount', 'gstRate', 'payee', 'supplierGstin', 'head'],
+    args: ['kind', 'every', 'startDate', 'endDate', 'partyName', 'partyGstin', 'partyState', 'lines', 'paymentTermsDays', 'taxJurisdiction', 'taxExempt', 'exemptionReason', 'narration', 'amount', 'gstRate', 'payee', 'supplierGstin', 'head'],
     run: (state, args = {}) => addRecurring(state, args),
   },
   {
@@ -1452,8 +1469,8 @@ export const TOOLS = [
   {
     name: 'match_bank_line',
     title: 'Match a statement line',
-    description: 'Settle one open statement line (BL-000012): link it to an entry already in the books (kind books, transferId), book it as a receipt from a customer (kind receipt, partyName or invoiceId, oldest open invoices first), a payment to a supplier (kind payment, partyName or billId), an expense (kind expense, head), bank charges (kind charge), interest from the bank (kind interest), a move between your own accounts (kind transfer, otherAccount) or ignore it (kind ignore). remember true saves a rule so lines like it book on their own.',
-    args: ['lineId', 'kind', 'transferId', 'invoiceId', 'billId', 'partyName', 'head', 'otherAccount', 'note', 'remember'],
+    description: 'Settle one open statement line (BL-000012): link it to an entry already in the books (kind books, transferId), book it as a receipt from a customer (kind receipt, partyName or invoiceId, oldest open invoices first), a payment to a supplier (kind payment, partyName or billId), an expense (kind expense, head), bank charges (kind charge), interest from the bank (kind interest), a move between your own accounts (kind transfer, otherAccount), money the owner put in, lent or took out (kind owner, ownerKind in, loan or out) or ignore it (kind ignore). remember true saves a rule so lines like it book on their own.',
+    args: ['lineId', 'kind', 'transferId', 'invoiceId', 'billId', 'partyName', 'head', 'otherAccount', 'ownerKind', 'note', 'remember'],
     run: (state, args = {}) => matchBankLine(state, args),
   },
   {
@@ -1602,6 +1619,41 @@ export const TOOLS = [
     description: 'Set how many days a customer has to pay (0 means on receipt). New invoices to them get a due date; old invoices keep theirs.',
     args: ['partyName', 'partyGstin', 'days'],
     run: (state, args = {}) => setPaymentTerms(state, args),
+  },
+  {
+    name: 'record_opening_balance',
+    title: 'Opening balance of an account',
+    description: 'Record what a bank or cash account held when the books start, once for each account: the account (bank, cash or one of your own accounts), an amount and a date. It posts against Opening balance equity and waits for the CA\'s check.',
+    args: ['account', 'amount', 'date'],
+    run: (state, args = {}) => recordOpeningBalance(state, args),
+  },
+  {
+    name: 'record_owner_money',
+    title: 'Money the owner put in or took out',
+    description: 'Record money the owner put in (in), took out (out) or lent to the business (loan), with an amount, a date and whether it went through the bank or cash. It waits for the CA\'s check.',
+    args: ['kind', 'amount', 'date', 'paidBy', 'note'],
+    run: (state, args = {}) => recordOwnerMoney(state, args),
+  },
+  {
+    name: 'correct_owner_entry',
+    title: 'Correct an opening balance or owner money entry',
+    description: 'Put right a typing mistake in an opening balance (OB-0001) or an owner money entry (OM-0001): the old entry is reversed and the new one posted, and both stay in the history. Give the id and what changes: amount, date, account or paidBy, kind. Not for a closed month.',
+    args: ['id', 'amount', 'date', 'account', 'paidBy', 'kind', 'note'],
+    run: (state, args = {}) => correctOwnerEntry(state, args),
+  },
+  {
+    name: 'check_owner_entries',
+    title: 'Mark opening balances and owner money as checked',
+    description: 'The CA marks an opening balance or owner money entry (id) as checked, or every one still waiting (no id). Only the CA does this.',
+    args: ['id', 'note'],
+    run: (state, args = {}) => checkOwnerEntries(state, args),
+  },
+  {
+    name: 'list_owner_entries',
+    title: 'Opening balances and owner money',
+    description: 'The opening balances and the owner money recorded so far, and how many wait for the CA\'s check. Read-only.',
+    args: [],
+    run: (state) => ownerEntries(state),
   },
   {
     name: 'set_cash_balance',
@@ -2855,6 +2907,7 @@ export const TOOLS = [
       if (!account) return fail('ACCOUNT_NOT_FOUND', { account: args.account });
       const hold = args.post === 'hold';
       const good = (result.rows || []).filter((r) => !r._blocking);
+      if (!good.length) return fail('NOT_A_BANK_STATEMENT', { hint: "This doesn't look like a bank statement. No rows could be read from it, so nothing was imported." });
       const taken = recordStatementLines(state, good, { account: account.id, fileLabel: args.fileName || 'bank', issues: result.issues || [] });
       const openIds = taken.newLines.filter((line) => line.status === 'unmatched').map((line) => line.id);
       const ruled = openIds.length ? runBankRules(state, { account: account.id, lineIds: openIds }) : { made: [], failed: [] };
@@ -3577,10 +3630,7 @@ export const TOOLS = [
         return ok({ asOfDate, scope: 'firm', summary: summarise(rows), exceptions: rows });
       }
       const clientId = String(state.activeClientId || 'SELF');
-      const reconcile = state.files.gstr2b
-        ? reconcileFor(state, asOfDate)
-        : null;
-      const refreshed = refreshExceptions(state, { deadlines: byClient.get(clientId) || [], reconcile }, { asOfDate, clientId });
+      const { refreshed, reconcile } = refreshClientExceptions(state, asOfDate, byClient.get(clientId) || [], clientId);
       const rows = listExceptions(state, filter);
       return ok({ asOfDate, scope: 'client', clientId, refreshed, reconciled: Boolean(reconcile), summary: summarise(rows), exceptions: rows });
     },
@@ -3592,6 +3642,7 @@ export const TOOLS = [
     args: ['id', 'decision', 'note', 'owner'],
     run: (state, args = {}) => {
       const root = state.__root || state;
+      refreshOwnExceptions(state);
       const out = decideException(root, state, { ...args, clientId: String(state.activeClientId || 'SELF'), actorId: args.actorId || 'ca' });
       return out.ok ? ok(out) : fail(out.error);
     },
@@ -3625,6 +3676,20 @@ export const TOOLS = [
     description: 'Move a posted expense to another head with a new entry, and remember the choice for that payee and description.',
     args: ['id', 'head'],
     run: (state, args) => retagExpense(state, args),
+  },
+  {
+    name: 'list_bills',
+    title: 'Supplier bills',
+    description: 'Supplier bills, newest first, a page at a time, optionally between two dates and open, paid or cancelled. Read-only.',
+    args: ['from', 'to', 'state', 'cursor', 'limit'],
+    run: (state, args = {}) => listBills(state, args),
+  },
+  {
+    name: 'list_parties',
+    title: 'Customers and suppliers',
+    description: 'Customers and suppliers by name, a page at a time, optionally searched by name or GSTIN. Read-only.',
+    args: ['kind', 'search', 'cursor', 'limit'],
+    run: (state, args = {}) => listParties(state, args),
   },
   {
     name: 'list_expenses',
@@ -3666,17 +3731,21 @@ function withTrustedActor(state, tool, args) {
   return trusted;
 }
 
-export const OWNER_OR_CA_TOOLS = Object.freeze(new Set(['set_tds_deductor', 'set_registration', 'retire_registration', 'set_business_address', 'set_costing_method', 'close_year', 'set_channel_identity', 'set_sales_tax_nexus', 'set_suta_rate']));
+export const OWNER_OR_CA_TOOLS = Object.freeze(new Set(['month_close_approve', 'lock_period', 'unlock_period', 'approve_payroll', 'set_gst_credit_opening', 'set_withholding', 'set_contractor', 'set_sales_tax_rate', 'record_filing', 'record_gst_payment', 'push_tally', 'set_tds_deductor', 'set_registration', 'retire_registration', 'set_business_address', 'set_costing_method', 'close_year', 'set_channel_identity', 'set_sales_tax_nexus', 'set_suta_rate', 'record_opening_balance', 'record_owner_money', 'correct_owner_entry', 'check_owner_entries']));
 
-export function staffBarredFrom(state, name) {
+export function ownerOrCaOnly(name, args = {}) {
+  return OWNER_OR_CA_TOOLS.has(name) || (name === 'match_bank_line' && String(args?.kind ?? '').toLowerCase() === 'owner');
+}
+
+export function staffBarredFrom(state, name, args = {}) {
   const actor = state && state.__actor;
-  return Boolean(actor && actor.userId && actor.role === 'staff' && OWNER_OR_CA_TOOLS.has(name));
+  return Boolean(actor && actor.userId && actor.role === 'staff' && ownerOrCaOnly(name, args));
 }
 
 export async function runTool(state, name, args = {}) {
   const tool = TOOL_MAP[name];
   if (!tool) return fail(`Unknown tool ${name}`);
-  if (staffBarredFrom(state, name)) return fail('OWNER_OR_CA_ONLY', { tool: name, hint: 'The owner or the accountant changes this setting.' });
+  if (staffBarredFrom(state, name, args)) return fail('OWNER_OR_CA_ONLY', { tool: name, hint: 'The owner or the accountant changes this setting.' });
   const country = countryOf(state);
   if (!toolServesCountry(name, country)) return fail('NOT_FOR_COUNTRY', { tool: name, country });
   try {

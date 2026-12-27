@@ -1,3 +1,5 @@
+import { openingBalanceWords, ownerMoneyWords, correctionWords, checkWords } from './opening-money.mjs';
+import { rawDraft, markDraftPosted } from './drafts.mjs';
 import { bulkImportWords } from './bulk-import.mjs';
 import { TOOLS, runTool } from './tools.mjs';
 import { engineWords } from './countries/engines.mjs';
@@ -417,6 +419,10 @@ function fmtToolResultCore(name, result, args) {
   if (name === 'set_bank_account' && result.account) return accountWords(result);
   if (name === 'list_bank_accounts' && result.data) return accountsWords(result.data, money);
   if (name === 'record_transfer' && result.transfer) return transferWords(result, money);
+  if (name === 'record_opening_balance' && result.entry) return openingBalanceWords(result, money);
+  if (name === 'record_owner_money' && result.entry) return ownerMoneyWords(result, money);
+  if (name === 'correct_owner_entry' && result.entry) return correctionWords(result, money);
+  if (name === 'check_owner_entries' && result.checked) return checkWords(result);
   if (name === 'mark_quote' && result.quote) {
     return `${result.quote.id} marked ${result.quote.status}.`;
   }
@@ -1151,17 +1157,28 @@ async function runConfirmation(state, decision) {
     const why = taken.error === 'EXPIRED'
       ? 'That preview is more than ten minutes old, so I discarded it. Say it again if you still want it.'
       : taken.error === 'TOKEN_MISMATCH'
-        ? 'That confirmation code does not match the preview I am holding, so I discarded it.'
+        ? (taken.kept ? 'That code does not match the preview I am holding, so nothing was posted. The preview is still waiting.' : 'That confirmation code does not match the preview I am holding, so I discarded it.')
         : NOTHING_PENDING;
     return { reply: why, tools: [], posted: false, error: taken.error };
   }
   const { pending } = taken;
+  if (pending.draftId) {
+    const draft = rawDraft(state, pending.draftId);
+    if (!draft || draft.state !== 'open') {
+      return { reply: 'That draft is no longer open, so nothing was posted.', tools: [], posted: false, error: 'DRAFT_NOT_OPEN', state: draft ? draft.state : 'missing' };
+    }
+  }
   const resolved = resolveImportContent(state, pending.name, openPendingArgs(pending.name, pending.args));
   if (!resolved.ok) return unreadableFile(resolved.error);
   const recheck = validateAppToolCall(pending.name, resolved.args);
   if (!recheck.ok) return { reply: notAccepted(recheck.error), tools: [], blocked: true };
   const result = await runPlanned(state, pending.name, resolved.args, pending.clearsPendingFile);
   const out = { reply: fmtToolResult(pending.name, result), tools: [{ name: pending.name, result }], posted: result.ok !== false, confirmed: true };
+  if (out.posted && pending.draftId) {
+    const by = state.__actor || null;
+    const marked = markDraftPosted(state, pending.draftId, by, new Date().toISOString());
+    if (marked) out.draftId = marked.id;
+  }
   state.lastConfirmation = { token: pending.token, tool: pending.name, reply: out.reply, posted: out.posted };
   return out;
 }

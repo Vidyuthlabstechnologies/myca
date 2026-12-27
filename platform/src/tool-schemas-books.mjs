@@ -212,6 +212,48 @@ export const BOOKS_TOOL_SCHEMAS = {
       on: { type: 'string', pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' },
     },
   },
+  record_opening_balance: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['account', 'amount'],
+    properties: {
+      account: { type: 'string', minLength: 1, maxLength: 60 },
+      amount: { type: 'number', exclusiveMinimum: 0 },
+      date: { type: 'string' },
+    },
+  },
+  record_owner_money: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['kind', 'amount', 'paidBy'],
+    properties: {
+      kind: { type: 'string', enum: ['in', 'out', 'loan'] },
+      amount: { type: 'number', exclusiveMinimum: 0 },
+      date: { type: 'string' },
+      paidBy: { type: 'string', minLength: 1, maxLength: 60 },
+      note: { type: 'string', maxLength: 200 },
+    },
+  },
+  correct_owner_entry: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['id'],
+    properties: {
+      id: { type: 'string', pattern: '^O[BM]-[0-9]{4,}$' },
+      amount: { type: 'number', exclusiveMinimum: 0 },
+      date: { type: 'string' },
+      account: { type: 'string', minLength: 1, maxLength: 60 },
+      paidBy: { type: 'string', minLength: 1, maxLength: 60 },
+      kind: { type: 'string', enum: ['in', 'out', 'loan'] },
+      note: { type: 'string', maxLength: 200 },
+    },
+  },
+  check_owner_entries: {
+    type: 'object',
+    additionalProperties: false,
+    properties: { id: { type: 'string', maxLength: 12 }, note: { type: 'string', maxLength: 200 } },
+  },
+  list_owner_entries: { type: 'object', additionalProperties: false, properties: {} },
   set_cash_balance: {
     type: 'object',
     additionalProperties: false,
@@ -238,7 +280,8 @@ export const BOOKS_TOOL_SCHEMAS = {
     required: ['lineId', 'kind'],
     properties: {
       lineId: { type: 'string', pattern: '^BL-[0-9]{6,}$' },
-      kind: { type: 'string', enum: ['books', 'receipt', 'payment', 'expense', 'charge', 'interest', 'transfer', 'ignore'] },
+      kind: { type: 'string', enum: ['books', 'receipt', 'payment', 'expense', 'charge', 'interest', 'transfer', 'owner', 'ignore'] },
+      ownerKind: { type: 'string', enum: ['in', 'out', 'loan'] },
       transferId: { type: 'string', maxLength: 40 },
       invoiceId: { type: 'string', maxLength: 40 },
       billId: { type: 'string', maxLength: 40 },

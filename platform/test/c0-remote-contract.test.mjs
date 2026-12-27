@@ -48,11 +48,13 @@ test('confirmPending needs a well-formed token and leaves the preview alone with
   assert.equal(state.invoices.length, 0);
 });
 
-test('a wrong token discards the preview and posts nothing', async () => {
+test('a wrong token posts nothing and the preview keeps waiting, until too many wrong tries', async () => {
   const state = createState();
   propose(state, 'create_invoice', SALE);
   const out = await confirmPending(state, 'abcdefabcdef');
   assert.equal(out.error, 'TOKEN_MISMATCH');
+  assert.notEqual(state.pendingChatAction, null);
+  for (let n = 0; n < 4; n += 1) await confirmPending(state, `abcdef00000${n}`);
   assert.equal(state.pendingChatAction, null);
   assert.equal(state.invoices.length, 0);
 });

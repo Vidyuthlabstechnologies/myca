@@ -1,0 +1,7 @@
+[
+  { "status": 401, "body": { "ok": false, "error": "BAD_PASS", "reason": "ALREADY_USED" } },
+  { "status": 403, "body": { "ok": false, "error": "CONSENT_REQUIRED", "document": "privacy", "version": "india-2026-11-23" } },
+  { "status": 404, "body": { "ok": false, "error": "COMPANY_NOT_LINKED" } },
+  { "status": 409, "body": { "ok": false, "error": "ALREADY_LINKED" } },
+  { "status": 429, "body": { "ok": false, "error": "RATE_LIMITED", "retryAfterSeconds": 30 } }
+]
