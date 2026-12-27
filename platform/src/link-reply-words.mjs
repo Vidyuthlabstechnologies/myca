@@ -1,12 +1,16 @@
-const LEAD = /(^|[.!?:]\s+|\n[ \t]*(?:[·•-][ \t]*)?)(Say|Reply|Type|Write|Send)\b/g;
-const INLINE = /\s*[;,]\s*(?:say|reply|type)\s+["“][^"”]*["”][^.\n]*/gi;
-const EMPTY_REPLY = 'More detail is needed to do that.';
+const SENTENCE_LEAD = /(^|[.!?]\s+|\n)(Say|Reply)\s+["“]/g;
+const INLINE = /; (?:say|reply) "[^"\n]{1,120}"[^.\n]{0,160}/g;
+const AFTER_QUOTE = /^\s*(?:to\b|first\b|followed\b|with\b|if\b|for\b|and\b|\.|,|$)/;
+const FIELDS = new Set(['reply', 'hint', 'summary', 'effects', 'blockers']);
+const LONGEST = 20000;
 
-function sentenceEnd(text, from) {
-  let quoted = false;
+function sentenceEnd(text, from, inside) {
+  let quoted = inside;
   for (let i = from; i < text.length; i += 1) {
     const ch = text[i];
-    if (ch === '"' || ch === '“' || ch === '”') quoted = ch === '“' ? true : ch === '”' ? false : !quoted;
+    if (ch === '"') quoted = !quoted;
+    else if (ch === '“') quoted = true;
+    else if (ch === '”') quoted = false;
     else if (ch === '\n' && !quoted) return i;
     else if (!quoted && (ch === '.' || ch === '!' || ch === '?') && (i + 1 >= text.length || /\s/.test(text[i + 1]))) return i + 1;
   }
@@ -15,36 +19,34 @@ function sentenceEnd(text, from) {
 
 export function withoutChatWordsIn(text) {
   const original = String(text);
-  if (!/(Say|Reply|Type|Write|Send|say|reply|type)\b/.test(original) || !/["“]/.test(original)) return original;
-  let out = original;
-  let guard = 0;
-  for (let again = true; again && guard < 40; guard += 1) {
-    again = false;
-    LEAD.lastIndex = 0;
-    let found;
-    while ((found = LEAD.exec(out))) {
-      const start = found.index + found[1].length;
-      const end = sentenceEnd(out, start + found[2].length);
-      const sentence = out.slice(start, end);
-      if (found[2] !== 'Reply' && !/["“]/.test(sentence)) continue;
-      const before = out.slice(0, start).replace(/[ \t]+$/, found[1].includes('\n') ? '' : ' ');
-      const after = out.slice(end).replace(/^[ \t]+/, '');
-      out = `${before}${after}`;
-      again = true;
-      break;
-    }
+  if (original.length > LONGEST || !/(?:Say|Reply|say|reply)\s+["“]/.test(original)) return original;
+  let out = '';
+  let last = 0;
+  SENTENCE_LEAD.lastIndex = 0;
+  let found;
+  while ((found = SENTENCE_LEAD.exec(original))) {
+    const start = found.index + found[1].length;
+    const opened = found.index + found[0].length;
+    const closing = original.slice(opened).search(/["”]/);
+    const after = closing < 0 ? '' : original.slice(opened + closing + 1, opened + closing + 12);
+    if (closing < 0 || !AFTER_QUOTE.test(after)) continue;
+    const end = sentenceEnd(original, opened, true);
+    out += original.slice(last, start);
+    last = end;
+    while (original[last] === ' ' || original[last] === '\t') last += 1;
+    SENTENCE_LEAD.lastIndex = Math.max(end, SENTENCE_LEAD.lastIndex);
   }
-  out = out.replace(INLINE, '');
-  out = out.replace(/[ \t]+\n/g, '\n').replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
-  return out || EMPTY_REPLY;
+  out += original.slice(last);
+  out = out.replace(INLINE, '').replace(/[ \t]+(\n|$)/g, '$1').trim();
+  return out || original;
 }
 
-export function withoutChatWords(value) {
-  if (typeof value === 'string') return withoutChatWordsIn(value);
-  if (Array.isArray(value)) return value.map(withoutChatWords);
+export function withoutChatWords(value, key = '') {
+  if (typeof value === 'string') return FIELDS.has(key) ? withoutChatWordsIn(value) : value;
+  if (Array.isArray(value)) return value.map((item) => withoutChatWords(item, key));
   if (value && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype) {
     const next = {};
-    for (const [key, item] of Object.entries(value)) next[key] = withoutChatWords(item);
+    for (const [name, item] of Object.entries(value)) next[name] = withoutChatWords(item, name);
     return next;
   }
   return value;

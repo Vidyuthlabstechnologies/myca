@@ -17,7 +17,7 @@ import { postingDate, localToday } from './dates.mjs';
 import { cessLineNotInForce, chargesCess } from './compensation-cess.mjs';
 import { engineBooks } from './countries/engines.mjs';
 import { isPeriodLocked } from './period-lock.mjs';
-import { lastGstRateFor, lastHsnFor, planPayment, allocateDiscount, repeatedSupplierBill, purchaseCreditOf } from './invoice.mjs';
+import { lastGstRateFor, lastHsnFor, planPayment, allocateDiscount, repeatedSupplierBill, purchaseCreditOf, partyStateProblem } from './invoice.mjs';
 import { redemptionPreviewWords, earnPreview, loyaltySettings, STORE_NO_POINTS } from './loyalty.mjs';
 import { planSupplierReminder } from './supplier-reminders.mjs';
 import { planTds, tdsWords, wantsTds } from './tds-deduction.mjs';
@@ -97,6 +97,8 @@ export function documentPreview(state, args, kind, { earnsPoints = true } = {}) 
   if (cessOutOfForce) blockers.push(`${(args.lines || []).length > 1 ? `Line ${cessOutOfForce.line}: ` : ''}${cessOutOfForce.hint}`);
   const regd = regArg(state, args.registrationGstin);
   if (!regd.ok) blockers.push(`${args.registrationGstin} is not a registration of this business.`);
+  const badState = exportSale ? null : partyStateProblem(args.partyState);
+  if (badState) blockers.push(badState.hint);
   const ownState = regd.ok ? regd.registration.state : company.state;
   const pos = exportSale
     ? '96'
@@ -684,7 +686,7 @@ const RECURRING_REASONS = {
 
 export function recurringPreview(state, args) {
   const planned = planRecurring(state, args);
-  if (!planned.ok) return { blockers: [RECURRING_REASONS[planned.error] || QUOTE_REASONS[planned.error] || planned.error], summary: '', effects: [], figures: {} };
+  if (!planned.ok) return { blockers: [RECURRING_REASONS[planned.error] || QUOTE_REASONS[planned.error] || planned.hint || planned.error], summary: '', effects: [], figures: {} };
   const { plan } = planned;
   const what = { invoice: `Invoice to ${plan.party}`, bill: `Bill from ${plan.party}`, expense: `Expense${plan.party ? ` ${plan.party}` : ''}` }[plan.kind];
   return {
@@ -706,7 +708,7 @@ const CHALLAN_REASON_WORDS = { 'job-work': 'goods sent for job work', approval: 
 
 export function quotePreview(state, args) {
   const planned = planQuote(state, args);
-  if (!planned.ok) return { blockers: [QUOTE_REASONS[planned.error] || planned.error], summary: '', effects: [], figures: {} };
+  if (!planned.ok) return { blockers: [QUOTE_REASONS[planned.error] || planned.hint || planned.error], summary: '', effects: [], figures: {} };
   const { plan } = planned;
   const heads = plan.igst > 0 ? `IGST ${money(plan.igst)}` : `CGST ${money(plan.cgst)} + SGST ${money(plan.sgst)}`;
   return {
@@ -728,7 +730,7 @@ export function markQuotePreview(state, args) {
 
 export function convertPreview(state, args) {
   const checked = checkConvert(state, args);
-  if (!checked.ok) return { blockers: [QUOTE_REASONS[checked.error] || checked.error], summary: '', effects: [], figures: {} };
+  if (!checked.ok) return { blockers: [QUOTE_REASONS[checked.error] || checked.hint || checked.error], summary: '', effects: [], figures: {} };
   const fromStore = checked.quote.source === 'store';
   const invoice = documentPreview(state, invoiceArgsFromQuote(checked.quote, args), 'sale', { earnsPoints: !fromStore });
   const note = checked.expired ? ` The quote expired on ${checked.quote.validUntil}.` : '';

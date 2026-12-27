@@ -828,6 +828,8 @@ function planExpenseMatch(state, line, intent, kind) {
 }
 
 function planOwnerMatch(state, line, intent) {
+  const actor = state && state.__actor;
+  if (actor && actor.userId && actor.role === 'staff') return fail('OWNER_OR_CA_ONLY', { hint: 'The owner or the accountant records owner money.' });
   const inbound = sideOf(line) === 'in';
   const ownerKind = String(intent.ownerKind || (inbound ? 'in' : 'out')).trim().toLowerCase();
   if (inbound ? !['in', 'loan'].includes(ownerKind) : ownerKind !== 'out') return fail('SIDE_MISMATCH', { kind: 'owner', side: inbound ? 'in' : 'out' });
@@ -1023,7 +1025,7 @@ export function applyMatch(state, line, plan, { ruleId = null, note = '' } = {})
     const made = postOwnerMoneyForLine(state, { ...line, account: own ? own.id : line.account, ownAccount: own || null }, plan);
     if (!made.ok) return made;
     booking.transferIds.push(made.entry.transferId);
-    posted.push({ transferId: made.entry.transferId, kind: 'owner', id: made.entry.id });
+    posted.push({ transferId: made.entry.transferId, kind: 'owner', id: made.entry.id, ownerKind: made.entry.kind });
     id = made.entry.id;
   } else if (plan.kind === 'interest') {
     const made = postInterest(state, line, plan, booking);
@@ -1362,7 +1364,10 @@ function kindWords(line, posted) {
     case 'expense': return `an expense (${ids})`;
     case 'interest': return 'interest income';
     case 'transfer': return `transfer ${ids}`;
-    case 'owner': return `money the owner ${line.in ? 'put in' : 'took out'} (${ids})`;
+    case 'owner': {
+      const said = posted.find((item) => item.kind === 'owner');
+      return `${said && said.ownerKind === 'loan' ? 'a loan from the owner' : said && said.ownerKind === 'out' ? 'money the owner took out' : 'money the owner put in'} (${ids})`;
+    }
     default: return line.match.kind;
   }
 }

@@ -1,6 +1,6 @@
 import { localToday, postingDate } from './dates.mjs';
 import { countryOf } from './country.mjs';
-import { createInvoice, createPurchase } from './invoice.mjs';
+import { createInvoice, createPurchase, partyStateProblem } from './invoice.mjs';
 import { createUsInvoice, createUsPurchase } from './us-sales.mjs';
 import { planExpense, postExpense } from './expenses.mjs';
 import { planQuote } from './quotes.mjs';
@@ -77,6 +77,8 @@ function checkTemplate(state, kind, template, date) {
 }
 
 export function planRecurring(state, args = {}) {
+  const stateProblem = partyStateProblem(args.partyState);
+  if (stateProblem) return stateProblem;
   const kind = String(args.kind || 'invoice');
   if (!RECURRING_KINDS.includes(kind)) return fail('BAD_KIND');
   const every = String(args.every || 'month');

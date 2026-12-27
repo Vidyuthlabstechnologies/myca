@@ -234,6 +234,25 @@ export const BOOKS_TOOL_SCHEMAS = {
       note: { type: 'string', maxLength: 200 },
     },
   },
+  correct_owner_entry: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['id'],
+    properties: {
+      id: { type: 'string', pattern: '^O[BM]-[0-9]{4,}$' },
+      amount: { type: 'number', exclusiveMinimum: 0 },
+      date: { type: 'string' },
+      account: { type: 'string', minLength: 1, maxLength: 60 },
+      paidBy: { type: 'string', minLength: 1, maxLength: 60 },
+      kind: { type: 'string', enum: ['in', 'out', 'loan'] },
+      note: { type: 'string', maxLength: 200 },
+    },
+  },
+  check_owner_entries: {
+    type: 'object',
+    additionalProperties: false,
+    properties: { id: { type: 'string', maxLength: 12 }, note: { type: 'string', maxLength: 200 } },
+  },
   list_owner_entries: { type: 'object', additionalProperties: false, properties: {} },
   set_cash_balance: {
     type: 'object',

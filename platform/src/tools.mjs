@@ -100,7 +100,7 @@ import { importUsInvoices } from './import-us-books.mjs';
 import { exportTrialBalance } from './trial-balance-export.mjs';
 import { profitAndLoss, balanceSheet, cashFlow, customerStatement } from './statements.mjs';
 import { salaryAnnexureII } from './salary-annexure.mjs';
-import { recordOpeningBalance, recordOwnerMoney, ownerEntries } from './opening-money.mjs';
+import { recordOpeningBalance, recordOwnerMoney, ownerEntries, correctOwnerEntry, checkOwnerEntries } from './opening-money.mjs';
 import { recordSupplierNote } from './supplier-notes.mjs';
 import { tdsCertificates } from './tds-certificates.mjs';
 import { importPosSales } from './import-pos.mjs';
@@ -1633,6 +1633,20 @@ export const TOOLS = [
     description: 'Record money the owner put in (in), took out (out) or lent to the business (loan), with an amount, a date and whether it went through the bank or cash. It waits for the CA\'s check.',
     args: ['kind', 'amount', 'date', 'paidBy', 'note'],
     run: (state, args = {}) => recordOwnerMoney(state, args),
+  },
+  {
+    name: 'correct_owner_entry',
+    title: 'Correct an opening balance or owner money entry',
+    description: 'Put right a typing mistake in an opening balance (OB-0001) or an owner money entry (OM-0001): the old entry is reversed and the new one posted, and both stay in the history. Give the id and what changes: amount, date, account or paidBy, kind. Not for a closed month.',
+    args: ['id', 'amount', 'date', 'account', 'paidBy', 'kind', 'note'],
+    run: (state, args = {}) => correctOwnerEntry(state, args),
+  },
+  {
+    name: 'check_owner_entries',
+    title: 'Mark opening balances and owner money as checked',
+    description: 'The CA marks an opening balance or owner money entry (id) as checked, or every one still waiting (no id). Only the CA does this.',
+    args: ['id', 'note'],
+    run: (state, args = {}) => checkOwnerEntries(state, args),
   },
   {
     name: 'list_owner_entries',
@@ -3717,17 +3731,21 @@ function withTrustedActor(state, tool, args) {
   return trusted;
 }
 
-export const OWNER_OR_CA_TOOLS = Object.freeze(new Set(['month_close_approve', 'lock_period', 'unlock_period', 'approve_payroll', 'set_gst_credit_opening', 'set_withholding', 'set_contractor', 'set_sales_tax_rate', 'record_filing', 'record_gst_payment', 'push_tally', 'set_tds_deductor', 'set_registration', 'retire_registration', 'set_business_address', 'set_costing_method', 'close_year', 'set_channel_identity', 'set_sales_tax_nexus', 'set_suta_rate', 'record_opening_balance', 'record_owner_money']));
+export const OWNER_OR_CA_TOOLS = Object.freeze(new Set(['month_close_approve', 'lock_period', 'unlock_period', 'approve_payroll', 'set_gst_credit_opening', 'set_withholding', 'set_contractor', 'set_sales_tax_rate', 'record_filing', 'record_gst_payment', 'push_tally', 'set_tds_deductor', 'set_registration', 'retire_registration', 'set_business_address', 'set_costing_method', 'close_year', 'set_channel_identity', 'set_sales_tax_nexus', 'set_suta_rate', 'record_opening_balance', 'record_owner_money', 'correct_owner_entry', 'check_owner_entries']));
 
-export function staffBarredFrom(state, name) {
+export function ownerOrCaOnly(name, args = {}) {
+  return OWNER_OR_CA_TOOLS.has(name) || (name === 'match_bank_line' && String(args?.kind ?? '').toLowerCase() === 'owner');
+}
+
+export function staffBarredFrom(state, name, args = {}) {
   const actor = state && state.__actor;
-  return Boolean(actor && actor.userId && actor.role === 'staff' && OWNER_OR_CA_TOOLS.has(name));
+  return Boolean(actor && actor.userId && actor.role === 'staff' && ownerOrCaOnly(name, args));
 }
 
 export async function runTool(state, name, args = {}) {
   const tool = TOOL_MAP[name];
   if (!tool) return fail(`Unknown tool ${name}`);
-  if (staffBarredFrom(state, name)) return fail('OWNER_OR_CA_ONLY', { tool: name, hint: 'The owner or the accountant changes this setting.' });
+  if (staffBarredFrom(state, name, args)) return fail('OWNER_OR_CA_ONLY', { tool: name, hint: 'The owner or the accountant changes this setting.' });
   const country = countryOf(state);
   if (!toolServesCountry(name, country)) return fail('NOT_FOR_COUNTRY', { tool: name, country });
   try {

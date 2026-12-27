@@ -216,6 +216,8 @@ const TOOL_RISK = {
   record_transfer: 'writes_books',
   record_opening_balance: 'writes_books',
   record_owner_money: 'writes_books',
+  correct_owner_entry: 'writes_books',
+  check_owner_entries: 'writes_books',
   list_owner_entries: 'read_only',
   reply_ca: 'writes_books',
   close_ca: 'writes_books',

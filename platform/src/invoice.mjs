@@ -286,6 +286,8 @@ export function invoiceFigures(rawLines, specs, { supplierState, pos, exportSale
 export function planInvoice(state, input) {
   const company = state.company;
   if (company?.setupNeeded) return { ok: false, error: 'SETUP_REQUIRED' };
+  const stateProblem = input.exportSale ? null : partyStateProblem(input.partyState);
+  if (stateProblem) return stateProblem;
   const regd = regArg(state, input.registrationGstin);
   if (!regd.ok) return regd;
   const reg = regd.registration;
@@ -508,8 +510,18 @@ export function ensureVendor(state, { name, gstin, stateCode }) {
   return party;
 }
 
+const hasNumber = (value) => /[A-Za-z0-9]/.test(String(value ?? ''));
+
+export function partyStateProblem(value) {
+  const given = String(value ?? '').trim();
+  if (!given) return null;
+  const code = /^\d{1,2}$/.test(given) ? given.padStart(2, '0') : '';
+  const known = code && code !== '99' && (code === '96' || Object.hasOwn(gstinRules.STATE_CODES || {}, code));
+  return known ? null : { ok: false, error: 'INVALID_STATE', partyState: given, hint: `${given} is not a state code I know. Use the two-digit GST state code, for example 29 for Karnataka.` };
+}
+
 export function repeatedSupplierBill(state, input, date) {
-  const supplierInvoiceNo = String(input.supplierInvoiceNo ?? '').trim();
+  const supplierInvoiceNo = hasNumber(input.supplierInvoiceNo) ? String(input.supplierInvoiceNo).trim() : '';
   if (!supplierInvoiceNo || !date) return null;
   const key = (value) => String(value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   const gstinKey = normGstin(input.partyGstin);
@@ -533,6 +545,8 @@ export function purchaseCreditOf(state, input, { rcm = null } = {}) {
 export function createPurchase(state, input) {
   const company = state.company;
   if (company?.setupNeeded) return { ok: false, error: 'SETUP_REQUIRED' };
+  const stateProblem = partyStateProblem(input.partyState);
+  if (stateProblem) return stateProblem;
   const regd = regArg(state, input.registrationGstin);
   if (!regd.ok) return regd;
   const reg = regd.registration;
@@ -542,7 +556,7 @@ export function createPurchase(state, input) {
   if (input.id && idTaken(state.purchases, input.id)) return { ok: false, error: 'DUPLICATE_ID', id: input.id };
   const purchaseGstinProblem = badGstin(input.partyGstin);
   if (purchaseGstinProblem) return purchaseGstinProblem;
-  const supplierInvoiceNo = String(input.supplierInvoiceNo ?? '').trim();
+  const supplierInvoiceNo = hasNumber(input.supplierInvoiceNo) ? String(input.supplierInvoiceNo).trim() : '';
   if (supplierInvoiceNo.length > 16) return { ok: false, error: 'SUPPLIER_NUMBER_TOO_LONG', supplierInvoiceNo };
   if (supplierInvoiceNo) {
     const repeat = repeatedSupplierBill(state, input, date);

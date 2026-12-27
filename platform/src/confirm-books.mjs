@@ -23,7 +23,7 @@ import { planStockTransfer } from './stock-transfers.mjs';
 import { tally, bank } from './sprint-load.mjs';
 import { parseZohoBooksCsv } from './import-zoho.mjs';
 import { tallyXmlToDayBookCsv } from './tally-xml.mjs';
-import { planOpeningBalance, planOwnerMoney } from './opening-money.mjs';
+import { planOpeningBalance, planOwnerMoney, planCorrection } from './opening-money.mjs';
 import { findBankLine, planMatch, planBankCharges, planBankRule, planBankAccount, planTransfer, previewStatementLines, rulesOf, linesOf, accountFor, amountOf, sideOf, ruleMatches, docWords, ruleFromMatch } from './bank-recon.mjs';
 import { runBankRules, ruleWords } from './bank-rules.mjs';
 import { money } from './confirm-words.mjs';
@@ -183,6 +183,14 @@ export function tallyPreview(state, args, csv, label) {
 
 const BANK_REASONS = {
   OPENING_ALREADY_RECORDED: 'This account already has an opening balance.',
+  OWNER_OR_CA_ONLY: 'The owner or the accountant records owner money.',
+  DATE_IN_FUTURE: 'That date has not come yet.',
+  DATE_TOO_OLD: 'That date is too far back; use the date the books start.',
+  ENTRY_NOT_FOUND: 'That is not an opening balance or owner money entry here.',
+  ALREADY_CORRECTED: 'That entry was already corrected.',
+  CORRECT_FROM_BANK_LINE: 'That entry came from a statement line. Open the line again and match it the right way.',
+  CA_ONLY: 'Only your CA marks these as checked.',
+  NOTHING_TO_CHECK: 'Nothing is waiting for a check.',
   LINE_NOT_FOUND: 'That statement line is not in these books.',
   LINE_NOT_OPEN: 'That line is already matched, booked or ignored. Open it again first if that is wrong.',
   LINE_NOT_LINKED: 'That line is not matched to anything yet.',
@@ -338,6 +346,25 @@ export function openingBalancePreview(state, args) {
   if (!planned.ok) return bankBlocked(planned.error, planned.hint);
   const { plan } = planned;
   return { blockers: [], summary: `Record ${money(plan.amount)} as what ${plan.account.label} held on ${plan.date}.`, effects: ['It posts against Opening balance equity, once for this account.', 'It is marked as waiting for your CA\'s check.'], figures: { amount: plan.amount } };
+}
+
+export function correctOwnerEntryPreview(state, args) {
+  const planned = planCorrection(state, args);
+  if (!planned.ok) return bankBlocked(planned.error, planned.hint);
+  const { old, plan } = planned;
+  return { blockers: [], summary: `Correct ${old.id}: reverse ${money(old.amount)} dated ${old.date} and record ${money(plan.amount)} dated ${plan.date} through ${plan.account.label}.`, effects: ['The old entry stays in the history, marked as reversed.', 'The new entry waits for your CA\'s check.'], figures: { amount: plan.amount } };
+}
+
+export function checkOwnerEntriesPreview(state, args) {
+  const waiting = (state.ownerEntries || []).filter((entry) => entry.caCheck === 'waiting' && !entry.reversed);
+  const actor = state?.__actor;
+  if (actor && actor.userId && actor.role !== 'partner') return bankBlocked('CA_ONLY', 'Only your CA marks these as checked.');
+  const everything = !args.id || String(args.id).trim().toLowerCase() === 'all';
+  const one = !everything ? (state.ownerEntries || []).find((entry) => entry.id.toUpperCase() === String(args.id).trim().toUpperCase()) : null;
+  if (!everything && !one) return bankBlocked('ENTRY_NOT_FOUND', `${args.id} is not an opening balance or owner money entry here.`);
+  const count = one ? 1 : waiting.length;
+  if (!count) return bankBlocked('NOTHING_TO_CHECK', 'Nothing is waiting for a check.');
+  return { blockers: [], summary: one ? `Mark ${one.id} (${money(one.amount)}, ${one.date}) as checked.` : `Mark ${count} ${count === 1 ? 'entry' : 'entries'} as checked.`, effects: ['Nothing is posted. It only records that the CA has looked at them.'], figures: { entries: count } };
 }
 
 export function ownerMoneyPreview(state, args) {

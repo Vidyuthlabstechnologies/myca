@@ -8,6 +8,7 @@ import { lockPeriod } from '../src/period-lock.mjs';
 import { listAccounts } from '../src/ledger.mjs';
 import { createPurchase } from '../src/invoice.mjs';
 import { withoutChatWords, withoutChatWordsIn } from '../src/link-reply-words.mjs';
+import { localToday } from '../src/dates.mjs';
 
 function balanceOf(state, code) {
   const row = listAccounts(state.ledger).find((account) => account.code === code);
@@ -189,6 +190,168 @@ test('chat words come out of a reply for a linked session and nothing else chang
   assert.equal(withoutChatWordsIn('Used HSN 5208; say "HSN 5208" if it is the same goods.'), 'Used HSN 5208.');
   assert.equal(withoutChatWordsIn('Say the rate, or 0% if none applies.'), 'Say the rate, or 0% if none applies.');
   assert.equal(withoutChatWordsIn('Posted 1000.00 on 2026-01-01.'), 'Posted 1000.00 on 2026-01-01.');
-  const nested = withoutChatWords({ reply: 'Done. Say "review GST" to see it.', preview: { effects: ['Fine. Reply "yes" now.'], figures: { n: 3 } }, ok: true });
+  const nested = withoutChatWords({ reply: 'Done. Say "review GST" to see it.', preview: { effects: ['Fine. Reply "yes" to post it.'], figures: { n: 3 } }, ok: true });
   assert.deepEqual(nested, { reply: 'Done.', preview: { effects: ['Fine.'], figures: { n: 3 } }, ok: true });
+});
+
+test('chat words are taken out only where MyCA writes the sentence, never from people\'s data', () => {
+  const data = {
+    item: { name: 'Type "C" cable', description: 'Send "Quick" Couriers a box', note: 'Write "Well" Stationers' },
+    party: { name: 'Send "Quick" Couriers' },
+    csv: 'Write Well Stationers,"Reply ""ok"" to all",100\n',
+    reply: 'Saved Type "C" cable. Say "match bank" to go through them.',
+  };
+  const out = withoutChatWords(data);
+  assert.deepEqual(out.item, data.item);
+  assert.deepEqual(out.party, data.party);
+  assert.equal(out.csv, data.csv);
+  assert.equal(out.reply, 'Saved Type "C" cable.');
+  assert.equal(withoutChatWordsIn('Say "Quick" Couriers owes you 500.'), 'Say "Quick" Couriers owes you 500.');
+  assert.equal(withoutChatWordsIn('Say "match bank" to go through them.'), 'Say "match bank" to go through them.');
+});
+
+test('the chat word filter stays fast on long runs of spaces and long text', () => {
+  const spaces = ' '.repeat(5 * 1024 * 1024);
+  const started = Date.now();
+  withoutChatWords({ reply: spaces, content: spaces, rows: [{ narration: spaces }], summary: `a${spaces}b` });
+  withoutChatWordsIn(`Say "x"${spaces}to y. `.repeat(3));
+  withoutChatWordsIn('Say "a" to b. '.repeat(100000));
+  assert.ok(Date.now() - started < 500, `took ${Date.now() - started} ms`);
+});
+
+test('staff cannot post owner money through a bank line either', async () => {
+  const csv = ['Date,Narration,Chq/Ref Number,Withdrawal Amt,Deposit Amt,Balance', '05-09-2026,NEFT CR OWNER TOPUP,,,50000.00,50000.00'].join('\n');
+  for (const [role, allowed] of [['admin', true], ['partner', true], ['staff', false]]) {
+    const state = withRole(role);
+    await runTool(state, 'import_bank', { content: csv, type: 'csv', post: 'hold', fileName: 'a.csv' });
+    const args = { lineId: 'BL-000001', kind: 'owner', ownerKind: 'in' };
+    const preview = previewOf(state, 'match_bank_line', args);
+    assert.equal(preview.blockers.length === 0, allowed, `${role} preview ${JSON.stringify(preview.blockers)}`);
+    const out = await runTool(state, 'match_bank_line', args);
+    assert.equal(out.ok, allowed, `${role}: ${JSON.stringify(out).slice(0, 200)}`);
+    if (!allowed) assert.equal(out.error, 'OWNER_OR_CA_ONLY');
+    assert.equal(balanceOf(state, '3000'), allowed ? -50000 : 0);
+  }
+});
+
+test('opening balance refuses a future date and a date before 2000', async () => {
+  const state = withRole('admin');
+  const future = await runTool(state, 'record_opening_balance', { account: 'bank', amount: 100, date: '2999-02-05' });
+  assert.equal(future.error, 'DATE_IN_FUTURE');
+  const old = await runTool(state, 'record_opening_balance', { account: 'bank', amount: 100, date: '1999-12-31' });
+  assert.equal(old.error, 'DATE_TOO_OLD');
+  assert.match(previewOf(state, 'record_opening_balance', { account: 'bank', amount: 100, date: '2999-02-05' }).blockers.join(' '), /not come yet/);
+  assert.match(previewOf(state, 'record_owner_money', { kind: 'in', amount: 100, date: '1999-01-01', paidBy: 'bank' }).blockers.join(' '), /too far back/);
+  assert.equal(state.ownerEntries.length, 0);
+  assert.equal(balanceOf(state, '1002'), 0);
+  assert.equal((await runTool(state, 'record_opening_balance', { account: 'bank', amount: 100, date: localToday() })).ok, true);
+});
+
+test('the owner or CA corrects an opening balance: the old entry is reversed, both stay in the history', async () => {
+  const state = withRole('admin');
+  await runTool(state, 'record_opening_balance', { account: 'bank', amount: 50000, date: '2026-04-01' });
+  const id = state.ownerEntries[0].id;
+  const asked = propose(state, 'correct_owner_entry', { id, amount: 45000, date: '2026-04-01' });
+  assert.ok(asked.preview && asked.preview.token, JSON.stringify(asked).slice(0, 300));
+  const [first, second] = await Promise.all([confirmPending(state, asked.preview.token), confirmPending(state, asked.preview.token)]);
+  assert.equal([first, second].filter((out) => out.posted === true).length >= 1, true);
+  assert.equal(state.ownerEntries.length, 2);
+  assert.equal(balanceOf(state, '1002'), 45000);
+  assert.equal(balanceOf(state, '3900'), -45000);
+  const listed = await runTool(state, 'list_owner_entries', {});
+  assert.equal(listed.entries.length, 2);
+  assert.equal(listed.entries.filter((entry) => entry.reversed).length, 1);
+  assert.equal(listed.waitingForCa, 1);
+  const again = await runTool(state, 'correct_owner_entry', { id, amount: 40000 });
+  assert.equal(again.error, 'ALREADY_CORRECTED');
+  const future = await runTool(state, 'correct_owner_entry', { id: state.ownerEntries[1].id, amount: 1, date: '2999-01-01' });
+  assert.equal(future.ok, false);
+  assert.equal(balanceOf(state, '1002'), 45000);
+});
+
+test('a correction is refused in a closed month and for staff', async () => {
+  const state = withRole('admin');
+  await runTool(state, 'record_owner_money', { kind: 'in', amount: 1000, date: '2026-06-15', paidBy: 'bank' });
+  const id = state.ownerEntries[0].id;
+  lockPeriod(state, '2026-06-30');
+  const closed = await runTool(state, 'correct_owner_entry', { id, amount: 900 });
+  assert.equal(closed.error, 'PERIOD_LOCKED');
+  assert.equal(balanceOf(state, '1002'), 1000);
+  state.__actor = { userId: 'u-staff', role: 'staff', name: 'staff' };
+  assert.equal(staffBarredFrom(state, 'correct_owner_entry'), true);
+  assert.equal(staffBarredFrom(state, 'check_owner_entries'), true);
+});
+
+test('only the CA can mark owner entries as checked', async () => {
+  const state = withRole('admin');
+  await runTool(state, 'record_opening_balance', { account: 'bank', amount: 50000, date: '2026-04-01' });
+  await runTool(state, 'record_owner_money', { kind: 'in', amount: 1000, date: '2026-05-02', paidBy: 'bank' });
+  const id = state.ownerEntries[0].id;
+  const byOwner = await runTool(state, 'check_owner_entries', { id });
+  assert.equal(byOwner.ok, false);
+  assert.equal(byOwner.error, 'CA_ONLY');
+  state.__actor = { userId: 'u-staff', role: 'staff', name: 'staff' };
+  assert.equal((await runTool(state, 'check_owner_entries', { id })).ok, false);
+  state.__actor = { userId: 'u-ca', role: 'partner', name: 'CA' };
+  const one = await runTool(state, 'check_owner_entries', { id, note: 'agrees to bank statement' });
+  assert.equal(one.ok, true, JSON.stringify(one));
+  assert.equal((await runTool(state, 'list_owner_entries', {})).waitingForCa, 1);
+  const all = await runTool(state, 'check_owner_entries', { id: 'all' });
+  assert.equal(all.ok, true);
+  const listed = await runTool(state, 'list_owner_entries', {});
+  assert.equal(listed.waitingForCa, 0);
+  assert.ok(listed.entries.every((entry) => entry.caCheck === 'checked'));
+  assert.equal((await runTool(state, 'check_owner_entries', { id: 'all' })).ok, false);
+  const preview = previewOf(state, 'record_opening_balance', { account: 'cash', amount: 5, date: '2026-04-01' });
+  assert.doesNotMatch(preview.summary, /undefined/);
+});
+
+test('the cash flow statement keeps opening balances out of this year and an owner loan under the owner', async () => {
+  const state = withRole('admin');
+  await runTool(state, 'record_opening_balance', { account: 'bank', amount: 50000, date: '2026-03-31' });
+  await runTool(state, 'record_owner_money', { kind: 'in', amount: 10000, date: '2026-05-02', paidBy: 'bank' });
+  await runTool(state, 'record_owner_money', { kind: 'loan', amount: 20000, date: '2026-05-03', paidBy: 'bank' });
+  const flow = (await runTool(state, 'cash_flow_statement', { from: '2026-04-01', to: '2027-03-31' })).data;
+  assert.equal(flow.opening, 50000);
+  const owner = flow.financing.lines.find((line) => /Owner/.test(line.label));
+  assert.equal(owner.in, 30000);
+  assert.equal(flow.financing.net, 30000);
+  assert.equal((flow.operating.lines || []).some((line) => /dues/.test(line.label)), false);
+  assert.equal(flow.closing, 80000);
+});
+
+test('a loan matched from a bank line says it is a loan, not money put in', async () => {
+  const state = withRole('admin');
+  const csv = ['Date,Narration,Chq/Ref Number,Withdrawal Amt,Deposit Amt,Balance', '05-09-2026,NEFT CR LOAN,,,50000.00,50000.00'].join('\n');
+  await runTool(state, 'import_bank', { content: csv, type: 'csv', post: 'hold', fileName: 'a.csv' });
+  const out = await posted(state, 'match_bank_line', { lineId: 'BL-000001', kind: 'owner', ownerKind: 'loan' });
+  assert.match(out.reply, /loan from the owner/);
+  assert.doesNotMatch(out.reply, /put in/);
+});
+
+test('a supplier bill number with no letters or digits counts as no number', async () => {
+  const state = createState();
+  const bill = { partyName: 'Raju Stores', date: '2026-12-01', lines: [{ description: 'Goods', rate: 1000, gstRate: 18 }] };
+  assert.equal((await runTool(state, 'create_purchase', bill)).ok, true);
+  const dash = { ...bill, supplierInvoiceNo: '-' };
+  assert.deepEqual(previewOf(state, 'create_purchase', dash).blockers, []);
+  const made = await runTool(state, 'create_purchase', dash);
+  assert.equal(made.ok, true, JSON.stringify(made).slice(0, 200));
+  assert.ok(!made.invoice.supplierInvoiceNo);
+  assert.equal((await runTool(state, 'create_purchase', { ...bill, supplierInvoiceNo: '///' })).ok, true);
+});
+
+test('a state that is not a real GST state code is refused, never a quiet local sale', async () => {
+  const state = createState();
+  const lines = [{ description: 'Goods', rate: 1000, gstRate: 18 }];
+  for (const bad of ['99', 'ZZ', '00', '123']) {
+    const quote = await runTool(state, 'create_quote', { partyName: 'Kiran Stores', date: '2026-12-01', partyState: bad, lines });
+    assert.equal(quote.ok, false, bad);
+    assert.equal(quote.error, 'INVALID_STATE', bad);
+    assert.match(previewOf(state, 'create_quote', { partyName: 'Kiran Stores', date: '2026-12-01', partyState: bad, lines }).blockers.join(' '), /state code/);
+    assert.equal((await runTool(state, 'create_invoice', { partyName: 'Kiran Stores', date: '2026-12-01', partyState: bad, lines })).error, 'INVALID_STATE', bad);
+    assert.equal((await runTool(state, 'add_recurring', { kind: 'invoice', every: 'month', startDate: '2026-12-10', partyName: 'Kiran Stores', partyState: bad, lines })).error, 'INVALID_STATE', bad);
+  }
+  assert.equal((await runTool(state, 'create_quote', { partyName: 'Kiran Stores', date: '2026-12-01', partyState: '27', lines })).ok, true);
+  assert.equal((await runTool(state, 'create_quote', { partyName: 'Kiran Stores', date: '2026-12-01', partyState: '7', lines })).ok, true);
 });

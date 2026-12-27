@@ -236,3 +236,97 @@ test('a session from the link gets replies with no chat words, an ordinary sessi
   assert.equal(plainAsked.status, 200, plainAsked.text);
   assert.match(plainAsked.body.reply, /Reply "yes"/);
 });
+
+test('names, descriptions, notes and exports reach a linked session unchanged, with only MyCA\'s own chat words removed', async () => {
+  const who = await company();
+  const owner = await ownerOf(who);
+  const lines = [{ description: 'Type "C" cable', rate: 100, qty: 2, gstRate: 18 }];
+  const token = await posts(who, owner, 'create_invoice', { partyName: 'Send "Quick" Couriers', date: today(), lines });
+  const done = await call(who, owner, 'POST', 'confirm', { token });
+  assert.equal(done.status, 200, done.text);
+  assert.equal(done.body.posted, true, done.text);
+  const listed = await call(who, owner, 'POST', 'query', { name: 'list_invoices', args: {} });
+  assert.equal(listed.status, 200, listed.text);
+  assert.match(listed.text, /Send \\"Quick\\" Couriers/);
+  assert.match(listed.text, /Type \\"C\\" cable/);
+  assert.doesNotMatch(listed.text, /More detail is needed/);
+  const exported = await call(who, owner, 'POST', 'query', { name: 'export_entries', args: {} });
+  assert.equal(exported.status, 200, exported.text);
+  assert.ok(exported.body.data.csv.includes('Send ""Quick"" Couriers'), exported.text);
+  assert.ok(exported.body.data.csv.includes('Type ""C"" cable'), exported.text);
+  assert.doesNotMatch(exported.text, /More detail is needed/);
+  const csv = ['Date,Narration,Chq/Ref Number,Withdrawal Amt,Deposit Amt,Balance', '05-09-2026,"Write Well Stationers ""Quick"" payment",,,500.00,500.00', '06-09-2026,Reply "ok" Traders,,100.00,,400.00'].join('\n');
+  const imported = await call(who, owner, 'POST', 'uploads', { name: 'bank.csv', content: csv });
+  assert.equal(imported.status, 200, imported.text);
+  const stored = await call(who, owner, 'GET', `documents/${imported.body.sha256 || imported.body.hash || ''}`);
+  if (stored.status === 200) assert.equal(stored.text, csv);
+});
+
+test('a 5 MB bank file does not hold up a linked answer', async () => {
+  const who = await company();
+  const owner = await ownerOf(who);
+  const content = `Date,Narration,Withdrawal Amt,Deposit Amt\n05-09-2026,"${' '.repeat(5 * 1024 * 1024 - 200)}",,100\n`;
+  const started = Date.now();
+  const out = await call(who, owner, 'POST', 'ask', { message: 'reconcile my bank' });
+  const up = await call(who, owner, 'POST', 'uploads', { name: 'spaces.csv', content });
+  assert.ok(up.status === 200 || up.status === 413, up.text.slice(0, 200));
+  assert.equal(out.status, 200, out.text);
+  assert.ok(Date.now() - started < 4000, `took ${Date.now() - started} ms`);
+});
+
+test('only the CA marks owner entries as checked, and an owner can correct an opening balance', async () => {
+  const who = await company();
+  const owner = await ownerOf(who);
+  const ca = await member(who, 'accountant');
+  const staff = await member(who, 'staff');
+  const agent = await sessionOf(who, owner.sub, 'owner', { kind: 'agent' });
+  const first = await posts(who, owner, 'record_opening_balance', { account: 'bank', amount: 40000, date: '2026-04-01' });
+  assert.equal((await call(who, owner, 'POST', 'confirm', { token: first })).body.posted, true);
+  const listedFirst = (await call(who, owner, 'POST', 'query', { name: 'list_owner_entries', args: {} })).body;
+  const entry = (listedFirst.data || listedFirst).entries[0];
+
+  const future = await call(who, owner, 'POST', 'propose', { name: 'record_owner_money', args: { kind: 'in', amount: 1, date: '2999-02-05', paidBy: 'bank' } });
+  assert.equal(future.body.blocked, true, future.text);
+  const old = await call(who, owner, 'POST', 'propose', { name: 'record_owner_money', args: { kind: 'in', amount: 1, date: '1999-02-05', paidBy: 'bank' } });
+  assert.equal(old.body.blocked, true, old.text);
+
+  const fix = await posts(who, owner, 'correct_owner_entry', { id: entry.id, amount: 42000 });
+  const [a, b] = await Promise.all([call(who, owner, 'POST', 'confirm', { token: fix }), call(who, owner, 'POST', 'confirm', { token: fix })]);
+  assert.equal(a.status, 200, a.text);
+  assert.equal(b.status, 200, b.text);
+  const listed = (await call(who, owner, 'POST', 'query', { name: 'list_owner_entries', args: {} })).body;
+  const entries = (listed.data || listed).entries;
+  assert.equal(entries.length, 2, 'both entries stay in the history, and a double tap corrects once');
+  assert.equal(entries.filter((row) => row.reversed).length, 1);
+
+  const byOwner = await call(who, owner, 'POST', 'propose', { name: 'check_owner_entries', args: { id: 'all' } });
+  assert.equal(byOwner.body.blocked, true, byOwner.text);
+  for (const name of ['check_owner_entries', 'correct_owner_entry']) {
+    const refused = await call(who, staff, 'POST', 'propose', { name, args: { id: entry.id, amount: 1 } });
+    assert.equal(refused.status, 403, refused.text);
+    const asAgent = await call(who, agent, 'POST', 'propose', { name, args: { id: entry.id, amount: 1 } });
+    assert.equal(asAgent.status, 403, asAgent.text);
+  }
+  const checkToken = await posts(who, ca, 'check_owner_entries', { id: 'all' });
+  const checked = await call(who, ca, 'POST', 'confirm', { token: checkToken });
+  assert.equal(checked.body.posted, true, checked.text);
+  const after = (await call(who, owner, 'POST', 'query', { name: 'list_owner_entries', args: {} })).body;
+  assert.equal((after.data || after).waitingForCa, 0);
+});
+
+test('staff cannot post owner money through a bank line, and a wrong state on a quote is refused', async () => {
+  const who = await company();
+  const owner = await ownerOf(who);
+  const staff = await member(who, 'staff');
+  const line = { lineId: 'BL-000001', kind: 'owner', ownerKind: 'in' };
+  const byStaff = await call(who, staff, 'POST', 'propose', { name: 'match_bank_line', args: line });
+  assert.equal(byStaff.status, 403, byStaff.text);
+  assert.equal(byStaff.body.error, 'OWNER_OR_CA_ONLY');
+  const draftByStaff = await call(who, staff, 'POST', 'drafts', { name: 'match_bank_line', args: line });
+  assert.equal(draftByStaff.status, 403, draftByStaff.text);
+  const other = await call(who, staff, 'POST', 'propose', { name: 'match_bank_line', args: { lineId: 'BL-000001', kind: 'expense', category: 'Rent' } });
+  assert.notEqual(other.status, 403, other.text);
+  const quote = await call(who, owner, 'POST', 'propose', { name: 'create_quote', args: { partyName: 'Kiran Stores', date: today(), partyState: '99', lines: [{ description: 'Supply', qty: 1, rate: 8000, gstRate: 18 }] } });
+  assert.equal(quote.body.blocked, true, quote.text);
+  assert.match(quote.body.reply, /state code/);
+});
