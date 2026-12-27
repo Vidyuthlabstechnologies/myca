@@ -3694,7 +3694,7 @@ function withTrustedActor(state, tool, args) {
   return trusted;
 }
 
-export const OWNER_OR_CA_TOOLS = Object.freeze(new Set(['set_tds_deductor', 'set_registration', 'retire_registration', 'set_business_address', 'set_costing_method', 'close_year', 'set_channel_identity', 'set_sales_tax_nexus', 'set_suta_rate']));
+export const OWNER_OR_CA_TOOLS = Object.freeze(new Set(['month_close_approve', 'lock_period', 'unlock_period', 'approve_payroll', 'set_gst_credit_opening', 'set_withholding', 'set_contractor', 'set_sales_tax_rate', 'record_filing', 'record_gst_payment', 'push_tally', 'set_tds_deductor', 'set_registration', 'retire_registration', 'set_business_address', 'set_costing_method', 'close_year', 'set_channel_identity', 'set_sales_tax_nexus', 'set_suta_rate']));
 
 export function staffBarredFrom(state, name) {
   const actor = state && state.__actor;
