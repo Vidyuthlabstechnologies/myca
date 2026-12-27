@@ -43,7 +43,9 @@ test('access tokens verify, expire, and fail when altered or signed with another
   const now = 1_800_000_000_000;
   const ids = { userId: '11111111-1111-4111-8111-111111111111', deviceId: '22222222-2222-4222-8222-222222222222' };
   const token = signAccessToken(ids, SECRET, now);
-  assert.deepEqual({ ...verifyAccessToken(token, SECRET, now), expiresAt: 0 }, { ok: true, ...ids, expiresAt: 0 });
+  assert.deepEqual({ ...verifyAccessToken(token, SECRET, now), expiresAt: 0 }, { ok: true, ...ids, businessId: '', issuedAt: now / 1000, expiresAt: 0 });
+  const scoped = signAccessToken({ ...ids, businessId: '33333333-3333-4333-8333-333333333333' }, SECRET, now);
+  assert.equal(verifyAccessToken(scoped, SECRET, now).businessId, '33333333-3333-4333-8333-333333333333');
   assert.equal(verifyAccessToken(token, SECRET, now + ACCESS_TTL_SECONDS * 1000).error, 'TOKEN_EXPIRED');
   assert.equal(verifyAccessToken(token, `${SECRET}x`, now).error, 'BAD_SIGNATURE');
   const [prefix, body, mac] = token.split('.');

@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 
 export const LIMITS = Object.freeze({
   signIn: { max: 60, windowSeconds: 600 },
+  linkSession: { max: 30, windowSeconds: 600 },
+  linkSessionAll: { max: 3000, windowSeconds: 600 },
   ask: { max: 120, windowSeconds: 3600 },
   guide: { max: 240, windowSeconds: 3600 },
   speak: { max: 400, windowSeconds: 3600 },

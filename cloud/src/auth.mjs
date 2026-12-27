@@ -256,7 +256,17 @@ export function createAuth({ db, secret, otpSender, now = () => Date.now(), seco
         [verified.deviceId, verified.userId],
       );
       if (!found.rowCount) return fail('DEVICE_REVOKED');
-      return { ok: true, userId: verified.userId, deviceId: verified.deviceId, name: found.rows[0].name, phone: found.rows[0].phone };
+      if (verified.businessId) {
+        if (!isUuid(verified.businessId) || !verified.issuedAt) return fail('MALFORMED_TOKEN');
+        const linked = await db.query(
+          `select 1 from company_links l
+            where l.business_id = $1 and extract(epoch from l.linked_at) <= $3::bigint + 1
+              and not exists (select 1 from link_revocations r where r.user_id = $2 and r.business_id = $1 and extract(epoch from r.revoked_at) >= $3::bigint)`,
+          [verified.businessId, verified.userId, verified.issuedAt],
+        );
+        if (!linked.rowCount) return fail('DEVICE_REVOKED');
+      }
+      return { ok: true, userId: verified.userId, deviceId: verified.deviceId, businessId: verified.businessId, name: found.rows[0].name, phone: found.rows[0].phone };
     },
 
     async logout(deviceId) {

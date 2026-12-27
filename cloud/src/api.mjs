@@ -37,6 +37,7 @@ import { createJobs, jobTokenMatches, JOB_HEADER } from './jobs.mjs';
 import { createRules } from './rules.mjs';
 import { createGoogleKeys, createGoogleVerifier } from './google.mjs';
 import { createOidcVerifier } from './oidc.mjs';
+import { createLink } from './link.mjs';
 import { createAppleKeys, createAppleVerifier } from './apple.mjs';
 import { createDocumentVault } from './document-vault.mjs';
 import { createConnectorStore } from './connectors.mjs';
@@ -320,6 +321,20 @@ function appSnapshot(snapshot, user, role) {
   };
 }
 
+const LINKED_BLOCKED_ACTIONS = new Set(['members', 'invitations']);
+
+function keepToLinkedBusiness(businessId, req) {
+  const target = parseTarget(req.url);
+  const parts = target ? target.pathname.split('/').filter(Boolean) : [];
+  if (req.method === 'POST' && parts.length === 3 && parts[1] === 'me' && parts[2] === 'consent') return;
+  if (parts[1] === 'businesses' && parts.length >= 4 && !LINKED_BLOCKED_ACTIONS.has(parts[3])) {
+    if (String(parts[2]).toLowerCase() === String(businessId).toLowerCase()) return;
+    throw httpError(404, 'BUSINESS_NOT_FOUND');
+  }
+  if (parts[1] === 'businesses' && parts.length >= 3 && String(parts[2]).toLowerCase() !== String(businessId).toLowerCase()) throw httpError(404, 'BUSINESS_NOT_FOUND');
+  throw httpError(403, 'LINKED_SESSION_SCOPE', { hint: 'This session is for one linked business and cannot be used anywhere else.' });
+}
+
 export function trustedProxyHops(env = process.env) {
   const given = Number(env.MYCA_TRUSTED_PROXY_HOPS);
   if (Number.isInteger(given) && given >= 0) return given;
@@ -357,7 +372,7 @@ export function clientAddress(req, hops = trustedProxyHops()) {
   return String(parts[parts.length - hops] || '').slice(0, 64);
 }
 
-export function createApi({ billing: billingGiven = null, db, secret, booksKey = '', otpSender = null, googleClientIds = [], googleKeys, oidc = {}, oidcKeys = null, appleClientIds = [], appleKeys = null, documentVault = null, connectorKey = '', now = () => Date.now(), log = () => {}, version = 'dev', environment = 'local', healthTimeoutMs = 2000, playPush = {}, testSignIn = null, otpGlobalPerHour = OTP_MAX_GLOBAL_PER_HOUR, rateLimits: limitsGiven = LIMITS, adminUserIds = [], jobToken = '', inboundEmail = {}, whatsapp = {}, whatsappSender = null, bodyBudgetBytes = 0, gspFetch = null, ifscFetch = null, aaFetch = null, aaProvider = null, smokeFetch = null, growth: growthConfig = {}, rules: rulesGiven = null }) {
+export function createApi({ billing: billingGiven = null, db, secret, booksKey = '', otpSender = null, googleClientIds = [], googleKeys, oidc = {}, oidcKeys = null, appleClientIds = [], appleKeys = null, documentVault = null, connectorKey = '', now = () => Date.now(), log = () => {}, version = 'dev', environment = 'local', healthTimeoutMs = 2000, playPush = {}, testSignIn = null, otpGlobalPerHour = OTP_MAX_GLOBAL_PER_HOUR, rateLimits: limitsGiven = LIMITS, adminUserIds = [], jobToken = '', inboundEmail = {}, whatsapp = {}, whatsappSender = null, bodyBudgetBytes = 0, gspFetch = null, ifscFetch = null, aaFetch = null, aaProvider = null, smokeFetch = null, growth: growthConfig = {}, rules: rulesGiven = null, link: linkConfig = {}, linkKeys = null }) {
   process.env.MYCA_HOSTED = '1';
   assertSecret(secret);
   const budget = createBodyBudget(Number.isSafeInteger(bodyBudgetBytes) && bodyBudgetBytes > 0 ? bodyBudgetBytes : defaultBodyBudgetBytes({ constrainedMemory: process.constrainedMemory(), ceiling: MAX_BUSINESS_BYTES }));
@@ -483,6 +498,7 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
   const rateLimits = createRateLimits({ db, now, limits: limitsGiven });
   const whatsApp = createWhatsApp({ db, withBooks: withProviderBooks, billing, withSharedBooks: runner.withSharedBooks, syncOf, rateLimits, config: whatsapp, sender: whatsappSender, now, log, chat: (session, how) => whatsAppChat(session, how), consented: (userId) => consent.accepted(userId) });
   const consent = createConsent({ db, now, notices: noticesFor(hostedCountries()) });
+  const link = createLink({ config: linkConfig, keys: linkKeys, googleKeys, googleClientIds, db, secret, now, businesses, runner, consent, take: (kind, who) => rateLimits.take(kind, who), providerMode, log });
   const usConsents = createUsConsents({ db, now, environment });
   const privacyRequests = createPrivacyRequests({ db, now });
   const recordAccess = createAccessLog(db);
@@ -539,6 +555,7 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
   async function signedIn(req) {
     const who = await auth.authenticate(bearer(req));
     if (!who.ok) throw httpError(401, 'UNAUTHENTICATED', { reason: SAFE_AUTH_REASONS.has(who.error) ? who.error : 'INVALID_TOKEN' });
+    if (who.businessId) keepToLinkedBusiness(who.businessId, req);
     const taken = userBudget.take(who.userId);
     if (!taken.ok) throw httpError(429, 'RATE_LIMITED', { retryAfterSeconds: taken.retryAfterSeconds, hint: 'Too many requests in a short time. Wait a little and try again.' });
     return who;
@@ -569,6 +586,10 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
 
     if (parts[1] === 'health' && parts[2] === 'live' && parts.length === 3 && method === 'GET') return { ok: true, environment, providerMode: providerMode(), version };
     if (parts[1] === 'countries' && parts.length === 2 && method === 'GET') return publicCountries();
+    if (parts[1] === 'link') {
+      if (!link) throw httpError(404, 'NOT_FOUND');
+      return link.handle({ method, parts, authorization: req.headers.authorization, readBody: () => readJson(req, SMALL_BODY_BYTES), requestId });
+    }
     if (parts[1] === 'health' && parts.length === 2 && method === 'GET') {
       const database = await databaseReachable();
       if (!database) throw httpError(503, 'DATABASE_UNAVAILABLE', { environment, providerMode: providerMode(), database: 'unreachable' });
