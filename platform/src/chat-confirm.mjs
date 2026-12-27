@@ -248,8 +248,10 @@ export function pendingFor(state) {
 }
 
 export function openPending(state, plan, preview, now = Date.now()) {
+  const prior = pendingFor(state);
   const pending = {
     token: randomBytes(6).toString('hex'),
+    replaces: [...(prior ? [prior.token, ...(Array.isArray(prior.replaces) ? prior.replaces : [])] : [])].slice(0, 5),
     proposedBy: proposerOf(state),
     name: plan.name,
     args: preview.pinned || plan.args,
@@ -279,6 +281,8 @@ export function confirmationIntent(text) {
 export function takePending(state, intent, now = Date.now()) {
   const pending = pendingFor(state);
   if (!pending) return { ok: false, error: 'NOTHING_PENDING' };
+  const old = typeof intent === 'object' && intent.token && intent.token !== pending.token && Array.isArray(pending.replaces) && pending.replaces.includes(intent.token);
+  if (old && Date.parse(pending.expiresAt) > now) return { ok: false, error: 'TOKEN_MISMATCH', pending, kept: true };
   clearPending(state);
   if (Date.parse(pending.expiresAt) <= now) return { ok: false, error: 'EXPIRED', pending };
   if (typeof intent === 'object' && intent.token && intent.token !== pending.token) return { ok: false, error: 'TOKEN_MISMATCH', pending };
