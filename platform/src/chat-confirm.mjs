@@ -269,7 +269,7 @@ export function openPending(state, plan, preview, now = Date.now()) {
 export function seatPending(state, userId, now = Date.now()) {
   const me = String(userId || '');
   if (!me || !state) return;
-  const parked = state.pendingParked && typeof state.pendingParked === 'object' ? state.pendingParked : {};
+  const parked = Object.assign(Object.create(null), state.pendingParked && typeof state.pendingParked === 'object' ? state.pendingParked : {});
   const slot = state.pendingChatAction;
   if (slot && slot.proposedBy && String(slot.proposedBy) !== me) {
     if (Date.parse(slot.expiresAt) > now) parked[String(slot.proposedBy)] = slot;
@@ -287,7 +287,7 @@ export function seatPending(state, userId, now = Date.now()) {
 
 export function persistableParked(parked) {
   if (!parked || typeof parked !== 'object') return {};
-  const out = {};
+  const out = Object.create(null);
   for (const [who, held] of Object.entries(parked).slice(0, 20)) {
     const kept = persistablePending(held);
     if (kept) out[who] = kept;
