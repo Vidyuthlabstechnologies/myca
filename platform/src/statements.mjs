@@ -214,8 +214,12 @@ const FLOW_GROUPS = [
   { key: 'owner', section: 'financing', label: 'Owner\'s money in and out' },
 ];
 
+const OPENING_EQUITY_ID = '3900';
+const OWNER_LOAN_ID = '2300';
+
 function flowGroup(account, customers, suppliers) {
   const id = account.id.toString();
+  if (id === OWNER_LOAN_ID) return 'owner';
   if (customers.has(id)) return 'customers';
   if (suppliers.has(id)) return 'suppliers';
   if (account.type === 'income') return 'income';
@@ -246,6 +250,14 @@ export function cashFlow(state, args = {}) {
     if (intoCash === outOfCash) continue;
     const date = dateOf(transfer);
     const signed = intoCash ? transfer.amount : -transfer.amount;
+    const counter = (intoCash ? transfer.creditAccountId : transfer.debitAccountId).toString();
+    if (counter === OPENING_EQUITY_ID) {
+      if (!date || date <= to) {
+        opening += signed;
+        closing += signed;
+      }
+      continue;
+    }
     if (!date || date <= to) closing += signed;
     if (!date || date < from) {
       opening += signed;

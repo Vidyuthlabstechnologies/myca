@@ -11,7 +11,7 @@ import { createIfsc } from './ifsc.mjs';
 import { createAccountAggregator } from './account-aggregator.mjs';
 import { createBilling, readOnlyChat, US_PLUS_TOOLS } from './billing.mjs';
 import { gstin } from '../../platform/src/sprint-load.mjs';
-import { OWNER_OR_CA_TOOLS } from '../../platform/src/tools.mjs';
+import { ownerOrCaOnly } from '../../platform/src/tools.mjs';
 import { rule } from '../../sprints/statutory-rules/src/index.mjs';
 import { createAuth, isUuid, normalizePhone, OTP_MAX_GLOBAL_PER_HOUR } from './auth.mjs';
 import { createSecondFactor } from './second-factor.mjs';
@@ -24,7 +24,7 @@ import { createModelLedger, allowanceTokens, nextResetAt } from './model-ledger.
 import { requireModelScope } from '../../platform/src/model-budget.mjs';
 import { createMembers } from './members.mjs';
 import { IMPORT_CONTENT_ARG, isImport } from '../../platform/src/import-documents.mjs';
-import { assertSecret } from './tokens.mjs';
+import { assertSecret, cappedRole } from './tokens.mjs';
 import { createBodyBudget, defaultBodyBudgetBytes } from './body-budget.mjs';
 import { createCrashReports } from './crash-reports.mjs';
 import { createGrowth } from './growth.mjs';
@@ -40,6 +40,8 @@ import { createOidcVerifier } from './oidc.mjs';
 import { createLink } from './link.mjs';
 import { createAppleKeys, createAppleVerifier } from './apple.mjs';
 import { createDocumentVault } from './document-vault.mjs';
+import { checkLinkUpload, sniffPaper } from './paper-types.mjs';
+import { withoutChatWords } from '../../platform/src/link-reply-words.mjs';
 import { createConnectorStore } from './connectors.mjs';
 import { syncChannels } from '../../platform/src/channel-connectors.mjs';
 import { plaidLinkToken, plaidExchange, gustoConnectUrl, gustoCallback, taxjarRate } from '../../platform/src/us-connectors.mjs';
@@ -112,7 +114,7 @@ const SAFE_AUTH_REASONS = new Set(['TOKEN_EXPIRED', 'DEVICE_REVOKED']);
 
 const WRITES = new Set(['replace', 'uploads', 'propose', 'confirm', 'company', 'connector-sync', 'plaid-exchange', 'gusto-connect']);
 
-export const PROPOSABLE = new Set(['sign_us_return', 'file_us_return', 'import_payroll_tax_forms', 'import_payroll_summary', 'create_invoice', 'create_purchase', 'record_receipt', 'record_payment', 'record_filing', 'record_supplier_reminder', 'add_employee', 'set_payroll_adjustment', 'mark_attendance', 'set_tds_deductor', 'record_tds_deposit', 'change_salary', 'end_employment', 'post_expense', 'set_expense_head', 'create_credit_note', 'cancel_invoice', 'gst_review_answer', 'add_reminder', 'complete_reminder', 'set_cash_balance', 'set_payment_terms', 'save_report', 'delete_report', 'ask_ca', 'reply_ca', 'close_ca', 'create_quote', 'mark_quote', 'convert_quote', 'exception_decide', 'ims_decide', 'create_purchase_note', 'import_settlement', 'import_marketplace_orders', 'import_tcs_statement', 'import_26as_credits', 'record_tds_withheld', 'add_bill_tds', 'set_business_address', 'set_party_address', 'set_sku_cost', 'set_item_units', 'set_price_list', 'delete_price_list', 'register_offline_device', 'post_offline_sales', 'catalogue_settings', 'loyalty_settings', 'catalogue_items', 'store_order_action', 'loyalty_adjust', 'import_sku_costs', 'import_parties', 'import_items', 'record_stock', 'set_costing_method', 'record_stock_transfer', 'value_inventory', 'set_registration', 'retire_registration', 'set_channel_identity', 'set_invoice_template', 'set_supplier_terms', 'set_employee_bank', 'set_invoice_numbering', 'amend_invoice', 'create_debit_note', 'record_supplier_debit_note', 'record_collection_reminder', 'record_payment_run', 'attach_document', 'approve_payroll', 'record_salary_payment', 'tds_review_answer', 'record_gst_payment', 'close_year', 'set_transport', 'set_sales_tax_nexus', 'sales_tax_review_answer', 'record_sales_tax_payment', 'record_sales_tax_filing', 'set_suta_rate', 'add_recurring', 'stop_recurring', 'match_bank_line', 'unmatch_bank_line', 'book_bank_charges', 'add_bank_rule', 'remove_bank_rule', 'run_bank_rules', 'set_bank_account', 'record_transfer', 'set_us_taxpayer', 'add_us_tax_form', 'remove_us_tax_form', 'answer_us_interview', 'import_us_prior_year', 'start_us_amended_return', 'set_us_amended_return']);
+export const PROPOSABLE = new Set(['sign_us_return', 'file_us_return', 'import_payroll_tax_forms', 'import_payroll_summary', 'create_invoice', 'create_purchase', 'record_receipt', 'record_payment', 'record_filing', 'record_supplier_reminder', 'add_employee', 'set_payroll_adjustment', 'mark_attendance', 'set_tds_deductor', 'record_tds_deposit', 'change_salary', 'end_employment', 'post_expense', 'set_expense_head', 'create_credit_note', 'cancel_invoice', 'gst_review_answer', 'add_reminder', 'complete_reminder', 'set_cash_balance', 'set_payment_terms', 'save_report', 'delete_report', 'ask_ca', 'reply_ca', 'close_ca', 'create_quote', 'mark_quote', 'convert_quote', 'exception_decide', 'ims_decide', 'create_purchase_note', 'import_settlement', 'import_marketplace_orders', 'import_tcs_statement', 'import_26as_credits', 'record_tds_withheld', 'add_bill_tds', 'set_business_address', 'set_party_address', 'set_sku_cost', 'set_item_units', 'set_price_list', 'delete_price_list', 'register_offline_device', 'post_offline_sales', 'catalogue_settings', 'loyalty_settings', 'catalogue_items', 'store_order_action', 'loyalty_adjust', 'import_sku_costs', 'import_parties', 'import_items', 'record_stock', 'set_costing_method', 'record_stock_transfer', 'value_inventory', 'set_registration', 'retire_registration', 'set_channel_identity', 'set_invoice_template', 'set_supplier_terms', 'set_employee_bank', 'set_invoice_numbering', 'amend_invoice', 'create_debit_note', 'record_supplier_debit_note', 'record_collection_reminder', 'record_payment_run', 'attach_document', 'approve_payroll', 'record_salary_payment', 'tds_review_answer', 'record_gst_payment', 'close_year', 'set_transport', 'set_sales_tax_nexus', 'sales_tax_review_answer', 'record_sales_tax_payment', 'record_sales_tax_filing', 'set_suta_rate', 'add_recurring', 'stop_recurring', 'match_bank_line', 'unmatch_bank_line', 'book_bank_charges', 'add_bank_rule', 'remove_bank_rule', 'run_bank_rules', 'set_bank_account', 'record_transfer', 'record_opening_balance', 'record_owner_money', 'correct_owner_entry', 'check_owner_entries', 'set_us_taxpayer', 'add_us_tax_form', 'remove_us_tax_form', 'answer_us_interview', 'import_us_prior_year', 'start_us_amended_return', 'set_us_amended_return']);
 
 const NOT_A_PLACE_OF_BUSINESS = new Set(['97', '99']);
 
@@ -128,6 +130,7 @@ export function businessStates(onDate) {
 }
 
 const RAW_BODIES = new WeakSet();
+const LINKED_REQUESTS = new WeakSet();
 
 function rawBody(body) {
   RAW_BODIES.add(body);
@@ -323,6 +326,20 @@ function appSnapshot(snapshot, user, role) {
 
 const LINKED_BLOCKED_ACTIONS = new Set(['members', 'invitations']);
 
+const AGENT_READS = new Set(['snapshot', 'brief', 'ca-sync', 'approvals', 'subscription', 'assistant-allowance']);
+
+function keepAgentToShortList(req) {
+  const target = parseTarget(req.url);
+  const parts = target ? target.pathname.split('/').filter(Boolean) : [];
+  const action = parts[3];
+  if (parts[1] === 'businesses' && parts.length >= 4) {
+    if (req.method === 'GET' && parts.length === 4 && AGENT_READS.has(action)) return;
+    if (action === 'drafts' && ((req.method === 'GET' && parts.length <= 5) || (req.method === 'POST' && parts.length === 4))) return;
+    if (req.method === 'POST' && parts.length === 4 && action === 'query') return;
+  }
+  throw httpError(403, 'PERSON_NEEDED', { hint: 'An agent reads the books and saves drafts. A person does everything else.' });
+}
+
 function keepToLinkedBusiness(businessId, req) {
   const target = parseTarget(req.url);
   const parts = target ? target.pathname.split('/').filter(Boolean) : [];
@@ -498,7 +515,7 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
   const rateLimits = createRateLimits({ db, now, limits: limitsGiven });
   const whatsApp = createWhatsApp({ db, withBooks: withProviderBooks, billing, withSharedBooks: runner.withSharedBooks, syncOf, rateLimits, config: whatsapp, sender: whatsappSender, now, log, chat: (session, how) => whatsAppChat(session, how), consented: (userId) => consent.accepted(userId) });
   const consent = createConsent({ db, now, notices: noticesFor(hostedCountries()) });
-  const link = createLink({ config: linkConfig, keys: linkKeys, googleKeys, googleClientIds, db, secret, now, businesses, runner, consent, take: (kind, who) => rateLimits.take(kind, who), providerMode, log });
+  const link = createLink({ config: linkConfig, keys: linkKeys, googleKeys, googleClientIds, db, secret, now, businesses, runner, consent, secondFactor, take: (kind, who) => rateLimits.take(kind, who), providerMode, log });
   const usConsents = createUsConsents({ db, now, environment });
   const privacyRequests = createPrivacyRequests({ db, now });
   const recordAccess = createAccessLog(db);
@@ -555,7 +572,11 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
   async function signedIn(req) {
     const who = await auth.authenticate(bearer(req));
     if (!who.ok) throw httpError(401, 'UNAUTHENTICATED', { reason: SAFE_AUTH_REASONS.has(who.error) ? who.error : 'INVALID_TOKEN' });
-    if (who.businessId) keepToLinkedBusiness(who.businessId, req);
+    if (who.businessId) {
+      keepToLinkedBusiness(who.businessId, req);
+      LINKED_REQUESTS.add(req);
+    }
+    if (who.agent) keepAgentToShortList(req);
     const taken = userBudget.take(who.userId);
     if (!taken.ok) throw httpError(429, 'RATE_LIMITED', { retryAfterSeconds: taken.retryAfterSeconds, hint: 'Too many requests in a short time. Wait a little and try again.' });
     return who;
@@ -564,7 +585,71 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
   async function member(user, businessId) {
     const membership = await businesses.membership(user.userId, businessId);
     if (!membership) throw httpError(404, 'BUSINESS_NOT_FOUND');
-    return membership.role;
+    return cappedRole(membership.role, user.roleCap);
+  }
+
+  const heldFile = (given) => (given && typeof given.documentSha256 === 'string' ? [given.documentSha256] : []);
+
+  async function proposeFor({ businessId, name, args, user, role, req, context, actor, draftId = '' }) {
+    const run = (session, given) => (draftId ? session.draftPreview(draftId, given, actor) : session.propose(name, given, actor));
+    if (isImport(name)) {
+      if (IMPORT_CONTENT_ARG[name] in args || typeof args.documentSha256 !== 'string') throw httpError(400, 'IMPORT_NEEDS_UPLOAD');
+      return withBooks(businessId, context, (session) => run(session, args), { hashes: [args.documentSha256] });
+    }
+    const unprotected = await secondStepMissing(user.userId, name);
+    if (unprotected) return unprotected;
+    if (name === US_FILE_TOOL) {
+      const paid = await billing.usFilingAllowed(businessId, args.taxYear);
+      if (!paid.ok) return paid;
+    }
+    if (!PROPOSABLE.has(name)) throw httpError(400, 'NOT_PROPOSABLE', { tool: name });
+    if (role === 'staff' && ownerOrCaOnly(name, args)) throw httpError(403, 'OWNER_OR_CA_ONLY', { tool: name, hint: 'The owner or the accountant changes this setting.' });
+    const proposed = ENGINE_ADDRESS_TOOLS.includes(name) ? withServerDeviceFacts(args, clientAddress(req)) : name === 'sign_us_return' ? withRequestAddress(args, clientAddress(req)) : name === US_FILE_TOOL ? { ...args, partnerScope: businessId, shareTins: await usConsents.valid(user.userId, PARTNER_TINS) } : args;
+    return withBooks(businessId, context, (session) => run(session, proposed), { hashes: heldFile(proposed) });
+  }
+
+  async function draftsRoute({ method, parts, url, req, businessId, user, role, context, actor }) {
+    const draftId = parts[4] || '';
+    const sub = parts[5] || '';
+    if (parts.length === 4 && method === 'GET') {
+      const asked = { state: url.searchParams.get('state') || 'open', cursor: url.searchParams.get('cursor') || '', limit: url.searchParams.get('limit') || 50 };
+      const out = await runner.withReadOnlyBooks(businessId, context, (session) => session.draftList(asked, actor));
+      if (!out.ok) throw httpError(400, out.error, out);
+      return out;
+    }
+    const posting = await billing.allows(businessId, 'post');
+    if (!posting.ok) return posting;
+    if (parts.length === 4 && method === 'POST') {
+      const body = await readJson(req);
+      const name = String(body.name || '');
+      const args = body.args && typeof body.args === 'object' && !Array.isArray(body.args) ? body.args : {};
+      if (!PROPOSABLE.has(name) && !isImport(name)) throw httpError(400, 'NOT_PROPOSABLE', { tool: name });
+      if (role === 'staff' && ownerOrCaOnly(name, args)) throw httpError(403, 'OWNER_OR_CA_ONLY', { tool: name, hint: 'The owner or the accountant changes this setting.' });
+      if (isImport(name) && (IMPORT_CONTENT_ARG[name] in args || typeof args.documentSha256 !== 'string')) throw httpError(400, 'IMPORT_NEEDS_UPLOAD');
+      const out = await withBooks(businessId, context, (session) => session.draftCreate({ name, args, sources: body.sources, note: body.note, key: body.key }, actor), { hashes: heldFile(args) });
+      if (!out.ok) throw httpError(out.error === 'DRAFTS_FULL' ? 409 : out.error === 'PAY_DRAFT_NOT_FOR_YOU' ? 403 : 400, out.error, out);
+      return out.existing ? { ok: true, draft: out.draft, existing: true } : { ok: true, draft: out.draft };
+    }
+    if (parts.length === 6 && sub === 'preview' && method === 'POST') {
+      const found = await runner.withReadOnlyBooks(businessId, context, (session) => session.draftGet(draftId, actor));
+      if (!found.ok) throw httpError(404, found.error);
+      if (found.draft.state !== 'open') throw httpError(409, 'DRAFT_NOT_OPEN', { state: found.draft.state });
+      const stored = await runner.withReadOnlyBooks(businessId, context, (session) => session.draftArgs(draftId, actor));
+      const out = await proposeFor({ businessId, name: found.draft.name, args: stored.args, user, role, req, context, actor, draftId });
+      if (out && out.error === 'DRAFT_NOT_OPEN') throw httpError(409, 'DRAFT_NOT_OPEN', out);
+      if (out && out.error === 'DRAFT_NOT_FOUND') throw httpError(404, 'DRAFT_NOT_FOUND');
+      return out;
+    }
+    if (parts.length === 5 && method === 'DELETE') {
+      const body = await readJson(req).catch(() => ({}));
+      const found = await runner.withReadOnlyBooks(businessId, context, (session) => session.draftGet(draftId, actor));
+      if (!found.ok) throw httpError(404, found.error);
+      if (role === 'staff' && found.draft.preparedByUserId !== user.userId) throw httpError(403, 'NOT_YOUR_DRAFT', { hint: 'Staff drop their own drafts. The owner or the accountant drops others.' });
+      const out = await withBooks(businessId, context, (session) => session.draftDrop(draftId, body && body.reason, actor));
+      if (!out.ok) throw httpError(out.error === 'DRAFT_NOT_FOUND' ? 404 : out.error === 'REASON_REQUIRED' ? 400 : 409, out.error, out);
+      return out;
+    }
+    throw httpError(404, 'NOT_FOUND');
   }
 
   async function route(req, requestId, url) {
@@ -890,7 +975,7 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
       return members.changeRole(businessId, context, role, parts[4], String((await readJson(req)).role || ''));
     }
 
-    if (parts[1] === 'businesses' && parts.length === 5 && method === 'DELETE') {
+    if (parts[1] === 'businesses' && parts.length === 5 && parts[3] !== 'drafts' && method === 'DELETE') {
       const businessId = parts[2];
       if (!isUuid(businessId)) throw httpError(404, 'BUSINESS_NOT_FOUND');
       const role = await member(user, businessId);
@@ -923,14 +1008,14 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
       }
     }
 
-    if (parts[1] === 'businesses' && parts.length === 4) {
+    if (parts[1] === 'businesses' && (parts.length === 4 || (parts[3] === 'drafts' && parts.length <= 6) || (parts[3] === 'documents' && parts.length === 5))) {
       const businessId = parts[2];
       if (!isUuid(businessId)) throw httpError(404, 'BUSINESS_NOT_FOUND');
       const membership = await businesses.membership(user.userId, businessId);
       if (!membership) throw httpError(404, 'BUSINESS_NOT_FOUND');
-      const role = membership.role;
+      const role = cappedRole(membership.role, user.roleCap);
       const context = { userId: user.userId, deviceId: user.deviceId, requestId };
-      const actor = { actor: { userId: user.userId, role: engineRole(role), name: user.name || user.userId } };
+      const actor = { actor: { userId: user.userId, role: engineRole(role), name: user.name || user.userId, kind: user.agent ? 'agent' : 'person' } };
       const action = parts[3];
       if (membership.demo && method === 'POST' && DEMO_BLOCKED_ACTIONS.has(action)) {
         throw httpError(403, 'DEMO_BUSINESS', { hint: 'This is a demo business with fictional data, so it cannot reach the GST portal, the IRP, connected services, billing or other people. Create your own business to do that.' });
@@ -949,6 +1034,23 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
       }
       const sync = await syncOf((text, params) => db.query(text, params), businessId);
       const sharedView = role === 'accountant' && sync && sync.mode !== 'live';
+
+      if (action === 'documents') {
+        if (method !== 'GET' || parts.length !== 5) throw httpError(404, 'NOT_FOUND');
+        if (user.agent) throw httpError(403, 'PERSON_NEEDED', { hint: 'A person opens a stored paper.' });
+        const sha = String(parts[4] || '').toLowerCase();
+        if (!/^[0-9a-f]{64}$/.test(sha)) throw httpError(400, 'INVALID_SHA256');
+        const found = await vault.read((text, params) => db.query(text, params), businessId, [sha]);
+        if (!found.length) throw httpError(404, 'DOCUMENT_NOT_FOUND');
+        const paper = sniffPaper(found[0].content);
+        const bytes = paper.bytes;
+        return rawBody({ __bytes: bytes, __mime: paper.ok ? paper.mime : 'application/octet-stream', __name: `${sha.slice(0, 16)}.${paper.ok ? paper.ext : 'bin'}` });
+      }
+      if (action === 'drafts') {
+        if (sharedView) throw httpError(403, 'SHARED_VIEW_READ_ONLY', { sharedAsOf: sync.asOf });
+        return draftsRoute({ method, parts, url, req, businessId, user, role, context, actor });
+      }
+      if (parts.length !== 4) throw httpError(404, 'NOT_FOUND');
 
       if (method === 'GET' && action === 'snapshot') {
         if (sharedView) {
@@ -1192,6 +1294,10 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
         return out;
       }
       if (action === 'uploads') {
+        if (user.businessId) {
+          const allowed = checkLinkUpload(body.content);
+          if (!allowed.ok) throw httpError(allowed.error === 'FILE_TOO_BIG' ? 413 : allowed.error === 'EMPTY_FILE' ? 400 : 415, allowed.error, { hint: allowed.error === 'FILE_TOO_BIG' ? 'A paper sent through the link is at most 5 MB.' : 'Only text, PDF, JPG and PNG papers are taken through the link.' });
+        }
         const stored = await businesses.storedBytes(businessId);
         const incoming = Buffer.byteLength(String(body.content || ''), 'utf8');
         if (stored + incoming > MAX_BUSINESS_BYTES) return { ok: false, error: 'STORAGE_FULL', storedBytes: stored, limitBytes: MAX_BUSINESS_BYTES };
@@ -1200,24 +1306,12 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
       if (action === 'propose') {
         const name = String(body.name || '');
         const args = body.args && typeof body.args === 'object' ? body.args : {};
-        if (isImport(name)) {
-          if (IMPORT_CONTENT_ARG[name] in args || typeof args.documentSha256 !== 'string') throw httpError(400, 'IMPORT_NEEDS_UPLOAD');
-          return withBooks(businessId, context, (session) => session.propose(name, args, actor), { hashes: [args.documentSha256] });
-        }
-        const unprotected = await secondStepMissing(user.userId, name);
-        if (unprotected) return unprotected;
-        if (name === US_FILE_TOOL) {
-          const paid = await billing.usFilingAllowed(businessId, args.taxYear);
-          if (!paid.ok) return paid;
-        }
-        if (!PROPOSABLE.has(name)) throw httpError(400, 'NOT_PROPOSABLE', { tool: name });
-        if (role === 'staff' && OWNER_OR_CA_TOOLS.has(name)) throw httpError(403, 'OWNER_OR_CA_ONLY', { tool: name, hint: 'The owner or the accountant changes this setting.' });
-        const proposed = ENGINE_ADDRESS_TOOLS.includes(name) ? withServerDeviceFacts(args, clientAddress(req)) : name === 'sign_us_return' ? withRequestAddress(args, clientAddress(req)) : name === US_FILE_TOOL ? { ...args, partnerScope: businessId, shareTins: await usConsents.valid(user.userId, PARTNER_TINS) } : args;
-        return withBooks(businessId, context, (session) => session.propose(name, proposed, actor));
+        return proposeFor({ businessId, name, args, user, role, req, context, actor });
       }
       if (action === 'confirm') {
+        if (user.agent) throw httpError(403, 'PERSON_NEEDED', { hint: 'A person posts this. An agent can prepare a draft, and a person confirms it.' });
         const token = String(body.token || '').slice(0, 80);
-        const confirmIn = async (session) => {
+        const confirmCore = async (session) => {
           const unprotected = await secondStepMissing(user.userId, session.state.pendingChatAction?.name);
           if (unprotected) return unprotected;
           const unpaid = await unpaidFiling(businessId, session);
@@ -1227,19 +1321,24 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
           if (session.state.pendingChatAction?.name === US_FILE_TOOL) return asUsFiling(session, businessId, user.userId, () => session.confirm(body.token, actor));
           return asEngineProviderCall(session, user.userId, clientAddress(req), () => session.confirm(body.token, actor));
         };
+        const confirmIn = confirmCore;
+        const settled = (out) => {
+          if (out && out.error === 'DRAFT_NOT_OPEN') throw httpError(409, 'DRAFT_NOT_OPEN', { state: out.state, hint: 'That draft was already posted or dropped, so nothing was posted.' });
+          return out;
+        };
         // An ordinary confirm takes the books lock exactly as it always did. If, once it has the
         // books, it finds a provider tool waiting, it steps aside before calling out and does the
         // same work where no lock or transaction is held while the government answers.
         try {
-          return await withBooks(businessId, context, async (session) => {
+          return settled(await withBooks(businessId, context, async (session) => {
             const waiting = session.state.pendingChatAction?.name;
             if (token && (ENGINE_PROVIDER_TOOLS.includes(waiting) || waiting === US_FILE_TOOL)) throw new ProviderPath();
             return confirmIn(session);
-          });
+          }));
         } catch (err) {
           if (!(err instanceof ProviderPath)) throw err;
         }
-        return withProviderBooks(businessId, context, confirmIn, { key: `confirm:${token}`, replayMs: JOURNAL_KEEP_MS });
+        return settled(await withProviderBooks(businessId, context, confirmIn, { key: `confirm:${token}`, replayMs: JOURNAL_KEEP_MS }));
       }
       if (action === 'discard') return withBooks(businessId, context, (session) => session.discard(actor));
       if (action === 'query') {
@@ -1247,12 +1346,14 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
           const plus = await billing.usPlusAllows(businessId);
           if (!plus.ok) return plus;
         }
+        if (user.agent && ENGINE_SYNC_TOOLS.includes(body.name)) throw httpError(403, 'PERSON_NEEDED', { hint: 'This reaches an outside service, so a person asks for it.' });
         if (ENGINE_SYNC_TOOLS.includes(body.name)) return withProviderBooks(businessId, context, (session) => withProviderContext({ environment: serviceProviderEnvironment() }, () => session.query(body.name, body.args || {}, actor)));
         const queried = await runner.withReadOnlyBooks(businessId, context, (session) => session.query(body.name, body.args || {}, actor));
         if (body.name === 'catalogue_view' && queried?.data?.link?.path) queried.data.link.url = `${publicOrigin(req)}${queried.data.link.path}`;
         return queried;
       }
       if (action === 'ask') {
+        if (user.agent) throw httpError(403, 'PERSON_NEEDED', { hint: 'Chat is for a person. An agent reads the books and prepares drafts.' });
         const message = chatText(body.message);
         if (!message.trim()) throw httpError(400, 'MESSAGE_REQUIRED');
         const asker = withChatLanguage(actor, body.lang);
@@ -1281,10 +1382,12 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
     let body;
     try {
       body = await withProviderContext({ environment: 'off' }, () => route(req, requestId, url));
+      if (LINKED_REQUESTS.has(req) && body && typeof body === 'object' && !RAW_BODIES.has(body)) body = withoutChatWords(body);
       status = body && typeof body === 'object' && RAW_BODIES.has(body) && Number.isInteger(body.__status) ? body.__status : statusOf(body);
     } catch (err) {
       status = err.statusCode || 500;
       body = err.body || { ok: false, error: status === 500 ? 'INTERNAL_ERROR' : String(err.message) };
+      if (LINKED_REQUESTS.has(req) && body && typeof body === 'object') body = withoutChatWords(body);
       if (status === 500) {
         log({ requestId, error: String(err && err.stack ? err.stack : err) });
         await crashes.recordServer(err, version).catch(() => {});
@@ -1295,6 +1398,11 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
     if (body && typeof body === 'object' && RAW_BODIES.has(body) && typeof body.__html === 'string') {
       res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': typeof body.__csp === 'string' ? body.__csp : "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'", 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', 'cache-control': 'no-store', 'x-request-id': requestId, ...retry });
       res.end(body.__html);
+      return;
+    }
+    if (body && typeof body === 'object' && RAW_BODIES.has(body) && Buffer.isBuffer(body.__bytes)) {
+      res.writeHead(status, { 'content-type': body.__mime, 'content-disposition': `attachment; filename="${body.__name}"`, 'content-length': String(body.__bytes.length), 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox", 'x-request-id': requestId });
+      res.end(body.__bytes);
       return;
     }
     if (body && typeof body === 'object' && RAW_BODIES.has(body) && typeof body.__text === 'string') {

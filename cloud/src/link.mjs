@@ -2,7 +2,7 @@ import { verify } from 'node:crypto';
 import { createJwksKeys, clientIdsFrom } from './oidc.mjs';
 import { createGoogleKeys, createGoogleVerifier } from './google.mjs';
 import { isUuid } from './auth.mjs';
-import { ACCESS_TTL_SECONDS, signAccessToken } from './tokens.mjs';
+import { ACCESS_TTL_SECONDS, signAccessToken, cappedRole } from './tokens.mjs';
 import { engineRole } from './businesses.mjs';
 import { runTool } from '../../platform/src/tools.mjs';
 import { setDeductor } from '../../platform/src/tds-deduction.mjs';
@@ -15,6 +15,7 @@ export const PASS_MAX_SECONDS = 60;
 export const PASS_SKEW_SECONDS = 30;
 export const MAX_OVERVIEW_COMPANIES = 50;
 export const LINK_DEVICE_LABEL = 'Stakethread';
+const FRESH_GOOGLE_MS = 10 * 60 * 1000;
 export const SETUP_ENTITY_TYPES = Object.freeze(['proprietor', 'partnership', 'llp', 'company', 'huf', 'trust', 'other']);
 export const SETUP_GST_SCHEMES = Object.freeze(['regular', 'qrmp', 'composition', 'none']);
 
@@ -116,12 +117,18 @@ export function createPassVerifier({ issuer, audience = PASS_AUDIENCE, keys, now
       name: text(claims.name, 80),
       email: text(claims.email, 254),
       jti: claims.jti,
+      kind: 'person',
+      twoStep: Array.isArray(claims.amr) && claims.amr.includes('mfa'),
       iat: Math.floor(iat),
       exp: Math.ceil(exp),
       company: '',
       role: '',
       companies: null,
     };
+    if (claims.kind !== undefined) {
+      if (claims.kind !== 'person' && claims.kind !== 'agent') throw badPass('BAD_KIND');
+      pass.kind = claims.kind;
+    }
     if (claims.companies !== undefined) {
       if (!Array.isArray(claims.companies) || claims.companies.length < 1 || claims.companies.length > MAX_OVERVIEW_COMPANIES || claims.company !== undefined || claims.role !== undefined) throw badPass('BAD_COMPANIES');
       const seen = new Set();
@@ -199,7 +206,7 @@ async function quarterPayable(read, quarter, asOf) {
   return { period: quarter.label, output, credit, toPay, unreviewed: months.some((month) => month.unreviewed) || !result.attested };
 }
 
-export function createLink({ config, keys = null, googleKeys = null, googleClientIds = [], db, secret, now = () => Date.now(), businesses, runner, consent, take, providerMode, log = () => {} }) {
+export function createLink({ config, keys = null, googleKeys = null, googleClientIds = [], db, secret, now = () => Date.now(), businesses, runner, consent, secondFactor = null, take, providerMode, log = () => {} }) {
   if (!config || !config.issuer) return null;
   const problem = linkConfigProblem(config);
   if (problem && !keys) throw new Error(problem);
@@ -219,11 +226,21 @@ export function createLink({ config, keys = null, googleKeys = null, googleClien
     if (!fresh.rowCount) throw badPass('ALREADY_USED');
   }
 
+  async function twoStepGate(pass, roles, { always = false } = {}) {
+    if (pass.twoStep || !roles.some((role) => role === 'owner' || role === 'accountant')) return;
+    if (!always) {
+      const person = await knownPerson(pass);
+      if (!person || !secondFactor || !(await secondFactor.status(person.id)).enabled) return;
+    }
+    throw refuse(403, 'PASS_NEEDS_TWO_STEP', { hint: 'Two-step sign-in is on for this person in MyCA, and this pass says they signed in without it.' });
+  }
+
   async function authorize(authorization, { roles = ['owner', 'accountant', 'staff'], single = true } = {}) {
     const pass = await readPass(authorization);
     if (single && pass.companies) throw badPass('BAD_COMPANY');
     if (!single && !pass.companies) throw badPass('BAD_COMPANIES');
     if (single && !roles.includes(pass.role)) throw refuse(403, pass.role === 'none' ? 'NO_ACCESS' : 'OWNER_ONLY');
+    await twoStepGate(pass, single ? [pass.role] : pass.companies.map((entry) => entry.role));
     await usePass(pass);
     return pass;
   }
@@ -269,13 +286,14 @@ export function createLink({ config, keys = null, googleKeys = null, googleClien
   }
 
   async function placeMember(q, userId, businessId, role) {
-    const found = await q('select role from memberships where user_id = $1 and business_id = $2 for update', [userId, businessId]);
+    const found = await q('select role, link_managed as "linkManaged" from memberships where user_id = $1 and business_id = $2 for update', [userId, businessId]);
     if (!found.rowCount) {
       await q('insert into memberships (user_id, business_id, role, link_managed) values ($1, $2, $3, true)', [userId, businessId, role]);
       return role;
     }
     const current = found.rows[0].role;
     if (current === role) return role;
+    if (!found.rows[0].linkManaged) return current;
     if (current === 'owner') {
       const others = await q("select 1 from memberships where business_id = $1 and role = 'owner' and user_id <> $2", [businessId, userId]);
       if (!others.rowCount) return current;
@@ -370,14 +388,14 @@ export function createLink({ config, keys = null, googleKeys = null, googleClien
       if (!link) throw refuse(404, 'COMPANY_NOT_LINKED');
       const person = await personFor(q, pass);
       if (await revokedSince(q, person.id, link.businessId, pass.iat)) throw badPass('REVOKED');
-      const role = await placeMember(q, person.id, link.businessId, pass.role);
+      const role = cappedRole(await placeMember(q, person.id, link.businessId, pass.role), pass.role);
       const deviceId = await stakethreadDevice(q, person.id);
       await logAccess(q, link.businessId, person.id, deviceId, requestId, 'POST', 'link/session', role);
       return { userId: person.id, deviceId, businessId: link.businessId, role };
     });
     return {
       ok: true,
-      accessToken: signAccessToken({ userId: out.userId, deviceId: out.deviceId, businessId: out.businessId }, secret, now()),
+      accessToken: signAccessToken({ userId: out.userId, deviceId: out.deviceId, businessId: out.businessId, agent: pass.kind === 'agent', roleCap: pass.role }, secret, now()),
       expiresIn: ACCESS_TTL_SECONDS,
       businessId: out.businessId,
       role: out.role,
@@ -392,13 +410,14 @@ export function createLink({ config, keys = null, googleKeys = null, googleClien
       const unavailable = identity.error === 'GOOGLE_UNREACHABLE' || identity.error === 'GOOGLE_SIGN_IN_UNAVAILABLE';
       throw refuse(unavailable ? 503 : 401, 'OWNER_TOKEN_INVALID', { reason: identity.error });
     }
+    if (!identity.issuedAt || identity.issuedAt < now() - FRESH_GOOGLE_MS) throw refuse(401, 'OWNER_TOKEN_STALE', { hint: 'Sign in with Google again and send that new token.' });
     const found = await db.query(
-      `select u.id from users u join memberships m on m.user_id = u.id join businesses b on b.id = m.business_id
+      `select u.id, u.oidc_issuer as "oidcIssuer", u.oidc_sub as "oidcSub" from users u join memberships m on m.user_id = u.id join businesses b on b.id = m.business_id
         where u.google_sub = $1 and u.deleted_at is null and m.business_id = $2 and m.role = 'owner' and b.deletion_requested_at is null and b.demo = false and b.kind = 'business'`,
       [identity.sub, businessId],
     );
     if (!found.rowCount) throw refuse(403, 'NOT_THE_OWNER');
-    return found.rows[0].id;
+    return found.rows[0];
   }
 
   async function putCompany(authorization, companyId, body, { requestId }) {
@@ -414,10 +433,12 @@ export function createLink({ config, keys = null, googleKeys = null, googleClien
       if (setup.answers?.gstScheme === 'composition' && !String(body.gstin || '').trim()) throw refuse(400, 'COMPOSITION_NEEDS_GSTIN');
     }
     let ownerId = '';
+    let owner = null;
     let businessId = String(body?.businessId || '').toLowerCase();
     if (mode === 'attach') {
       if (!isUuid(businessId)) throw refuse(400, 'BUSINESS_ID_REQUIRED');
-      ownerId = await ownerOfBooks(body.ownerIdToken, businessId);
+      owner = await ownerOfBooks(body.ownerIdToken, businessId);
+      ownerId = owner.id;
     }
     const out = await db.tx(async (q) => {
       await q('select pg_advisory_xact_lock(hashtext($1))', [`link-company:${companyId}`]);
@@ -431,8 +452,13 @@ export function createLink({ config, keys = null, googleKeys = null, googleClien
       }
       let person;
       if (mode === 'attach') {
+        if ((await q('select 1 from company_links where business_id = $1', [businessId])).rowCount) throw refuse(409, 'ALREADY_LINKED');
+        if (owner.oidcSub && !(owner.oidcIssuer === config.issuer && owner.oidcSub === pass.sub)) throw refuse(409, 'OWNER_LINKED_TO_ANOTHER_PERSON', { hint: 'These books already belong to a different Stakethread person.' });
         const known = await q('select 1 from users where oidc_issuer = $1 and oidc_sub = $2', [config.issuer, pass.sub]);
-        if (!known.rowCount) await q('update users set oidc_issuer = $2, oidc_sub = $3 where id = $1 and oidc_issuer is null', [ownerId, config.issuer, pass.sub]);
+        if (!known.rowCount) {
+          const joined = await q('update users set oidc_issuer = $2, oidc_sub = $3 where id = $1 and oidc_issuer is null', [ownerId, config.issuer, pass.sub]);
+          if (joined.rowCount) await logAudit(q, businessId, ownerId, requestId, 'link.identity_joined', { stakethreadPerson: true });
+        }
       }
       person = await personFor(q, pass);
       let reused = '';
@@ -522,6 +548,21 @@ export function createLink({ config, keys = null, googleKeys = null, googleClien
     });
   }
 
+  async function needsYouOf(books, read, actor, asOf) {
+    const drafts = await books.draftList({ state: 'open', limit: 200 }, actor);
+    const open = drafts && drafts.ok ? drafts.drafts : [];
+    const exceptions = await read('exceptions', { asOfDate: asOf });
+    const raised = (exceptions && exceptions.exceptions) || [];
+    const reminders = await read('list_reminders', { today: asOf });
+    const due = ((reminders && reminders.reminders) || []).filter((item) => item.state === 'overdue' || item.state === 'today');
+    const stamps = [
+      ...open.map((draft) => String(draft.createdAt || '')),
+      ...raised.map((row) => String(row.raisedAt || '')),
+      ...due.map((item) => (item.due ? `${item.due}T00:00:00.000Z` : '')),
+    ].filter(Boolean).sort();
+    return { drafts: open.length, exceptions: raised.length, remindersDue: due.length, oldestAt: stamps[0] || null };
+  }
+
   async function overviewOf(companyId, link, role, person, requestId) {
     const context = { userId: person.id, deviceId: '', requestId };
     const actor = { actor: { userId: person.id, role: engineRole(role), name: person.name || person.id } };
@@ -552,10 +593,11 @@ export function createLink({ config, keys = null, googleKeys = null, googleClien
         }
         const held = reviewed.reduce((total, review) => total + (((review && review.steps) || []).find((step) => step.id === 'held')?.lines?.length || 0), 0);
         const review = payable ? { twoBLoaded: reviewed.length > 0 && reviewed.every((item) => item?.twoB?.loaded), approved: reviewed.length > 0 && reviewed.every((item) => item?.approved) } : null;
-        return { summary, rows, forecast, payable, review, held };
+        const needs = await needsYouOf(books, read, actor, asOf);
+        return { summary, rows, forecast, payable, review, held, needs };
       });
       if (!out) return { companyId, error: 'BOOKS_UNREADABLE' };
-      const { summary, rows, forecast, payable, review, held } = out;
+      const { summary, rows, forecast, payable, review, held, needs } = out;
       const result = {
         companyId,
         businessId: link.businessId,
@@ -569,6 +611,7 @@ export function createLink({ config, keys = null, googleKeys = null, googleClien
           ? { period: String(payable.period), outputTax: amount(payable.output?.total), inputCredit: amount(payable.credit?.total), toPay: amount(payable.toPay), twoBLoaded: Boolean(review?.twoBLoaded), approved: Boolean(review?.approved) }
           : null,
         toSort: held,
+        needsYou: needs,
         deadlines: rows.map(({ returnType, returnLabel, period, dueDate, daysUntil, level }) => ({ returnType, returnLabel, period, dueDate, daysUntil, level })),
         setupComplete: Boolean(link.setupConfirmedAt),
         unreviewedRules: Boolean(payable?.unreviewed),
@@ -643,6 +686,7 @@ export function createLink({ config, keys = null, googleKeys = null, googleClien
   }
 
   return {
+    requireTwoStep: (pass, roles) => twoStepGate(pass, roles, { always: true }),
     async handle({ method, parts, authorization, readBody, requestId }) {
       const rest = parts.slice(2);
       const context = { requestId };

@@ -1,5 +1,6 @@
 import { emptyLedger, freeze, hydrate } from './ledger.mjs';
-import { persistablePending, restoredPending, restoredConfirmation } from './chat-confirm.mjs';
+import { persistablePending, restoredPending, restoredConfirmation, persistableParked, restoredParked } from './chat-confirm.mjs';
+import { persistableDrafts, restoredDrafts } from './drafts.mjs';
 import { installChart } from './chart.mjs';
 
 export const CLIENT_ID_PATTERN = /^[A-Z0-9][A-Z0-9_-]{1,31}$/;
@@ -47,6 +48,8 @@ export function newBook(company = {}) {
     attachments: {},
     pendingFile: null,
     pendingChatAction: null,
+    pendingParked: {},
+    drafts: [],
     lastConfirmation: null,
     exceptions: [],
     exceptionSeq: 0,
@@ -74,6 +77,7 @@ export function newBook(company = {}) {
     reminders: [],
     reminderSeq: 0,
     cashReadings: [],
+    ownerEntries: [],
     customerTerms: {},
     supplierTerms: {},
     caRequests: [],
@@ -152,6 +156,8 @@ export function serializeBook(book) {
     lockThrough: book.lockThrough || '',
     attachments: book.attachments || {},
     pendingChatAction: persistablePending(book.pendingChatAction),
+    pendingParked: persistableParked(book.pendingParked),
+    drafts: persistableDrafts(book.drafts),
     lastConfirmation: book.lastConfirmation || null,
     exceptions: book.exceptions || [],
     exceptionSeq: book.exceptionSeq || 0,
@@ -179,6 +185,7 @@ export function serializeBook(book) {
     reminders: book.reminders || [],
     reminderSeq: book.reminderSeq || 0,
     cashReadings: book.cashReadings || [],
+    ownerEntries: book.ownerEntries || [],
     customerTerms: book.customerTerms || {},
     supplierTerms: book.supplierTerms || {},
     caRequests: book.caRequests || [],
@@ -257,6 +264,8 @@ export function deserializeBook(raw) {
   book.lockThrough = raw.lockThrough || '';
   book.attachments = raw.attachments && typeof raw.attachments === 'object' ? raw.attachments : {};
   book.pendingChatAction = restoredPending(raw.pendingChatAction);
+  book.pendingParked = restoredParked(raw.pendingParked);
+  book.drafts = restoredDrafts(raw.drafts);
   book.lastConfirmation = restoredConfirmation(raw.lastConfirmation);
   book.exceptions = Array.isArray(raw.exceptions) ? raw.exceptions : [];
   book.exceptionSeq = raw.exceptionSeq || 0;
@@ -280,6 +289,7 @@ export function deserializeBook(raw) {
   book.reminders = Array.isArray(raw.reminders) ? raw.reminders : [];
   book.reminderSeq = raw.reminderSeq || 0;
   book.cashReadings = Array.isArray(raw.cashReadings) ? raw.cashReadings : [];
+  book.ownerEntries = Array.isArray(raw.ownerEntries) ? raw.ownerEntries : [];
   book.customerTerms = raw.customerTerms && typeof raw.customerTerms === 'object' ? raw.customerTerms : {};
   book.supplierTerms = raw.supplierTerms && typeof raw.supplierTerms === 'object' ? raw.supplierTerms : {};
   book.caRequests = Array.isArray(raw.caRequests) ? raw.caRequests : [];

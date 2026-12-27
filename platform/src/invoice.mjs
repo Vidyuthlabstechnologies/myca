@@ -286,6 +286,8 @@ export function invoiceFigures(rawLines, specs, { supplierState, pos, exportSale
 export function planInvoice(state, input) {
   const company = state.company;
   if (company?.setupNeeded) return { ok: false, error: 'SETUP_REQUIRED' };
+  const stateProblem = input.exportSale ? null : partyStateProblem(input.partyState);
+  if (stateProblem) return stateProblem;
   const regd = regArg(state, input.registrationGstin);
   if (!regd.ok) return regd;
   const reg = regd.registration;
@@ -508,9 +510,43 @@ export function ensureVendor(state, { name, gstin, stateCode }) {
   return party;
 }
 
+const hasNumber = (value) => /[A-Za-z0-9]/.test(String(value ?? ''));
+
+export function partyStateProblem(value) {
+  const given = String(value ?? '').trim();
+  if (!given) return null;
+  const code = /^\d{1,2}$/.test(given) ? given.padStart(2, '0') : '';
+  const known = code && code !== '99' && (code === '96' || Object.hasOwn(gstinRules.STATE_CODES || {}, code));
+  return known ? null : { ok: false, error: 'INVALID_STATE', partyState: given, hint: `${given} is not a state code I know. Use the two-digit GST state code, for example 29 for Karnataka.` };
+}
+
+export function repeatedSupplierBill(state, input, date) {
+  const supplierInvoiceNo = hasNumber(input.supplierInvoiceNo) ? String(input.supplierInvoiceNo).trim() : '';
+  if (!supplierInvoiceNo || !date) return null;
+  const key = (value) => String(value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const gstinKey = normGstin(input.partyGstin);
+  const nameKey = String(input.partyName || '').trim().toLowerCase();
+  return (state.purchases || []).find((bill) => key(bill.supplierInvoiceNo) === key(supplierInvoiceNo)
+    && fyCodeOf(bill.date) === fyCodeOf(date)
+    && (gstinKey ? normGstin(bill.partyGstin) === gstinKey : String(bill.partyName || '').trim().toLowerCase() === nameKey)) || null;
+}
+
+export function purchaseCreditOf(state, input, { rcm = null } = {}) {
+  const itcUse = ['exempt', 'common'].includes(input.itcUse) ? input.itcUse : 'taxable';
+  const known = findParty(state.vendors, String(input.partyName ?? '').trim() || 'Supplier', input.partyGstin);
+  const hasGstin = Boolean(normGstin(input.partyGstin)) || Boolean(known && known.gstin);
+  if (input.itcEligible === false) return { eligible: false, why: 'blocked (s.17(5)) and added to cost' };
+  if (state.company?.composition === true) return { eligible: false, why: 'not claimable because you are a composition dealer (s.10(4)); the GST is added to cost' };
+  if (!hasGstin && !rcm) return { eligible: false, why: 'not claimable because the supplier has no GSTIN (s.16(2)(a)); the GST is added to cost' };
+  if (itcUse === 'exempt') return { eligible: false, why: 'not claimable because it is used only for exempt supplies (s.17(2)); the GST is added to cost' };
+  return { eligible: true, why: '' };
+}
+
 export function createPurchase(state, input) {
   const company = state.company;
   if (company?.setupNeeded) return { ok: false, error: 'SETUP_REQUIRED' };
+  const stateProblem = partyStateProblem(input.partyState);
+  if (stateProblem) return stateProblem;
   const regd = regArg(state, input.registrationGstin);
   if (!regd.ok) return regd;
   const reg = regd.registration;
@@ -520,15 +556,10 @@ export function createPurchase(state, input) {
   if (input.id && idTaken(state.purchases, input.id)) return { ok: false, error: 'DUPLICATE_ID', id: input.id };
   const purchaseGstinProblem = badGstin(input.partyGstin);
   if (purchaseGstinProblem) return purchaseGstinProblem;
-  const supplierInvoiceNo = String(input.supplierInvoiceNo ?? '').trim();
+  const supplierInvoiceNo = hasNumber(input.supplierInvoiceNo) ? String(input.supplierInvoiceNo).trim() : '';
   if (supplierInvoiceNo.length > 16) return { ok: false, error: 'SUPPLIER_NUMBER_TOO_LONG', supplierInvoiceNo };
   if (supplierInvoiceNo) {
-    const key = (value) => String(value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-    const gstinKey = normGstin(input.partyGstin);
-    const nameKey = String(input.partyName || '').trim().toLowerCase();
-    const repeat = (state.purchases || []).find((bill) => key(bill.supplierInvoiceNo) === key(supplierInvoiceNo)
-      && fyCodeOf(bill.date) === fyCodeOf(date)
-      && (gstinKey ? normGstin(bill.partyGstin) === gstinKey : String(bill.partyName || '').trim().toLowerCase() === nameKey));
+    const repeat = repeatedSupplierBill(state, input, date);
     if (repeat) return { ok: false, error: 'DUPLICATE_SUPPLIER_BILL', supplierInvoiceNo, existing: repeat.id };
   }
   const rawLines = input.lines || [];

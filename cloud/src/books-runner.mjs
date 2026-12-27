@@ -1,4 +1,5 @@
 import { openSession } from '../../platform/src/session.mjs';
+import { seatPending } from '../../platform/src/chat-confirm.mjs';
 import { createMemoryBooksStore, createMemoryDocumentStore } from '../../platform/src/store-ports.mjs';
 import { refreshIfDue, shareNow } from './ca-sync.mjs';
 import { redactTinsDeepFor } from '../../platform/src/us-identity.mjs';
@@ -24,6 +25,8 @@ function referencedHashes(state) {
   for (const book of books) {
     for (const attachment of Object.values(book?.attachments || {})) note(attachment?.sha256);
     note(book?.pendingChatAction?.args?.documentSha256);
+    for (const held of Object.values(book?.pendingParked || {})) note(held?.args?.documentSha256);
+    for (const draft of book?.drafts || []) if (draft?.state === 'open') note(draft?.args?.documentSha256);
     for (const reminder of book?.reminders || []) note(reminder?.documentSha256);
   }
   return [...hashes];
@@ -92,13 +95,14 @@ export function createBooksRunner({ db, now = () => Date.now(), vault, booksKey 
     });
   }
 
-  async function open(q, businessId, sealedState, version, wanted = []) {
+  async function open(q, businessId, sealedState, version, wanted = [], userId = '') {
     const state = openState(booksKey, businessId, sealedState);
     const hashes = [...new Set([...referencedHashes(state), ...wanted.filter((hash) => SHA256.test(String(hash)))])];
     const stored = await vault.read(q, businessId, hashes);
     const books = createMemoryBooksStore({ text: JSON.stringify(state), version });
     const documents = createMemoryDocumentStore(stored.map((doc) => doc.content));
     const session = openSession({ books, documents, path: '' }, { seed: false });
+    if (userId) seatPending(session.state, userId, now());
     return { books, documents, session };
   }
 
@@ -142,7 +146,7 @@ export function createBooksRunner({ db, now = () => Date.now(), vault, booksKey 
   async function withBooksInner(businessId, context, run, { hashes: wanted = [], q: given = null } = {}) {
     return inside(given, async (q) => {
       const row = await lockLive(q, businessId, context);
-      const { books, documents, session } = await open(q, businessId, row.state, row.version, wanted);
+      const { books, documents, session } = await open(q, businessId, row.state, row.version, wanted, context?.userId);
       const auditedBefore = session.state.auditEvents.length;
       const demo = (await q('select demo from businesses where id = $1', [businessId])).rows[0]?.demo === true;
       const identity = demo ? identityOf(session.state) : '';
@@ -191,7 +195,7 @@ export function createBooksRunner({ db, now = () => Date.now(), vault, booksKey 
       const row = found.rows[0];
       if (!row) throw fail(404, 'BUSINESS_NOT_FOUND');
       await stillSignedIn(q, context);
-      const { session } = await open(q, businessId, row.state, row.version);
+      const { session } = await open(q, businessId, row.state, row.version, [], context?.userId);
       const auditedBefore = session.state.auditEvents.length;
       const out = await run(session, q);
       await audit(q, businessId, context, session.state.auditEvents.slice(auditedBefore), session.state);
@@ -344,7 +348,7 @@ export function createBooksRunner({ db, now = () => Date.now(), vault, booksKey 
         const row = found.rows[0];
         if (!row) throw fail(404, 'BUSINESS_NOT_FOUND');
         await stillSignedIn(db.query, context);
-        const { books, documents, session } = await open(db.query, businessId, row.state, row.version, wanted);
+        const { books, documents, session } = await open(db.query, businessId, row.state, row.version, wanted, context?.userId);
         if (!keyed && typeof autoKey === 'function') {
           const named = String(autoKey(session.state.pendingChatAction) || '');
           if (named) await hold(named);

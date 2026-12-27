@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createState } from '../src/store.mjs';
 import { propose, confirmPending } from '../src/router.mjs';
 import { tdsSummary } from '../src/tds-deduction.mjs';
+import { salaryAnnexureII } from '../src/salary-annexure.mjs';
 import { OWNER_OR_CA_TOOLS, staffBarredFrom, runTool } from '../src/tools.mjs';
 
 const SALE = { date: '2026-08-01', partyName: 'Apna Retail', partyGstin: '', lines: [{ description: 'Fabric', qty: 1, rate: 1000, gstRate: 5 }] };
@@ -39,29 +40,38 @@ test('staff cannot sign off a month or change other firm-wide settings', async (
   assert.equal(staffBarredFrom(withTds('partner'), 'month_close_approve'), false);
 });
 
-test('confirming an older preview is refused and the newer one keeps waiting', async () => {
+test('confirming an older preview is refused and the newer one keeps waiting, however many came since', async () => {
   const state = createState();
-  const first = propose(state, 'create_invoice', SALE).preview.token;
-  const second = propose(state, 'create_invoice', { ...SALE, partyName: 'Other' }).preview.token;
-  assert.notEqual(first, second);
-  const old = await confirmPending(state, first);
+  const tokens = [];
+  for (let n = 0; n < 8; n += 1) tokens.push(propose(state, 'create_invoice', { ...SALE, partyName: `Buyer ${n}` }).preview.token);
+  const old = await confirmPending(state, tokens[0]);
   assert.equal(old.error, 'TOKEN_MISMATCH');
   assert.equal(old.posted, false);
-  assert.equal(state.pendingChatAction.token, second);
-  const guessed = await confirmPending(state, 'abcdefabcdef');
-  assert.equal(guessed.error, 'TOKEN_MISMATCH');
-  assert.equal(state.pendingChatAction, null);
-  const posted = await confirmPending(state, second);
-  assert.notEqual(posted.posted, true);
-  assert.equal(state.invoices.length, 0);
-});
-
-test('after an older code is refused the newer preview still posts', async () => {
-  const state = createState();
-  const first = propose(state, 'create_invoice', SALE).preview.token;
-  const second = propose(state, 'create_invoice', { ...SALE, partyName: 'Other' }).preview.token;
-  await confirmPending(state, first);
-  const posted = await confirmPending(state, second);
+  assert.equal(state.pendingChatAction.token, tokens[7]);
+  const unknown = await confirmPending(state, 'abcdefabcdef');
+  assert.equal(unknown.error, 'TOKEN_MISMATCH');
+  assert.equal(state.pendingChatAction.token, tokens[7]);
+  assert.equal(state.pendingChatAction.wrongTries, 2);
+  const posted = await confirmPending(state, tokens[7]);
   assert.equal(posted.posted, true);
   assert.equal(state.invoices.length, 1);
+});
+
+test('too many wrong codes discard what was waiting', async () => {
+  const state = createState();
+  propose(state, 'create_invoice', SALE);
+  for (let n = 0; n < 5; n += 1) await confirmPending(state, `abcdef00000${n}`);
+  assert.equal(state.pendingChatAction, null);
+});
+
+test('an agent sees no pay, names or PAN in the TDS summary or the salary annexure, even on an owner pass', () => {
+  const agent = withTds('admin');
+  agent.__actor.kind = 'agent';
+  const out = tdsSummary(agent).data;
+  assert.equal(out.entries.some((entry) => entry.section === '192'), false);
+  assert.equal(JSON.stringify(out).includes('PQRST6789K'), false);
+  assert.equal(salaryAnnexureII(agent, {}).error, 'SALARIES_PRIVATE');
+  const person = withTds('admin');
+  assert.equal(person.__actor.kind, undefined);
+  assert.equal(tdsSummary(person).data.entries.some((entry) => entry.section === '192'), true);
 });

@@ -16,9 +16,17 @@ function mac(secret, body) {
   return createHmac('sha256', secret).update(`${PREFIX}.${body}`).digest();
 }
 
-export function signAccessToken({ userId, deviceId, businessId = '' }, secret, now = Date.now()) {
+const ROLE_CAPS = new Set(['owner', 'accountant', 'staff']);
+const ROLE_RANK = Object.freeze({ staff: 1, accountant: 2, owner: 3 });
+
+export function cappedRole(role, cap) {
+  if (!cap || !ROLE_RANK[cap] || !ROLE_RANK[role]) return role;
+  return ROLE_RANK[cap] < ROLE_RANK[role] ? cap : role;
+}
+
+export function signAccessToken({ userId, deviceId, businessId = '', agent = false, roleCap = '' }, secret, now = Date.now()) {
   const issued = Math.floor(now / 1000);
-  const claims = { sub: userId, dev: deviceId, ...(businessId ? { biz: businessId } : {}), iat: issued, exp: issued + ACCESS_TTL_SECONDS };
+  const claims = { sub: userId, dev: deviceId, ...(businessId ? { biz: businessId } : {}), ...(agent ? { ag: 1 } : {}), ...(ROLE_CAPS.has(roleCap) ? { rc: roleCap } : {}), iat: issued, exp: issued + ACCESS_TTL_SECONDS };
   const body = Buffer.from(JSON.stringify(claims)).toString('base64url');
   return `${PREFIX}.${body}.${mac(assertSecret(secret), body).toString('base64url')}`;
 }
@@ -40,7 +48,7 @@ export function verifyAccessToken(token, secret, now = Date.now()) {
   }
   if (claims.biz !== undefined && typeof claims.biz !== 'string') return { ok: false, error: 'MALFORMED_TOKEN' };
   if (claims.exp * 1000 <= now) return { ok: false, error: 'TOKEN_EXPIRED' };
-  return { ok: true, userId: claims.sub, deviceId: claims.dev, businessId: claims.biz || '', issuedAt: Number.isFinite(claims.iat) ? claims.iat : 0, expiresAt: claims.exp * 1000 };
+  return { ok: true, userId: claims.sub, deviceId: claims.dev, businessId: claims.biz || '', agent: claims.ag === 1, roleCap: ROLE_CAPS.has(claims.rc) ? claims.rc : '', issuedAt: Number.isFinite(claims.iat) ? claims.iat : 0, expiresAt: claims.exp * 1000 };
 }
 
 export function newRefreshToken() {

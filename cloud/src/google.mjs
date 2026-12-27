@@ -22,7 +22,7 @@ export function createGoogleVerifier({ clientIds = [], keys, now = () => Date.no
     async verify(idToken) {
       const out = await verifier.verify(idToken);
       if (!out.ok) return out;
-      return { ok: true, sub: out.sub, email: out.email, name: out.name };
+      return { ok: true, sub: out.sub, email: out.email, name: out.name, issuedAt: out.issuedAt };
     },
   };
 }

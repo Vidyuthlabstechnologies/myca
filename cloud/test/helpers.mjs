@@ -80,14 +80,15 @@ export async function startApi(options = {}) {
       headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers },
       body: raw !== undefined ? raw : body === undefined ? undefined : JSON.stringify(body),
     });
-    const text = await res.text();
+    const bytes = Buffer.from(await res.arrayBuffer());
+    const text = bytes.toString('utf8');
     let parsed;
     try {
       parsed = JSON.parse(text);
     } catch {
       parsed = { unparsed: text };
     }
-    return { status: res.status, body: parsed, text, requestId: res.headers.get('x-request-id') };
+    return { status: res.status, body: parsed, text, bytes, headers: res.headers, requestId: res.headers.get('x-request-id') };
   }
 
   async function signIn(phone, { agree = true } = {}) {
