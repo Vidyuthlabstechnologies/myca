@@ -355,3 +355,104 @@ test('a state that is not a real GST state code is refused, never a quiet local 
   assert.equal((await runTool(state, 'create_quote', { partyName: 'Kiran Stores', date: '2026-12-01', partyState: '27', lines })).ok, true);
   assert.equal((await runTool(state, 'create_quote', { partyName: 'Kiran Stores', date: '2026-12-01', partyState: '7', lines })).ok, true);
 });
+
+test('an opening balance in cash can be corrected after some of the cash was spent, as long as cash stays at zero or more', async () => {
+  const state = withRole('admin');
+  await runTool(state, 'record_opening_balance', { account: 'cash', amount: 10000, date: '2026-04-01' });
+  await runTool(state, 'record_owner_money', { kind: 'out', amount: 8000, date: '2026-04-05', paidBy: 'cash' });
+  const id = state.ownerEntries[0].id;
+  assert.equal(balanceOf(state, '1001'), 2000);
+  const tooLow = previewOf(state, 'correct_owner_entry', { id, amount: 5000 });
+  assert.equal(tooLow.blockers.length, 1);
+  assert.match(tooLow.blockers[0], /below zero/);
+  const refused = await runTool(state, 'correct_owner_entry', { id, amount: 5000 });
+  assert.equal(refused.ok, false);
+  assert.equal(balanceOf(state, '1001'), 2000);
+  assert.equal(state.ownerEntries.length, 2);
+  const higher = previewOf(state, 'correct_owner_entry', { id, amount: 12000 });
+  assert.deepEqual(higher.blockers, []);
+  const done = await posted(state, 'correct_owner_entry', { id, amount: 12000 });
+  assert.equal(done.posted, true, JSON.stringify(done).slice(0, 300));
+  assert.equal(balanceOf(state, '1001'), 4000);
+  assert.equal(balanceOf(state, '3900'), -12000);
+  assert.equal(state.ownerEntries.length, 3);
+  assert.equal(state.ownerEntries.filter((entry) => entry.reversed).length, 1);
+});
+
+test('owner money put in as cash is corrected the same way', async () => {
+  const state = withRole('admin');
+  await runTool(state, 'record_owner_money', { kind: 'in', amount: 10000, date: '2026-04-01', paidBy: 'cash' });
+  await runTool(state, 'record_owner_money', { kind: 'out', amount: 8000, date: '2026-04-05', paidBy: 'cash' });
+  const id = state.ownerEntries[0].id;
+  assert.match(previewOf(state, 'correct_owner_entry', { id, amount: 5000 }).blockers.join(' '), /below zero/);
+  assert.equal((await runTool(state, 'correct_owner_entry', { id, amount: 12000 })).ok, true);
+  assert.equal(balanceOf(state, '1001'), 4000);
+  assert.equal(balanceOf(state, '3000'), -12000);
+});
+
+test('a correction that changes nothing is refused', async () => {
+  const state = withRole('admin');
+  await runTool(state, 'record_opening_balance', { account: 'bank', amount: 5000, date: '2026-04-01' });
+  await runTool(state, 'record_owner_money', { kind: 'in', amount: 700, date: '2026-04-02', paidBy: 'bank', note: 'seed' });
+  for (const entry of [...state.ownerEntries]) {
+    const same = entry.kind === 'opening' ? { id: entry.id, amount: entry.amount } : { id: entry.id, amount: entry.amount, date: entry.date, kind: entry.kind, note: entry.note };
+    assert.equal((await runTool(state, 'correct_owner_entry', same)).error, 'NOTHING_CHANGED');
+    assert.equal((await runTool(state, 'correct_owner_entry', { id: entry.id })).error, 'NOTHING_CHANGED');
+    assert.equal(previewOf(state, 'correct_owner_entry', same).blockers.length, 1);
+  }
+  assert.equal(state.ownerEntries.length, 2);
+  assert.equal(balanceOf(state, '1002'), 5700);
+});
+
+test('the cash flow statement leaves a corrected entry and its reversal out', async () => {
+  const state = withRole('admin');
+  await runTool(state, 'record_owner_money', { kind: 'in', amount: 10000, date: '2026-05-02', paidBy: 'bank' });
+  await runTool(state, 'correct_owner_entry', { id: state.ownerEntries[0].id, amount: 12000 });
+  const flow = (await runTool(state, 'cash_flow_statement', { from: '2026-04-01', to: '2027-03-31' })).data;
+  const owner = flow.financing.lines.find((line) => /Owner/.test(line.label));
+  assert.equal(owner.in, 12000);
+  assert.equal(owner.out, 0);
+  assert.equal(flow.financing.net, 12000);
+  assert.equal(flow.closing, 12000);
+});
+
+test('owner money booked from a bank line can be taken back by opening the line again, and both stay in the history', async () => {
+  const csv = ['Date,Narration,Chq/Ref Number,Withdrawal Amt,Deposit Amt,Balance', '05-09-2026,NEFT CR OWNER TOPUP,,,50000.00,50000.00'].join('\n');
+  const state = withRole('admin');
+  await runTool(state, 'import_bank', { content: csv, type: 'csv', post: 'hold', fileName: 'a.csv' });
+  await runTool(state, 'match_bank_line', { lineId: 'BL-000001', kind: 'owner', ownerKind: 'in' });
+  const id = state.ownerEntries[0].id;
+  assert.match((await runTool(state, 'correct_owner_entry', { id, amount: 1 })).hint, /unmatch/);
+  const preview = previewOf(state, 'unmatch_bank_line', { lineId: 'BL-000001' });
+  assert.deepEqual(preview.blockers, []);
+  const done = await posted(state, 'unmatch_bank_line', { lineId: 'BL-000001' });
+  assert.equal(done.posted, true, JSON.stringify(done).slice(0, 300));
+  assert.equal(balanceOf(state, '3000'), 0);
+  assert.equal(state.ownerEntries.length, 1);
+  assert.equal(state.ownerEntries[0].reversed, true);
+  const again = await runTool(state, 'match_bank_line', { lineId: 'BL-000001', kind: 'owner', ownerKind: 'loan' });
+  assert.equal(again.ok, true, JSON.stringify(again).slice(0, 200));
+  assert.equal(state.ownerEntries.length, 2);
+  assert.equal(balanceOf(state, '2300'), -50000);
+  assert.equal(balanceOf(state, '3000'), 0);
+});
+
+test('staff cannot open an owner money line again, and a closed month refuses', async () => {
+  const csv = ['Date,Narration,Chq/Ref Number,Withdrawal Amt,Deposit Amt,Balance', '05-09-2026,NEFT CR OWNER TOPUP,,,50000.00,50000.00'].join('\n');
+  const state = withRole('admin');
+  await runTool(state, 'import_bank', { content: csv, type: 'csv', post: 'hold', fileName: 'a.csv' });
+  await runTool(state, 'match_bank_line', { lineId: 'BL-000001', kind: 'owner', ownerKind: 'in' });
+  state.__actor = { userId: 'u-staff', role: 'staff', name: 'staff' };
+  assert.equal((await runTool(state, 'unmatch_bank_line', { lineId: 'BL-000001' })).error, 'OWNER_OR_CA_ONLY');
+  state.__actor = { userId: 'u-admin', role: 'admin', name: 'admin' };
+  lockPeriod(state, '2026-09-30');
+  assert.equal((await runTool(state, 'unmatch_bank_line', { lineId: 'BL-000001' })).error, 'PERIOD_LOCKED');
+  assert.equal(balanceOf(state, '3000'), -50000);
+});
+
+test('the chat word filter stays fast on a long run of spaces inside one of MyCA\'s own sentences', () => {
+  const spaces = ' '.repeat(19000);
+  const started = Date.now();
+  for (const text of [`Done.${spaces}x Say "go" to y.`, `x ${spaces} Say "a" to b.`, `Done. ${spaces}\nSay "go" to y.`, `Say "a"${spaces}to b. x`]) withoutChatWordsIn(text);
+  assert.ok(Date.now() - started < 100, `took ${Date.now() - started} ms`);
+});

@@ -141,33 +141,107 @@ export function planCorrection(state, args = {}) {
   const old = findEntry(state, args.id);
   if (!old) return fail('ENTRY_NOT_FOUND', { id: args.id });
   if (old.reversed) return fail('ALREADY_CORRECTED', { id: old.id, replacedBy: old.replacedBy });
-  if (old.source === 'bank_line') return fail('CORRECT_FROM_BANK_LINE', { id: old.id, lineId: old.lineId, hint: `${old.id} came from statement line ${old.lineId}. Open that line again and match it the right way.` });
+  if (old.source === 'bank_line') return fail('CORRECT_FROM_BANK_LINE', { id: old.id, lineId: old.lineId, hint: `${old.id} came from statement line ${old.lineId}. Open that line again (unmatch it) and match it the right way; the old entry is reversed and stays in the history.` });
   if (isPeriodLocked(state, old.date)) return fail('PERIOD_LOCKED', { date: old.date, lockThrough: state.lockThrough });
   const next = { amount: args.amount ?? old.amount, date: args.date ?? old.date };
   if (old.kind === 'opening') {
     const planned = planOpeningBalance(state, { ...next, account: args.account ?? old.account }, { ignoreId: old.id });
-    return planned.ok ? { ok: true, old, kind: 'opening', plan: planned.plan, args: { ...next, account: planned.plan.account.id } } : planned;
+    if (!planned.ok) return planned;
+    const same = planned.plan.amount === round2(old.amount) && planned.plan.date === old.date && String(planned.plan.account.id) === String(old.account);
+    if (same) return fail('NOTHING_CHANGED', { id: old.id });
+    const short = cashShortfall(state, old, planned.plan, 'opening');
+    if (short) return short;
+    return { ok: true, old, kind: 'opening', plan: planned.plan, args: { ...next, account: planned.plan.account.id } };
   }
   const given = { ...next, kind: args.kind ?? old.kind, paidBy: args.paidBy ?? args.account ?? old.account, note: args.note ?? old.note };
   const giveBack = old.kind === 'out' && String(given.paidBy) === String(old.account) ? old.amount : 0;
   const planned = planOwnerMoney(state, given, { giveBack });
-  return planned.ok ? { ok: true, old, kind: old.kind, plan: planned.plan, args: given, giveBack } : planned;
+  if (!planned.ok) return planned;
+  const p = planned.plan;
+  const same = p.amount === round2(old.amount) && p.date === old.date && String(p.account.id) === String(old.account) && p.kind === old.kind && String(p.note || '') === String(old.note || '');
+  if (same) return fail('NOTHING_CHANGED', { id: old.id });
+  const short = cashShortfall(state, old, p, p.kind);
+  if (short) return short;
+  return { ok: true, old, kind: old.kind, plan: p, args: given, giveBack };
+}
+
+const addsMoney = (kind) => kind !== 'out';
+
+function cashShortfall(state, old, plan, newKind) {
+  const oldDelta = addsMoney(old.kind) ? old.amount : -old.amount;
+  const newDelta = addsMoney(newKind) ? plan.amount : -plan.amount;
+  const changes = new Map();
+  changes.set(String(old.account), (changes.get(String(old.account)) || 0) - oldDelta);
+  changes.set(String(plan.account.id), (changes.get(String(plan.account.id)) || 0) + newDelta);
+  for (const [id, change] of changes) {
+    const account = accountOf(state, id);
+    if (!account || account.kind !== 'cash' || change >= 0) continue;
+    const inHand = accountBalance(state, id);
+    if (inHand + change + 0.005 < 0) {
+      return fail('CASH_WOULD_GO_NEGATIVE', { inHand, change, hint: `${account.label} holds ${inHand.toFixed(2)} now, and this change would take it ${Math.abs(inHand + change).toFixed(2)} below zero. Put the cash right first.` });
+    }
+  }
+  return null;
 }
 
 export function correctOwnerEntry(state, args = {}) {
   const planned = planCorrection(state, args);
   if (!planned.ok) return planned;
   const { old } = planned;
+  const newFirst = addsMoney(planned.kind === 'opening' ? 'in' : planned.args.kind);
+  let made = null;
+  if (newFirst) {
+    made = old.kind === 'opening' ? recordOpeningBalance(state, planned.args, { ignoreId: old.id, replaces: old.id }) : recordOwnerMoney(state, planned.args, { giveBack: planned.giveBack || 0, replaces: old.id });
+    if (!made.ok) return made;
+  }
   const reversal = createTransfers(state.ledger, [{ id: nextTransferId(state), debitAccountId: reversalSides(state, old).debit, creditAccountId: reversalSides(state, old).credit, amount: paise(old.amount), code: 'OWNER-REVERSAL', invoiceId: `REVERSE-${old.id}`, userData: old.date }]);
   if (!reversal[0].ok) return fail('CANNOT_REVERSE', { id: old.id, hint: 'That money has already been used from this account, so the entry cannot be reversed. Put the account right first.' });
-  const made = old.kind === 'opening' ? recordOpeningBalance(state, planned.args, { ignoreId: old.id, replaces: old.id }) : recordOwnerMoney(state, planned.args, { giveBack: planned.giveBack || 0, replaces: old.id });
-  if (!made.ok) return made;
+  if (!made) {
+    made = old.kind === 'opening' ? recordOpeningBalance(state, planned.args, { ignoreId: old.id, replaces: old.id }) : recordOwnerMoney(state, planned.args, { giveBack: planned.giveBack || 0, replaces: old.id });
+    if (!made.ok) return made;
+  }
   old.reversed = true;
   old.reversedOn = localToday();
   old.reversedBy = actorOf(state);
   old.replacedBy = made.entry.id;
   old.reversalTransferId = String(reversal[0].id);
   return { ok: true, old, entry: made.entry, account: made.account || planned.plan.account, posted: [...reversal, ...made.posted] };
+}
+
+export function lineEntries(state, lineId) {
+  return entriesOf(state).filter((entry) => entry.lineId === lineId && !entry.reversed);
+}
+
+export function planReverseLineEntries(state, lineId) {
+  const actor = state?.__actor;
+  if (actor && actor.userId && actor.role === 'staff') return fail('OWNER_OR_CA_ONLY', { hint: 'The owner or the accountant changes owner money.' });
+  const found = lineEntries(state, lineId);
+  const locked = found.find((entry) => isPeriodLocked(state, entry.date));
+  if (locked) return fail('PERIOD_LOCKED', { date: locked.date, lockThrough: state.lockThrough });
+  for (const entry of found) {
+    const change = addsMoney(entry.kind) ? -entry.amount : entry.amount;
+    const account = accountOf(state, entry.account);
+    if (change < 0 && account && account.kind === 'cash' && accountBalance(state, entry.account) + change + 0.005 < 0) {
+      return fail('CASH_WOULD_GO_NEGATIVE', { hint: `${account.label} no longer holds enough to take this entry back. Put the cash right first.` });
+    }
+  }
+  return { ok: true, entries: found };
+}
+
+export function reverseLineEntries(state, lineId) {
+  const planned = planReverseLineEntries(state, lineId);
+  if (!planned.ok) return planned;
+  const done = [];
+  for (const old of planned.entries) {
+    const reversal = createTransfers(state.ledger, [{ id: nextTransferId(state), debitAccountId: reversalSides(state, old).debit, creditAccountId: reversalSides(state, old).credit, amount: paise(old.amount), code: 'OWNER-REVERSAL', invoiceId: `REVERSE-${old.id}`, userData: localToday() }]);
+    if (!reversal[0].ok) return fail('CANNOT_REVERSE', { id: old.id, hint: 'That money has already been used from this account, so the entry cannot be reversed. Put the account right first.' });
+    old.reversed = true;
+    old.reversedOn = localToday();
+    old.reversedBy = actorOf(state);
+    old.reversalTransferId = String(reversal[0].id);
+    done.push(old.id);
+  }
+  return { ok: true, reversed: done };
 }
 
 function reversalSides(state, entry) {
