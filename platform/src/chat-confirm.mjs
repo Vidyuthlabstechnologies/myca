@@ -282,7 +282,7 @@ export function seatPending(state, userId, now = Date.now()) {
     state.pendingChatAction = parked[me];
     delete parked[me];
   }
-  state.pendingParked = parked;
+  state.pendingParked = { ...parked };
 }
 
 export function persistableParked(parked) {
