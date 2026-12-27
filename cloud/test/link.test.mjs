@@ -271,7 +271,9 @@ test('a session sets the role from the pass and reuses one Stakethread device fo
 test('the last owner is never downgraded by a pass', async () => {
   const who = await linkedCompany();
   const out = await sessionFor(who, 'accountant');
-  assert.equal(out.role, 'owner');
+  assert.equal(out.role, 'accountant');
+  const kept = await api.db.query('select role from memberships where business_id = $1 order by created_at limit 1', [who.businessId]);
+  assert.equal(kept.rows[0].role, 'owner');
 });
 
 test('revoke ends that person sessions for the company, and a removed CA loses access', async () => {

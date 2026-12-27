@@ -41,11 +41,13 @@ async function company() {
 }
 
 async function person(who, role = 'owner', extra = {}) {
-  const sub = randomUUID();
+  const sub = extra.sub || randomUUID();
   const out = await linkCall('POST', '/v1/link/session', pass({ company: who.company, sub, role, ...extra }));
   assert.equal(out.status, 200, out.text);
-  const agreed = await api.call('POST', '/v1/me/consent', { token: out.body.accessToken, body: { document: PRIVACY_NOTICE.document, version: PRIVACY_NOTICE.version, adult: true } });
-  assert.equal(agreed.status, 200, agreed.text);
+  if (extra.kind !== 'agent') {
+    const agreed = await api.call('POST', '/v1/me/consent', { token: out.body.accessToken, body: { document: PRIVACY_NOTICE.document, version: PRIVACY_NOTICE.version, adult: true } });
+    assert.equal(agreed.status, 200, agreed.text);
+  }
   return { token: out.body.accessToken, sub };
 }
 
@@ -234,13 +236,14 @@ test('staff limits hold for drafts', async () => {
 test('an agent prepares a draft but a person must confirm', async () => {
   const who = await company();
   const person1 = await person(who);
-  const agent = await person(who, 'staff', { kind: 'agent', name: 'Stakethread assistant' });
+  const agent = await person(who, 'staff', { kind: 'agent', name: 'Stakethread assistant', sub: person1.sub });
   const made = await call(who, agent, 'POST', 'drafts', { name: 'create_invoice', args: sale() });
   assert.equal(made.status, 200, made.text);
   assert.equal(made.body.draft.preparedBy.kind, 'agent');
   const previewed = await call(who, agent, 'POST', `drafts/${made.body.draft.id}/preview`, {});
-  assert.equal(previewed.status, 200, previewed.text);
-  const refused = await call(who, agent, 'POST', 'confirm', { token: previewed.body.preview.token });
+  assert.equal(previewed.status, 403);
+  assert.equal(previewed.body.error, 'PERSON_NEEDED');
+  const refused = await call(who, agent, 'POST', 'confirm', { token: 'abcdefabcdef' });
   assert.equal(refused.status, 403);
   assert.equal(refused.body.error, 'PERSON_NEEDED');
   const chat = await call(who, agent, 'POST', 'ask', { message: 'hello' });

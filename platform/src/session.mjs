@@ -496,6 +496,8 @@ export function openSession(target = defaultDataPath(), { seed = false } = {}) {
         for (const content of Object.values(documents)) stores.documents.put(content);
         next.approvals = [];
         next.pendingChatAction = null;
+        next.pendingParked = {};
+        if (Array.isArray(next.drafts)) for (const draft of next.drafts) if (draft && typeof draft === 'object') draft.previewToken = '';
         next._dataDir = state._dataDir;
         next._documents = stores.documents;
         next.firmUsers = (next.firmUsers || []).map(withoutPin);

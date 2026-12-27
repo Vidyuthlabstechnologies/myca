@@ -73,6 +73,7 @@ function closedPruned(state) {
 export function createDraft(state, input = {}, by, nowIso = new Date().toISOString()) {
   const name = text(input.name, 80);
   if (!name) return fail('NAME_REQUIRED');
+  if (SALARY_TOOLS.has(name) && salaryPrivate(state)) return fail('PAY_DRAFT_NOT_FOR_YOU', { hint: 'Pay drafts are seen and posted by the owner only. You cannot see this one afterwards and nobody could post it, so it was not saved. Ask the owner to prepare it.' });
   const args = input.args && typeof input.args === 'object' && !Array.isArray(input.args) ? input.args : {};
   const key = text(input.key, 100);
   const all = draftsOf(state);

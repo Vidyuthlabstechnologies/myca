@@ -24,7 +24,7 @@ import { createModelLedger, allowanceTokens, nextResetAt } from './model-ledger.
 import { requireModelScope } from '../../platform/src/model-budget.mjs';
 import { createMembers } from './members.mjs';
 import { IMPORT_CONTENT_ARG, isImport } from '../../platform/src/import-documents.mjs';
-import { assertSecret } from './tokens.mjs';
+import { assertSecret, cappedRole } from './tokens.mjs';
 import { createBodyBudget, defaultBodyBudgetBytes } from './body-budget.mjs';
 import { createCrashReports } from './crash-reports.mjs';
 import { createGrowth } from './growth.mjs';
@@ -323,6 +323,20 @@ function appSnapshot(snapshot, user, role) {
 
 const LINKED_BLOCKED_ACTIONS = new Set(['members', 'invitations']);
 
+const AGENT_READS = new Set(['snapshot', 'brief', 'ca-sync', 'approvals', 'subscription', 'assistant-allowance']);
+
+function keepAgentToShortList(req) {
+  const target = parseTarget(req.url);
+  const parts = target ? target.pathname.split('/').filter(Boolean) : [];
+  const action = parts[3];
+  if (parts[1] === 'businesses' && parts.length >= 4) {
+    if (req.method === 'GET' && parts.length === 4 && AGENT_READS.has(action)) return;
+    if (action === 'drafts' && ((req.method === 'GET' && parts.length <= 5) || (req.method === 'POST' && parts.length === 4))) return;
+    if (req.method === 'POST' && parts.length === 4 && action === 'query') return;
+  }
+  throw httpError(403, 'PERSON_NEEDED', { hint: 'An agent reads the books and saves drafts. A person does everything else.' });
+}
+
 function keepToLinkedBusiness(businessId, req) {
   const target = parseTarget(req.url);
   const parts = target ? target.pathname.split('/').filter(Boolean) : [];
@@ -556,6 +570,7 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
     const who = await auth.authenticate(bearer(req));
     if (!who.ok) throw httpError(401, 'UNAUTHENTICATED', { reason: SAFE_AUTH_REASONS.has(who.error) ? who.error : 'INVALID_TOKEN' });
     if (who.businessId) keepToLinkedBusiness(who.businessId, req);
+    if (who.agent) keepAgentToShortList(req);
     const taken = userBudget.take(who.userId);
     if (!taken.ok) throw httpError(429, 'RATE_LIMITED', { retryAfterSeconds: taken.retryAfterSeconds, hint: 'Too many requests in a short time. Wait a little and try again.' });
     return who;
@@ -564,7 +579,7 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
   async function member(user, businessId) {
     const membership = await businesses.membership(user.userId, businessId);
     if (!membership) throw httpError(404, 'BUSINESS_NOT_FOUND');
-    return membership.role;
+    return cappedRole(membership.role, user.roleCap);
   }
 
   const heldFile = (given) => (given && typeof given.documentSha256 === 'string' ? [given.documentSha256] : []);
@@ -606,7 +621,7 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
       if (role === 'staff' && OWNER_OR_CA_TOOLS.has(name)) throw httpError(403, 'OWNER_OR_CA_ONLY', { tool: name, hint: 'The owner or the accountant changes this setting.' });
       if (isImport(name) && (IMPORT_CONTENT_ARG[name] in args || typeof args.documentSha256 !== 'string')) throw httpError(400, 'IMPORT_NEEDS_UPLOAD');
       const out = await withBooks(businessId, context, (session) => session.draftCreate({ name, args, sources: body.sources, note: body.note, key: body.key }, actor), { hashes: heldFile(args) });
-      if (!out.ok) throw httpError(out.error === 'DRAFTS_FULL' ? 409 : 400, out.error, out);
+      if (!out.ok) throw httpError(out.error === 'DRAFTS_FULL' ? 409 : out.error === 'PAY_DRAFT_NOT_FOR_YOU' ? 403 : 400, out.error, out);
       return out.existing ? { ok: true, draft: out.draft, existing: true } : { ok: true, draft: out.draft };
     }
     if (parts.length === 6 && sub === 'preview' && method === 'POST') {
@@ -992,7 +1007,7 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
       if (!isUuid(businessId)) throw httpError(404, 'BUSINESS_NOT_FOUND');
       const membership = await businesses.membership(user.userId, businessId);
       if (!membership) throw httpError(404, 'BUSINESS_NOT_FOUND');
-      const role = membership.role;
+      const role = cappedRole(membership.role, user.roleCap);
       const context = { userId: user.userId, deviceId: user.deviceId, requestId };
       const actor = { actor: { userId: user.userId, role: engineRole(role), name: user.name || user.userId, kind: user.agent ? 'agent' : 'person' } };
       const action = parts[3];
@@ -1310,6 +1325,7 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
           const plus = await billing.usPlusAllows(businessId);
           if (!plus.ok) return plus;
         }
+        if (user.agent && ENGINE_SYNC_TOOLS.includes(body.name)) throw httpError(403, 'PERSON_NEEDED', { hint: 'This reaches an outside service, so a person asks for it.' });
         if (ENGINE_SYNC_TOOLS.includes(body.name)) return withProviderBooks(businessId, context, (session) => withProviderContext({ environment: serviceProviderEnvironment() }, () => session.query(body.name, body.args || {}, actor)));
         const queried = await runner.withReadOnlyBooks(businessId, context, (session) => session.query(body.name, body.args || {}, actor));
         if (body.name === 'catalogue_view' && queried?.data?.link?.path) queried.data.link.url = `${publicOrigin(req)}${queried.data.link.path}`;

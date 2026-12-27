@@ -266,7 +266,7 @@ export function createAuth({ db, secret, otpSender, now = () => Date.now(), seco
         );
         if (!linked.rowCount) return fail('DEVICE_REVOKED');
       }
-      return { ok: true, userId: verified.userId, deviceId: verified.deviceId, businessId: verified.businessId, agent: verified.agent === true, name: found.rows[0].name, phone: found.rows[0].phone };
+      return { ok: true, userId: verified.userId, deviceId: verified.deviceId, businessId: verified.businessId, agent: verified.agent === true, roleCap: verified.roleCap || '', name: found.rows[0].name, phone: found.rows[0].phone };
     },
 
     async logout(deviceId) {
