@@ -241,8 +241,16 @@ export function cashFlow(state, args = {}) {
   const totals = new Map(FLOW_GROUPS.map((g) => [g.key, { in: 0n, out: 0n }]));
   let opening = 0n;
   let closing = 0n;
+  const undone = new Set();
+  for (const entry of state.ownerEntries || []) {
+    if (entry.reversed && entry.transferId && entry.reversalTransferId) {
+      undone.add(String(entry.transferId));
+      undone.add(String(entry.reversalTransferId));
+    }
+  }
   for (const transfer of ledger.transfers) {
     if (!isPosted(transfer)) continue;
+    if (undone.has(String(transfer.id))) continue;
     const debit = transfer.debitAccountId.toString();
     const credit = transfer.creditAccountId.toString();
     const intoCash = cash.has(debit);

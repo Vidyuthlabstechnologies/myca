@@ -8,7 +8,7 @@ import { salaryPrivate } from './employees.mjs';
 import { ensureInterestIncomeAccount } from './chart.mjs';
 import { bankFingerprint } from './post-import.mjs';
 import { bank } from './sprint-load.mjs';
-import { postOwnerMoneyForLine } from './opening-money.mjs';
+import { reverseLineEntries, postOwnerMoneyForLine } from './opening-money.mjs';
 import { regexOf, safePatternProblem } from './safe-pattern.mjs';
 
 export { MAX_PATTERN, MAX_QUANTIFIERS, MAX_OPEN_REPEATS, safePattern, safePatternProblem } from './safe-pattern.mjs';
@@ -1097,11 +1097,17 @@ export function unmatchBankLine(state, { lineId } = {}) {
   const line = findBankLine(state, lineId);
   if (!line) return fail('LINE_NOT_FOUND', { lineId });
   if (line.status === 'unmatched') return fail('LINE_NOT_LINKED', { lineId: line.id });
-  if (line.status === 'booked') return fail('BOOKED_LINE', { lineId: line.id, kind: line.match?.kind || '', ids: docIdsOf(line), hint: 'The entries it made stay in the books; reverse them first.' });
+  let reversed = [];
+  if (line.status === 'booked') {
+    if (line.match?.kind !== 'owner') return fail('BOOKED_LINE', { lineId: line.id, kind: line.match?.kind || '', ids: docIdsOf(line), hint: 'The entries it made stay in the books; reverse them first.' });
+    const undone = reverseLineEntries(state, line.id);
+    if (!undone.ok) return undone;
+    reversed = undone.reversed;
+  }
   const was = line.match;
   line.status = 'unmatched';
   line.match = null;
-  return { ok: true, line, was };
+  return { ok: true, line, was, ...(reversed.length ? { reversed } : {}) };
 }
 
 export function looksLikeCharge(line) {

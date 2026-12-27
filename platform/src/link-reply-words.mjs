@@ -17,6 +17,22 @@ function sentenceEnd(text, from, inside) {
   return text.length;
 }
 
+function tidy(text) {
+  let result = '';
+  let spaces = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (ch === ' ' || ch === '\t') {
+      spaces += 1;
+      continue;
+    }
+    if (spaces && ch !== '\n') result += text.slice(i - spaces, i);
+    spaces = 0;
+    result += ch;
+  }
+  return result.trim();
+}
+
 export function withoutChatWordsIn(text) {
   const original = String(text);
   if (original.length > LONGEST || !/(?:Say|Reply|say|reply)\s+["“]/.test(original)) return original;
@@ -37,7 +53,7 @@ export function withoutChatWordsIn(text) {
     SENTENCE_LEAD.lastIndex = Math.max(end, SENTENCE_LEAD.lastIndex);
   }
   out += original.slice(last);
-  out = out.replace(INLINE, '').replace(/[ \t]+(\n|$)/g, '$1').trim();
+  out = tidy(out.replace(INLINE, ''));
   return out || original;
 }
 

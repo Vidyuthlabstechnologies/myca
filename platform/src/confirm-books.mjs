@@ -23,7 +23,7 @@ import { planStockTransfer } from './stock-transfers.mjs';
 import { tally, bank } from './sprint-load.mjs';
 import { parseZohoBooksCsv } from './import-zoho.mjs';
 import { tallyXmlToDayBookCsv } from './tally-xml.mjs';
-import { planOpeningBalance, planOwnerMoney, planCorrection } from './opening-money.mjs';
+import { planOpeningBalance, planOwnerMoney, planCorrection, planReverseLineEntries } from './opening-money.mjs';
 import { findBankLine, planMatch, planBankCharges, planBankRule, planBankAccount, planTransfer, previewStatementLines, rulesOf, linesOf, accountFor, amountOf, sideOf, ruleMatches, docWords, ruleFromMatch } from './bank-recon.mjs';
 import { runBankRules, ruleWords } from './bank-rules.mjs';
 import { money } from './confirm-words.mjs';
@@ -270,7 +270,12 @@ export function unmatchPreview(state, args) {
   const line = findBankLine(state, args.lineId);
   if (!line) return bankBlocked('LINE_NOT_FOUND');
   if (line.status === 'unmatched') return bankBlocked('LINE_NOT_LINKED');
-  if (line.status === 'booked') return bankBlocked('BOOKED_LINE');
+  if (line.status === 'booked' && line.match?.kind !== 'owner') return bankBlocked('BOOKED_LINE');
+  if (line.status === 'booked') {
+    const planned = planReverseLineEntries(state, line.id);
+    if (!planned.ok) return bankBlocked(planned.error, planned.hint);
+    return { blockers: [], summary: `Open ${line.id} (${lineAmountWords(line)}) again and take back ${planned.entries.map((entry) => `${entry.id} (${money(entry.amount)})`).join(', ') || 'its owner entry'}.`, effects: ['The owner entry is reversed with a new entry dated today. Both stay in the history, and the line goes back to the open list so you can match it the right way.'], figures: {} };
+  }
   return { blockers: [], summary: `Open ${line.id} (${lineAmountWords(line)}) again; its link to ${line.match?.id || 'the books'} is removed and nothing in the books changes.`, effects: ['The line goes back to the open list with fresh suggestions.'], figures: { lineId: line.id } };
 }
 

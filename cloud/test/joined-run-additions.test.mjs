@@ -330,3 +330,21 @@ test('staff cannot post owner money through a bank line, and a wrong state on a 
   assert.equal(quote.body.blocked, true, quote.text);
   assert.match(quote.body.reply, /state code/);
 });
+
+test('a cash opening balance is corrected through the link after cash was spent, and a correction that would take cash below zero says why', async () => {
+  const who = await company();
+  const owner = await ownerOf(who);
+  await call(who, owner, 'POST', 'confirm', { token: await posts(who, owner, 'record_opening_balance', { account: 'cash', amount: 10000, date: '2026-04-01' }) });
+  await call(who, owner, 'POST', 'confirm', { token: await posts(who, owner, 'record_owner_money', { kind: 'out', amount: 8000, date: '2026-04-05', paidBy: 'cash' }) });
+  const listed = (await call(who, owner, 'POST', 'query', { name: 'list_owner_entries', args: {} })).body;
+  const id = (listed.data || listed).entries[0].id;
+  const low = await call(who, owner, 'POST', 'propose', { name: 'correct_owner_entry', args: { id, amount: 5000 } });
+  assert.equal(low.body.blocked, true, low.text);
+  assert.match(low.body.reply, /below zero/);
+  const same = await call(who, owner, 'POST', 'propose', { name: 'correct_owner_entry', args: { id, amount: 10000 } });
+  assert.equal(same.body.blocked, true, same.text);
+  const fixed = await call(who, owner, 'POST', 'confirm', { token: await posts(who, owner, 'correct_owner_entry', { id, amount: 12000 }) });
+  assert.equal(fixed.body.posted, true, fixed.text);
+  const after = (await call(who, owner, 'POST', 'query', { name: 'list_owner_entries', args: {} })).body;
+  assert.equal((after.data || after).entries.length, 3);
+});
