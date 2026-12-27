@@ -77,6 +77,7 @@ export function newBook(company = {}) {
     reminders: [],
     reminderSeq: 0,
     cashReadings: [],
+    ownerEntries: [],
     customerTerms: {},
     supplierTerms: {},
     caRequests: [],
@@ -184,6 +185,7 @@ export function serializeBook(book) {
     reminders: book.reminders || [],
     reminderSeq: book.reminderSeq || 0,
     cashReadings: book.cashReadings || [],
+    ownerEntries: book.ownerEntries || [],
     customerTerms: book.customerTerms || {},
     supplierTerms: book.supplierTerms || {},
     caRequests: book.caRequests || [],
@@ -287,6 +289,7 @@ export function deserializeBook(raw) {
   book.reminders = Array.isArray(raw.reminders) ? raw.reminders : [];
   book.reminderSeq = raw.reminderSeq || 0;
   book.cashReadings = Array.isArray(raw.cashReadings) ? raw.cashReadings : [];
+  book.ownerEntries = Array.isArray(raw.ownerEntries) ? raw.ownerEntries : [];
   book.customerTerms = raw.customerTerms && typeof raw.customerTerms === 'object' ? raw.customerTerms : {};
   book.supplierTerms = raw.supplierTerms && typeof raw.supplierTerms === 'object' ? raw.supplierTerms : {};
   book.caRequests = Array.isArray(raw.caRequests) ? raw.caRequests : [];

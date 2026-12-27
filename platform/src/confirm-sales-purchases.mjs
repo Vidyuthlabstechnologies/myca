@@ -17,7 +17,7 @@ import { postingDate, localToday } from './dates.mjs';
 import { cessLineNotInForce, chargesCess } from './compensation-cess.mjs';
 import { engineBooks } from './countries/engines.mjs';
 import { isPeriodLocked } from './period-lock.mjs';
-import { lastGstRateFor, lastHsnFor, planPayment, allocateDiscount } from './invoice.mjs';
+import { lastGstRateFor, lastHsnFor, planPayment, allocateDiscount, repeatedSupplierBill, purchaseCreditOf } from './invoice.mjs';
 import { redemptionPreviewWords, earnPreview, loyaltySettings, STORE_NO_POINTS } from './loyalty.mjs';
 import { planSupplierReminder } from './supplier-reminders.mjs';
 import { planTds, tdsWords, wantsTds } from './tds-deduction.mjs';
@@ -141,6 +141,11 @@ export function documentPreview(state, args, kind, { earnsPoints = true } = {}) 
   const cess = sum('cess');
   const tax = Math.round((sum('cgst') + sum('sgst') + sum('igst') + cess) * 100) / 100;
   if (!(taxable > 0)) blockers.push('It comes to nothing, so there is nothing to post.');
+  if (!sale) {
+    const repeat = repeatedSupplierBill(state, args, date);
+    if (repeat) blockers.push(`Supplier bill number ${String(args.supplierInvoiceNo).trim()} from this supplier is already booked as ${repeat.id} in the same financial year, so it would be posted twice.`);
+  }
+  const credit = sale ? null : purchaseCreditOf(state, args, { rcm });
   const party = args.partyName || (sale ? 'Walk-in' : 'Supplier');
   const gstHeads = (exportSale && !exportSale.withTax) || supplyType === 'SEZWOP' ? 'no IGST (zero-rated under LUT or bond)' : sum('igst') > 0 || supplyType === 'SEZWP' ? `IGST ${money(sum('igst'))}` : `CGST ${money(sum('cgst'))} + SGST ${money(sum('sgst'))}`;
   const heads = cess > 0 ? `${gstHeads}, cess ${money(cess)}` : gstHeads;
@@ -166,13 +171,13 @@ export function documentPreview(state, args, kind, { earnsPoints = true } = {}) 
     summary: sale
       ? `${exportWords} ${party}${args.partyGstin ? ` (${args.partyGstin})` : ''} dated ${date || '?'}: taxable ${money(taxable)}, ${heads}, total ${money(taxable + tax)}. Place of supply ${exportSale ? 'outside India (96)' : gstinRules.STATE_CODES?.[pos] || pos || '?'}.${due}${pointsWords}${earnWords}`
       : rcm
-        ? `${rcm.kind === 'import' ? `Import of services from ${party} (${rcm.originCountry})` : `Reverse charge purchase from ${party}${args.partyGstin ? ` (${args.partyGstin})` : ''}`} dated ${date || '?'}: taxable ${money(taxable)}, ${heads} payable by you under reverse charge. Input credit ${args.itcEligible === false ? 'blocked (s.17(5)) and added to cost' : money(tax)}.`
-        : `Purchase bill from ${party}${args.partyGstin ? ` (${args.partyGstin})` : ''} dated ${date || '?'}: taxable ${money(taxable)}, ${heads}, total ${money(taxable + tax)}. Input credit ${args.itcEligible === false ? 'blocked (s.17(5)) and added to cost' : money(tax)}.`,
+        ? `${rcm.kind === 'import' ? `Import of services from ${party} (${rcm.originCountry})` : `Reverse charge purchase from ${party}${args.partyGstin ? ` (${args.partyGstin})` : ''}`} dated ${date || '?'}: taxable ${money(taxable)}, ${heads} payable by you under reverse charge. Input credit ${credit.eligible ? money(tax) : credit.why}.`
+        : `Purchase bill from ${party}${args.partyGstin ? ` (${args.partyGstin})` : ''} dated ${date || '?'}: taxable ${money(taxable)}, ${heads}, total ${money(taxable + tax)}. Input credit ${credit.eligible ? money(tax) : credit.why}.`,
     effects: sale
       ? [`${party} owes you ${money(taxable + tax)} more.`, supplyEffect || (exportSale ? `It goes into GSTR-1 table 6A${date ? ` for ${date.slice(0, 7)}` : ''} as ${exportSale.withTax ? 'WPAY' : 'WOPAY'}.` : args.partyGstin && (args.lines || []).some((l) => Number(l.gstRate) > 0 && !/^\d{4,8}$/.test(String(l.hsn ?? '').trim())) ? missingHsnWords(state, args) : `It goes into your GSTR-1${date ? ` for ${date.slice(0, 7)}` : ''}.`)]
       : rcm
         ? [`You owe ${party} ${money(taxable - (tds?.tds || 0))} more; the GST of ${money(tax)} is yours to pay in cash with this month's GSTR-3B.`, ...(rcm.kind === 'notified' ? [] : ['MyCA numbers a self-invoice for it, which can get an IRN when e-invoicing applies to you.']), ...(tds ? [tdsWords(tds, taxable - tds.tds, `you owe ${party}`)] : [])]
-        : [`You owe ${party} ${money(taxable + tax - (tds?.tds || 0))} more.`, args.itcEligible === false ? 'The GST on it cannot be claimed, so it is part of the cost.' : 'It is checked against your GSTR-2B when you add one.', ...(tds ? [tdsWords(tds, taxable + tax - tds.tds, `you owe ${party}`)] : [])],
+        : [`You owe ${party} ${money(taxable + tax - (tds?.tds || 0))} more.`, credit.eligible ? 'It is checked against your GSTR-2B when you add one.' : 'The GST on it cannot be claimed, so it is part of the cost.', ...(tds ? [tdsWords(tds, taxable + tax - tds.tds, `you owe ${party}`)] : [])],
     figures: { date, taxable, tax, total: Math.round((rcm ? taxable : taxable + tax) * 100) / 100, placeOfSupply: pos, ...(redemption ? { redeemPoints: redemption.points, pointsDiscount: redemption.value } : {}), ...(earning > 0 ? { pointsEarned: earning } : {}), ...(rcm ? { reverseCharge: rcm.kind } : {}), ...(tds ? { tds: tds.tds, tdsSection: tds.section, tdsRate: tds.rate } : {}) },
   };
 }

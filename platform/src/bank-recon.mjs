@@ -8,6 +8,7 @@ import { salaryPrivate } from './employees.mjs';
 import { ensureInterestIncomeAccount } from './chart.mjs';
 import { bankFingerprint } from './post-import.mjs';
 import { bank } from './sprint-load.mjs';
+import { postOwnerMoneyForLine } from './opening-money.mjs';
 import { regexOf, safePatternProblem } from './safe-pattern.mjs';
 
 export { MAX_PATTERN, MAX_QUANTIFIERS, MAX_OPEN_REPEATS, safePattern, safePatternProblem } from './safe-pattern.mjs';
@@ -15,7 +16,7 @@ export { MAX_PATTERN, MAX_QUANTIFIERS, MAX_OPEN_REPEATS, safePattern, safePatter
 export const DEFAULT_ACCOUNT = '1002';
 export const CHARGES_HEAD = '5180';
 export const INTEREST_INCOME = 4100;
-export const LINE_KINDS = ['books', 'receipt', 'payment', 'expense', 'charge', 'interest', 'transfer', 'ignore'];
+export const LINE_KINDS = ['books', 'receipt', 'payment', 'expense', 'charge', 'interest', 'transfer', 'owner', 'ignore'];
 export const RULE_KINDS = ['receipt', 'payment', 'expense', 'charge', 'interest', 'transfer', 'ignore'];
 export const LINE_STATUSES = ['unmatched', 'matched', 'booked', 'ignored'];
 export const ACCOUNT_KINDS = ['bank', 'cash', 'wallet'];
@@ -652,7 +653,7 @@ function amountArg(value) {
 
 function thenOf(args) {
   if (args.then && typeof args.then === 'object') return args.then;
-  return { kind: args.kind, partyName: args.partyName, head: args.head, otherAccount: args.otherAccount, note: args.note };
+  return { kind: args.kind, partyName: args.partyName, head: args.head, otherAccount: args.otherAccount, ownerKind: args.ownerKind, note: args.note };
 }
 
 export function planBankRule(state, args = {}) {
@@ -826,6 +827,13 @@ function planExpenseMatch(state, line, intent, kind) {
   return { ok: true, plan: { kind, head, headName: headNamed(head).name, expense } };
 }
 
+function planOwnerMatch(state, line, intent) {
+  const inbound = sideOf(line) === 'in';
+  const ownerKind = String(intent.ownerKind || (inbound ? 'in' : 'out')).trim().toLowerCase();
+  if (inbound ? !['in', 'loan'].includes(ownerKind) : ownerKind !== 'out') return fail('SIDE_MISMATCH', { kind: 'owner', side: inbound ? 'in' : 'out' });
+  return { ok: true, plan: { kind: 'owner', ownerKind, amount: amountOf(line), date: line.date, note: String(intent.note || '').trim().slice(0, 200) } };
+}
+
 function planInterestMatch(state, line) {
   if (sideOf(line) !== 'in') return fail('SIDE_MISMATCH', { kind: 'interest', side: 'in' });
   return { ok: true, plan: { kind: 'interest', amount: amountOf(line), date: line.date } };
@@ -886,6 +894,7 @@ function planPosting(state, line, intent, kind) {
   if (kind === 'receipt') return planReceiptMatch(state, line, intent);
   if (kind === 'payment') return planPaymentMatch(state, line, intent);
   if (kind === 'interest') return planInterestMatch(state, line);
+  if (kind === 'owner') return planOwnerMatch(state, line, intent);
   return planExpenseMatch(state, line, intent, kind);
 }
 
@@ -1009,6 +1018,13 @@ export function applyMatch(state, line, plan, { ruleId = null, note = '' } = {})
     const made = postAllocations(state, line, plan, booking);
     if (!made.ok) return made;
     id = plan.allocations.map((part) => part.invoiceId || part.billId).join(', ');
+  } else if (plan.kind === 'owner') {
+    const own = findOwnAccount(state, line.account);
+    const made = postOwnerMoneyForLine(state, { ...line, account: own ? own.id : line.account, ownAccount: own || null }, plan);
+    if (!made.ok) return made;
+    booking.transferIds.push(made.entry.transferId);
+    posted.push({ transferId: made.entry.transferId, kind: 'owner', id: made.entry.id });
+    id = made.entry.id;
   } else if (plan.kind === 'interest') {
     const made = postInterest(state, line, plan, booking);
     if (!made.ok) return made;
@@ -1238,6 +1254,7 @@ function lineView(line, suggestions) {
     tieBreak: Boolean(line.tieBreak),
     match: line.match,
     suggestions,
+    ...(line.status === 'unmatched' ? { ownerMoney: line.in ? ['in', 'loan'] : ['out'] } : {}),
   };
 }
 
@@ -1309,6 +1326,7 @@ export function suggestionWords(suggestion, money = plainMoney) {
   if (suggestion.kind === 'payment') return `could be a payment to ${suggestion.partyName} (${suggestion.billIds.join(', ')} open)`;
   if (suggestion.kind === 'charge') return 'reads like a bank charge';
   if (suggestion.kind === 'interest') return 'reads like interest from the bank';
+  if (suggestion.kind === 'owner') return suggestion.ownerKind === 'out' ? 'could be money the owner took out' : 'could be money the owner put in or lent';
   return 'reads like a move between your own accounts';
 }
 
@@ -1344,6 +1362,7 @@ function kindWords(line, posted) {
     case 'expense': return `an expense (${ids})`;
     case 'interest': return 'interest income';
     case 'transfer': return `transfer ${ids}`;
+    case 'owner': return `money the owner ${line.in ? 'put in' : 'took out'} (${ids})`;
     default: return line.match.kind;
   }
 }

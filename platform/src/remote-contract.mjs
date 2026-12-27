@@ -123,7 +123,7 @@ export const REMOTE_QUERY_TOOLS = new Set([
   'trial_balance',
   'period_status',
   'validate_gstin',
-  'bank_reconciliation', 'list_bank_rules', 'list_bank_accounts',
+  'bank_reconciliation', 'list_bank_rules', 'list_bank_accounts', 'list_owner_entries',
   'audit_trail',
   'quicko_catalog', 'read_form16', 'read_form26as', 'capital_gains_pnl', 'quicko_tax_check', 'verify_pan', 'pan_aadhaar_status', 'check_206ab',
   'search_tan', 'lookup_ifsc', 'verify_bank_account', 'mca_company', 'gstins_for_pan',

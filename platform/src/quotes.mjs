@@ -194,7 +194,7 @@ export function invoiceArgsFromQuote(quote, args = {}) {
   return {
     partyName: quote.partyName,
     ...(quote.partyGstin ? { partyGstin: quote.partyGstin } : {}),
-    ...(quote.country !== 'US' && quote.placeOfSupply ? { partyState: quote.placeOfSupply } : {}),
+    ...(quote.country !== 'US' ? (/^\d{1,2}$/.test(String(args.partyState ?? '').trim()) ? { partyState: String(args.partyState).trim().padStart(2, '0') } : quote.placeOfSupply ? { partyState: quote.placeOfSupply } : {}) : {}),
     date: args.date == null || args.date === '' ? localToday() : args.date,
     lines: quote.lines.map((line) => (quote.country === 'US' ? { description: line.description, qty: line.qty, rate: line.rate, taxable: line.taxable > 0 } : { description: line.description, hsn: line.hsn, ...itemFieldsOf(line), qty: line.qty, rate: line.rate, gstRate: line.gstRate })),
     ...(quote.country === 'US' ? (quote.taxExempt ? { taxExempt: true, exemptionReason: quote.exemptionReason } : { taxJurisdiction: quote.taxJurisdiction }) : {}),

@@ -40,6 +40,8 @@ import { createOidcVerifier } from './oidc.mjs';
 import { createLink } from './link.mjs';
 import { createAppleKeys, createAppleVerifier } from './apple.mjs';
 import { createDocumentVault } from './document-vault.mjs';
+import { checkLinkUpload, sniffPaper } from './paper-types.mjs';
+import { withoutChatWords } from '../../platform/src/link-reply-words.mjs';
 import { createConnectorStore } from './connectors.mjs';
 import { syncChannels } from '../../platform/src/channel-connectors.mjs';
 import { plaidLinkToken, plaidExchange, gustoConnectUrl, gustoCallback, taxjarRate } from '../../platform/src/us-connectors.mjs';
@@ -112,7 +114,7 @@ const SAFE_AUTH_REASONS = new Set(['TOKEN_EXPIRED', 'DEVICE_REVOKED']);
 
 const WRITES = new Set(['replace', 'uploads', 'propose', 'confirm', 'company', 'connector-sync', 'plaid-exchange', 'gusto-connect']);
 
-export const PROPOSABLE = new Set(['sign_us_return', 'file_us_return', 'import_payroll_tax_forms', 'import_payroll_summary', 'create_invoice', 'create_purchase', 'record_receipt', 'record_payment', 'record_filing', 'record_supplier_reminder', 'add_employee', 'set_payroll_adjustment', 'mark_attendance', 'set_tds_deductor', 'record_tds_deposit', 'change_salary', 'end_employment', 'post_expense', 'set_expense_head', 'create_credit_note', 'cancel_invoice', 'gst_review_answer', 'add_reminder', 'complete_reminder', 'set_cash_balance', 'set_payment_terms', 'save_report', 'delete_report', 'ask_ca', 'reply_ca', 'close_ca', 'create_quote', 'mark_quote', 'convert_quote', 'exception_decide', 'ims_decide', 'create_purchase_note', 'import_settlement', 'import_marketplace_orders', 'import_tcs_statement', 'import_26as_credits', 'record_tds_withheld', 'add_bill_tds', 'set_business_address', 'set_party_address', 'set_sku_cost', 'set_item_units', 'set_price_list', 'delete_price_list', 'register_offline_device', 'post_offline_sales', 'catalogue_settings', 'loyalty_settings', 'catalogue_items', 'store_order_action', 'loyalty_adjust', 'import_sku_costs', 'import_parties', 'import_items', 'record_stock', 'set_costing_method', 'record_stock_transfer', 'value_inventory', 'set_registration', 'retire_registration', 'set_channel_identity', 'set_invoice_template', 'set_supplier_terms', 'set_employee_bank', 'set_invoice_numbering', 'amend_invoice', 'create_debit_note', 'record_supplier_debit_note', 'record_collection_reminder', 'record_payment_run', 'attach_document', 'approve_payroll', 'record_salary_payment', 'tds_review_answer', 'record_gst_payment', 'close_year', 'set_transport', 'set_sales_tax_nexus', 'sales_tax_review_answer', 'record_sales_tax_payment', 'record_sales_tax_filing', 'set_suta_rate', 'add_recurring', 'stop_recurring', 'match_bank_line', 'unmatch_bank_line', 'book_bank_charges', 'add_bank_rule', 'remove_bank_rule', 'run_bank_rules', 'set_bank_account', 'record_transfer', 'set_us_taxpayer', 'add_us_tax_form', 'remove_us_tax_form', 'answer_us_interview', 'import_us_prior_year', 'start_us_amended_return', 'set_us_amended_return']);
+export const PROPOSABLE = new Set(['sign_us_return', 'file_us_return', 'import_payroll_tax_forms', 'import_payroll_summary', 'create_invoice', 'create_purchase', 'record_receipt', 'record_payment', 'record_filing', 'record_supplier_reminder', 'add_employee', 'set_payroll_adjustment', 'mark_attendance', 'set_tds_deductor', 'record_tds_deposit', 'change_salary', 'end_employment', 'post_expense', 'set_expense_head', 'create_credit_note', 'cancel_invoice', 'gst_review_answer', 'add_reminder', 'complete_reminder', 'set_cash_balance', 'set_payment_terms', 'save_report', 'delete_report', 'ask_ca', 'reply_ca', 'close_ca', 'create_quote', 'mark_quote', 'convert_quote', 'exception_decide', 'ims_decide', 'create_purchase_note', 'import_settlement', 'import_marketplace_orders', 'import_tcs_statement', 'import_26as_credits', 'record_tds_withheld', 'add_bill_tds', 'set_business_address', 'set_party_address', 'set_sku_cost', 'set_item_units', 'set_price_list', 'delete_price_list', 'register_offline_device', 'post_offline_sales', 'catalogue_settings', 'loyalty_settings', 'catalogue_items', 'store_order_action', 'loyalty_adjust', 'import_sku_costs', 'import_parties', 'import_items', 'record_stock', 'set_costing_method', 'record_stock_transfer', 'value_inventory', 'set_registration', 'retire_registration', 'set_channel_identity', 'set_invoice_template', 'set_supplier_terms', 'set_employee_bank', 'set_invoice_numbering', 'amend_invoice', 'create_debit_note', 'record_supplier_debit_note', 'record_collection_reminder', 'record_payment_run', 'attach_document', 'approve_payroll', 'record_salary_payment', 'tds_review_answer', 'record_gst_payment', 'close_year', 'set_transport', 'set_sales_tax_nexus', 'sales_tax_review_answer', 'record_sales_tax_payment', 'record_sales_tax_filing', 'set_suta_rate', 'add_recurring', 'stop_recurring', 'match_bank_line', 'unmatch_bank_line', 'book_bank_charges', 'add_bank_rule', 'remove_bank_rule', 'run_bank_rules', 'set_bank_account', 'record_transfer', 'record_opening_balance', 'record_owner_money', 'set_us_taxpayer', 'add_us_tax_form', 'remove_us_tax_form', 'answer_us_interview', 'import_us_prior_year', 'start_us_amended_return', 'set_us_amended_return']);
 
 const NOT_A_PLACE_OF_BUSINESS = new Set(['97', '99']);
 
@@ -128,6 +130,7 @@ export function businessStates(onDate) {
 }
 
 const RAW_BODIES = new WeakSet();
+const LINKED_REQUESTS = new WeakSet();
 
 function rawBody(body) {
   RAW_BODIES.add(body);
@@ -569,7 +572,10 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
   async function signedIn(req) {
     const who = await auth.authenticate(bearer(req));
     if (!who.ok) throw httpError(401, 'UNAUTHENTICATED', { reason: SAFE_AUTH_REASONS.has(who.error) ? who.error : 'INVALID_TOKEN' });
-    if (who.businessId) keepToLinkedBusiness(who.businessId, req);
+    if (who.businessId) {
+      keepToLinkedBusiness(who.businessId, req);
+      LINKED_REQUESTS.add(req);
+    }
     if (who.agent) keepAgentToShortList(req);
     const taken = userBudget.take(who.userId);
     if (!taken.ok) throw httpError(429, 'RATE_LIMITED', { retryAfterSeconds: taken.retryAfterSeconds, hint: 'Too many requests in a short time. Wait a little and try again.' });
@@ -1002,7 +1008,7 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
       }
     }
 
-    if (parts[1] === 'businesses' && (parts.length === 4 || (parts[3] === 'drafts' && parts.length <= 6))) {
+    if (parts[1] === 'businesses' && (parts.length === 4 || (parts[3] === 'drafts' && parts.length <= 6) || (parts[3] === 'documents' && parts.length === 5))) {
       const businessId = parts[2];
       if (!isUuid(businessId)) throw httpError(404, 'BUSINESS_NOT_FOUND');
       const membership = await businesses.membership(user.userId, businessId);
@@ -1029,6 +1035,17 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
       const sync = await syncOf((text, params) => db.query(text, params), businessId);
       const sharedView = role === 'accountant' && sync && sync.mode !== 'live';
 
+      if (action === 'documents') {
+        if (method !== 'GET' || parts.length !== 5) throw httpError(404, 'NOT_FOUND');
+        if (user.agent) throw httpError(403, 'PERSON_NEEDED', { hint: 'A person opens a stored paper.' });
+        const sha = String(parts[4] || '').toLowerCase();
+        if (!/^[0-9a-f]{64}$/.test(sha)) throw httpError(400, 'INVALID_SHA256');
+        const found = await vault.read((text, params) => db.query(text, params), businessId, [sha]);
+        if (!found.length) throw httpError(404, 'DOCUMENT_NOT_FOUND');
+        const paper = sniffPaper(found[0].content);
+        const bytes = paper.bytes;
+        return rawBody({ __bytes: bytes, __mime: paper.ok ? paper.mime : 'application/octet-stream', __name: `${sha.slice(0, 16)}.${paper.ok ? paper.ext : 'bin'}` });
+      }
       if (action === 'drafts') {
         if (sharedView) throw httpError(403, 'SHARED_VIEW_READ_ONLY', { sharedAsOf: sync.asOf });
         return draftsRoute({ method, parts, url, req, businessId, user, role, context, actor });
@@ -1277,6 +1294,10 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
         return out;
       }
       if (action === 'uploads') {
+        if (user.businessId) {
+          const allowed = checkLinkUpload(body.content);
+          if (!allowed.ok) throw httpError(allowed.error === 'FILE_TOO_BIG' ? 413 : allowed.error === 'EMPTY_FILE' ? 400 : 415, allowed.error, { hint: allowed.error === 'FILE_TOO_BIG' ? 'A paper sent through the link is at most 5 MB.' : 'Only text, PDF, JPG and PNG papers are taken through the link.' });
+        }
         const stored = await businesses.storedBytes(businessId);
         const incoming = Buffer.byteLength(String(body.content || ''), 'utf8');
         if (stored + incoming > MAX_BUSINESS_BYTES) return { ok: false, error: 'STORAGE_FULL', storedBytes: stored, limitBytes: MAX_BUSINESS_BYTES };
@@ -1361,10 +1382,12 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
     let body;
     try {
       body = await withProviderContext({ environment: 'off' }, () => route(req, requestId, url));
+      if (LINKED_REQUESTS.has(req) && body && typeof body === 'object' && !RAW_BODIES.has(body)) body = withoutChatWords(body);
       status = body && typeof body === 'object' && RAW_BODIES.has(body) && Number.isInteger(body.__status) ? body.__status : statusOf(body);
     } catch (err) {
       status = err.statusCode || 500;
       body = err.body || { ok: false, error: status === 500 ? 'INTERNAL_ERROR' : String(err.message) };
+      if (LINKED_REQUESTS.has(req) && body && typeof body === 'object') body = withoutChatWords(body);
       if (status === 500) {
         log({ requestId, error: String(err && err.stack ? err.stack : err) });
         await crashes.recordServer(err, version).catch(() => {});
@@ -1375,6 +1398,11 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
     if (body && typeof body === 'object' && RAW_BODIES.has(body) && typeof body.__html === 'string') {
       res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': typeof body.__csp === 'string' ? body.__csp : "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'", 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', 'cache-control': 'no-store', 'x-request-id': requestId, ...retry });
       res.end(body.__html);
+      return;
+    }
+    if (body && typeof body === 'object' && RAW_BODIES.has(body) && Buffer.isBuffer(body.__bytes)) {
+      res.writeHead(status, { 'content-type': body.__mime, 'content-disposition': `attachment; filename="${body.__name}"`, 'content-length': String(body.__bytes.length), 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox", 'x-request-id': requestId });
+      res.end(body.__bytes);
       return;
     }
     if (body && typeof body === 'object' && RAW_BODIES.has(body) && typeof body.__text === 'string') {

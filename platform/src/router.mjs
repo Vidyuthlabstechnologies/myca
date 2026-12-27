@@ -1,3 +1,4 @@
+import { openingBalanceWords, ownerMoneyWords } from './opening-money.mjs';
 import { rawDraft, markDraftPosted } from './drafts.mjs';
 import { bulkImportWords } from './bulk-import.mjs';
 import { TOOLS, runTool } from './tools.mjs';
@@ -418,6 +419,8 @@ function fmtToolResultCore(name, result, args) {
   if (name === 'set_bank_account' && result.account) return accountWords(result);
   if (name === 'list_bank_accounts' && result.data) return accountsWords(result.data, money);
   if (name === 'record_transfer' && result.transfer) return transferWords(result, money);
+  if (name === 'record_opening_balance' && result.entry) return openingBalanceWords(result, money);
+  if (name === 'record_owner_money' && result.entry) return ownerMoneyWords(result, money);
   if (name === 'mark_quote' && result.quote) {
     return `${result.quote.id} marked ${result.quote.status}.`;
   }

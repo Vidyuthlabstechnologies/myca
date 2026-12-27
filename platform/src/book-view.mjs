@@ -9,7 +9,7 @@ export const BOOK_KEYS = new Set([
   'debitNotes', 'debitNoteSeq', 'purchaseNotes', 'purchaseNoteSeq',
   'gstReviews', 'gstr2b', 'monthCloses', 'purchaseOrders', 'purchaseOrderSeq', 'advanceTaxPayments', 'reports', 'tallyPushes', 'dscSignatures', 'form1099Jobs', 'payrollImports', 'imsDecisions',
   'reminders', 'reminderSeq',
-  'cashReadings', 'customerTerms', 'supplierTerms',
+  'cashReadings', 'ownerEntries', 'customerTerms', 'supplierTerms',
   'caRequests', 'caRequestSeq',
   'quotes', 'quoteSeq', 'recurring',
   'bankLines', 'bankLineSeq', 'bankRules', 'bankRuleSeq', 'bankAccounts', 'bankTransfers', 'bankTransferSeq',

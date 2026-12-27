@@ -143,6 +143,7 @@ export const SALES_PURCHASE_TOOL_SCHEMAS = {
     properties: {
       partyName: { type: 'string', minLength: 1, maxLength: 80 },
       partyGstin: { type: 'string' },
+      partyState: { type: 'string', maxLength: 2 },
       date: { type: 'string' },
       validDays: { type: 'integer', minimum: 1, maximum: 365 },
       lines: { type: 'array', minItems: 1, items: lineSchema },
@@ -166,6 +167,7 @@ export const SALES_PURCHASE_TOOL_SCHEMAS = {
     properties: {
       id: { type: 'string', pattern: '^(QT|PI|SO|DC)-[0-9]{4,}$' },
       date: { type: 'string' },
+      partyState: { type: 'string', maxLength: 2 },
     },
   },
   add_recurring: {
@@ -179,6 +181,7 @@ export const SALES_PURCHASE_TOOL_SCHEMAS = {
       endDate: { type: 'string' },
       partyName: { type: 'string', minLength: 1, maxLength: 80 },
       partyGstin: { type: 'string' },
+      partyState: { type: 'string', maxLength: 2 },
       lines: { type: 'array', minItems: 1, items: lineSchema },
       paymentTermsDays: { type: 'integer', minimum: 0, maximum: 365 },
       taxJurisdiction: { type: 'string', maxLength: 24 },

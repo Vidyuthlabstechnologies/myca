@@ -23,6 +23,7 @@ import { planStockTransfer } from './stock-transfers.mjs';
 import { tally, bank } from './sprint-load.mjs';
 import { parseZohoBooksCsv } from './import-zoho.mjs';
 import { tallyXmlToDayBookCsv } from './tally-xml.mjs';
+import { planOpeningBalance, planOwnerMoney } from './opening-money.mjs';
 import { findBankLine, planMatch, planBankCharges, planBankRule, planBankAccount, planTransfer, previewStatementLines, rulesOf, linesOf, accountFor, amountOf, sideOf, ruleMatches, docWords, ruleFromMatch } from './bank-recon.mjs';
 import { runBankRules, ruleWords } from './bank-rules.mjs';
 import { money } from './confirm-words.mjs';
@@ -181,11 +182,12 @@ export function tallyPreview(state, args, csv, label) {
 }
 
 const BANK_REASONS = {
+  OPENING_ALREADY_RECORDED: 'This account already has an opening balance.',
   LINE_NOT_FOUND: 'That statement line is not in these books.',
   LINE_NOT_OPEN: 'That line is already matched, booked or ignored. Open it again first if that is wrong.',
   LINE_NOT_LINKED: 'That line is not matched to anything yet.',
   BOOKED_LINE: 'That line was booked and its entries are in the books; reverse them first.',
-  BAD_KIND: 'A line can be matched to the books, booked as a receipt, payment, expense, bank charge, interest or transfer, or ignored.',
+  BAD_KIND: 'A line can be matched to the books, booked as a receipt, payment, expense, bank charge, interest, transfer or money the owner put in or took out, or ignored.',
   TRANSFER_NOT_FOUND: 'No entry in the books matches that line.',
   SIDE_MISMATCH: 'That does not fit the way the money moved on this line.',
   AMOUNT_MISMATCH: 'The entry in the books is for a different amount.',
@@ -241,6 +243,7 @@ function matchSummary(line, plan) {
   if (plan.kind === 'receipt') return `Book ${line.id}: ${money(amountOf(line))} received from ${plan.partyName} against ${plan.allocations.map((part) => `${part.invoiceId} (${money(part.amount)})`).join(', ')}.`;
   if (plan.kind === 'payment') return `Book ${line.id}: ${money(amountOf(line))} paid to ${plan.partyName} against ${plan.allocations.map((part) => `${part.billId} (${money(part.amount)})`).join(', ')}.`;
   if (plan.kind === 'interest') return `Book ${line.id}: ${money(plan.amount)} as interest income (4100).`;
+  if (plan.kind === 'owner') return `Book ${line.id}: ${money(plan.amount)} as ${plan.ownerKind === 'out' ? 'money the owner took out (drawings)' : plan.ownerKind === 'loan' ? 'a loan from the owner' : 'money the owner put in (capital)'}.`;
   if (plan.kind === 'transfer') return `Post a transfer of ${money(plan.transfer.amount)} ${sideOf(line) === 'in' ? `from ${plan.other.label} into this account` : `from this account to ${plan.other.label}`} for ${line.id}.`;
   return `Book ${line.id}: ${money(plan.expense.amount)} as ${plan.headName} (${plan.head}) paid from the bank.`;
 }
@@ -330,6 +333,21 @@ export function transferPreview(state, args) {
   return { blockers: [], summary: `Move ${money(plan.amount)} from ${plan.from.label} to ${plan.to.label} on ${plan.date}${plan.reference ? ` (${plan.reference})` : ''}.`, effects: ['One contra entry is posted; statement lines on both sides link to it.'], figures: { amount: plan.amount } };
 }
 
+export function openingBalancePreview(state, args) {
+  const planned = planOpeningBalance(state, args);
+  if (!planned.ok) return bankBlocked(planned.error, planned.hint);
+  const { plan } = planned;
+  return { blockers: [], summary: `Record ${money(plan.amount)} as what ${plan.account.label} held on ${plan.date}.`, effects: ['It posts against Opening balance equity, once for this account.', 'It is marked as waiting for your CA\'s check.'], figures: { amount: plan.amount } };
+}
+
+export function ownerMoneyPreview(state, args) {
+  const planned = planOwnerMoney(state, args);
+  if (!planned.ok) return bankBlocked(planned.error, planned.hint);
+  const { plan } = planned;
+  const what = plan.kind === 'in' ? 'put in by the owner as capital' : plan.kind === 'loan' ? 'lent to the business by the owner' : 'taken out by the owner as drawings';
+  return { blockers: [], summary: `Record ${money(plan.amount)} ${what}, through ${plan.account.label} on ${plan.date}.`, effects: [plan.kind === 'out' ? `${plan.account.label} goes down and Owner drawings goes up.` : `${plan.account.label} goes up and ${plan.kind === 'loan' ? 'Loan from owner' : 'Capital'} goes up.`, 'It is marked as waiting for your CA\'s check.'], figures: { amount: plan.amount } };
+}
+
 export function bankPreview(state, args) {
   const aa = aaBankFeed(args);
   if (aa && !aa.ok) return { blockers: [`${aa.error}: ${aa.hint || 'the Account Aggregator file could not be read'}`], summary: 'Account Aggregator data could not be read.', effects: [], figures: {} };
@@ -340,7 +358,7 @@ export function bankPreview(state, args) {
   const hold = args.post === 'hold';
   const plan = `${counts.toLink} ${counts.toLink === 1 ? 'line is' : 'lines are'} already in the books and will be linked, ${counts.byRules} ${counts.byRules === 1 ? 'is' : 'are'} covered by your rules, ${counts.rest} will ${hold ? 'wait for you to match' : 'be posted to guessed heads'}${counts.existing ? `, ${counts.existing} ${counts.existing === 1 ? 'was' : 'were'} imported before` : ''}.`;
   return {
-    blockers: account ? [] : [`There is no own account called "${args.account}". Add it first.`],
+    blockers: [...(account ? [] : [`There is no own account called "${args.account}". Add it first.`]), ...(rows.length ? [] : ["This doesn't look like a bank statement. No rows could be read from it, so nothing would be imported."])],
     summary: `${aa ? `Account Aggregator data (${aa.accounts.map((a) => a.maskedAccNumber || 'account').join(', ')})` : 'Bank statement'}: ${(parsed.rows || []).length} rows parsed, ${rows.length} postable${parsed.ok === false ? ' (the running balance does not tie — check the statement)' : ''}. ${plan}`,
     effects: [hold ? 'Nothing is posted to a guessed head; every open line waits on the bank reconciliation.' : 'Lines nothing else explains post against bank with the classified account.', 'Rows already imported are recognised and skipped.'],
     figures: { rows: (parsed.rows || []).length, postable: rows.length, tied: parsed.ok !== false, ...counts },

@@ -100,6 +100,7 @@ import { importUsInvoices } from './import-us-books.mjs';
 import { exportTrialBalance } from './trial-balance-export.mjs';
 import { profitAndLoss, balanceSheet, cashFlow, customerStatement } from './statements.mjs';
 import { salaryAnnexureII } from './salary-annexure.mjs';
+import { recordOpeningBalance, recordOwnerMoney, ownerEntries } from './opening-money.mjs';
 import { recordSupplierNote } from './supplier-notes.mjs';
 import { tdsCertificates } from './tds-certificates.mjs';
 import { importPosSales } from './import-pos.mjs';
@@ -1396,7 +1397,7 @@ export const TOOLS = [
     name: 'create_quote',
     title: 'Quote, proforma, sales order or delivery challan',
     description: 'Make a sales document for a customer with GST worked out as on an invoice: a quotation (kind quote, the default, QT-), a proforma invoice (proforma, PI-), a sales order (order, SO-) or a delivery challan for goods moved without a sale (challan, DC-, with the reason: job-work, approval, line-sale, exhibition, own-use or other). Quotes and proformas are valid for a number of days (30 unless given). It posts nothing to the books and is not in any return until it becomes an invoice.',
-    args: ['partyName', 'partyGstin', 'lines', 'date', 'validDays', 'taxJurisdiction', 'taxExempt', 'exemptionReason', 'kind', 'reason'],
+    args: ['partyName', 'partyGstin', 'partyState', 'lines', 'date', 'validDays', 'taxJurisdiction', 'taxExempt', 'exemptionReason', 'kind', 'reason'],
     run: (state, args = {}) => createQuote(state, countryOf(state) === 'IN' ? withItemUnits(state, args) : args),
   },
   {
@@ -1410,7 +1411,7 @@ export const TOOLS = [
     name: 'convert_quote',
     title: 'Invoice from quote, proforma, order or challan',
     description: 'Raise the tax invoice for a quote, proforma, sales order or delivery challan with the same lines, linked both ways. A declined, cancelled, returned or already-invoiced document is refused, and so is a job-work challan, which is not a sale.',
-    args: ['id', 'date'],
+    args: ['id', 'date', 'partyState'],
     run: (state, args = {}) => {
       const checked = countryOf(state) === 'IN' ? checkConvert(state, args) : null;
       const expired = checked?.ok ? expiredSale(state, invoiceArgsFromQuote(checked.quote, args)) : null;
@@ -1434,7 +1435,7 @@ export const TOOLS = [
     name: 'add_recurring',
     title: 'Repeat an invoice, bill or expense',
     description: 'Set an invoice (kind invoice: partyName, partyGstin, lines), a supplier bill (kind bill: partyName, partyGstin, lines) or an expense paid from the bank (kind expense: amount, narration, payee, head, gstRate, supplierGstin) to repeat every week, month, quarter, half-year or year from a start date, optionally until an end date. The daily run posts each one on its date exactly as if it was entered by hand. Owner only.',
-    args: ['kind', 'every', 'startDate', 'endDate', 'partyName', 'partyGstin', 'lines', 'paymentTermsDays', 'taxJurisdiction', 'taxExempt', 'exemptionReason', 'narration', 'amount', 'gstRate', 'payee', 'supplierGstin', 'head'],
+    args: ['kind', 'every', 'startDate', 'endDate', 'partyName', 'partyGstin', 'partyState', 'lines', 'paymentTermsDays', 'taxJurisdiction', 'taxExempt', 'exemptionReason', 'narration', 'amount', 'gstRate', 'payee', 'supplierGstin', 'head'],
     run: (state, args = {}) => addRecurring(state, args),
   },
   {
@@ -1468,8 +1469,8 @@ export const TOOLS = [
   {
     name: 'match_bank_line',
     title: 'Match a statement line',
-    description: 'Settle one open statement line (BL-000012): link it to an entry already in the books (kind books, transferId), book it as a receipt from a customer (kind receipt, partyName or invoiceId, oldest open invoices first), a payment to a supplier (kind payment, partyName or billId), an expense (kind expense, head), bank charges (kind charge), interest from the bank (kind interest), a move between your own accounts (kind transfer, otherAccount) or ignore it (kind ignore). remember true saves a rule so lines like it book on their own.',
-    args: ['lineId', 'kind', 'transferId', 'invoiceId', 'billId', 'partyName', 'head', 'otherAccount', 'note', 'remember'],
+    description: 'Settle one open statement line (BL-000012): link it to an entry already in the books (kind books, transferId), book it as a receipt from a customer (kind receipt, partyName or invoiceId, oldest open invoices first), a payment to a supplier (kind payment, partyName or billId), an expense (kind expense, head), bank charges (kind charge), interest from the bank (kind interest), a move between your own accounts (kind transfer, otherAccount), money the owner put in, lent or took out (kind owner, ownerKind in, loan or out) or ignore it (kind ignore). remember true saves a rule so lines like it book on their own.',
+    args: ['lineId', 'kind', 'transferId', 'invoiceId', 'billId', 'partyName', 'head', 'otherAccount', 'ownerKind', 'note', 'remember'],
     run: (state, args = {}) => matchBankLine(state, args),
   },
   {
@@ -1618,6 +1619,27 @@ export const TOOLS = [
     description: 'Set how many days a customer has to pay (0 means on receipt). New invoices to them get a due date; old invoices keep theirs.',
     args: ['partyName', 'partyGstin', 'days'],
     run: (state, args = {}) => setPaymentTerms(state, args),
+  },
+  {
+    name: 'record_opening_balance',
+    title: 'Opening balance of an account',
+    description: 'Record what a bank or cash account held when the books start, once for each account: the account (bank, cash or one of your own accounts), an amount and a date. It posts against Opening balance equity and waits for the CA\'s check.',
+    args: ['account', 'amount', 'date'],
+    run: (state, args = {}) => recordOpeningBalance(state, args),
+  },
+  {
+    name: 'record_owner_money',
+    title: 'Money the owner put in or took out',
+    description: 'Record money the owner put in (in), took out (out) or lent to the business (loan), with an amount, a date and whether it went through the bank or cash. It waits for the CA\'s check.',
+    args: ['kind', 'amount', 'date', 'paidBy', 'note'],
+    run: (state, args = {}) => recordOwnerMoney(state, args),
+  },
+  {
+    name: 'list_owner_entries',
+    title: 'Opening balances and owner money',
+    description: 'The opening balances and the owner money recorded so far, and how many wait for the CA\'s check. Read-only.',
+    args: [],
+    run: (state) => ownerEntries(state),
   },
   {
     name: 'set_cash_balance',
@@ -2871,6 +2893,7 @@ export const TOOLS = [
       if (!account) return fail('ACCOUNT_NOT_FOUND', { account: args.account });
       const hold = args.post === 'hold';
       const good = (result.rows || []).filter((r) => !r._blocking);
+      if (!good.length) return fail('NOT_A_BANK_STATEMENT', { hint: "This doesn't look like a bank statement. No rows could be read from it, so nothing was imported." });
       const taken = recordStatementLines(state, good, { account: account.id, fileLabel: args.fileName || 'bank', issues: result.issues || [] });
       const openIds = taken.newLines.filter((line) => line.status === 'unmatched').map((line) => line.id);
       const ruled = openIds.length ? runBankRules(state, { account: account.id, lineIds: openIds }) : { made: [], failed: [] };
@@ -3694,7 +3717,7 @@ function withTrustedActor(state, tool, args) {
   return trusted;
 }
 
-export const OWNER_OR_CA_TOOLS = Object.freeze(new Set(['month_close_approve', 'lock_period', 'unlock_period', 'approve_payroll', 'set_gst_credit_opening', 'set_withholding', 'set_contractor', 'set_sales_tax_rate', 'record_filing', 'record_gst_payment', 'push_tally', 'set_tds_deductor', 'set_registration', 'retire_registration', 'set_business_address', 'set_costing_method', 'close_year', 'set_channel_identity', 'set_sales_tax_nexus', 'set_suta_rate']));
+export const OWNER_OR_CA_TOOLS = Object.freeze(new Set(['month_close_approve', 'lock_period', 'unlock_period', 'approve_payroll', 'set_gst_credit_opening', 'set_withholding', 'set_contractor', 'set_sales_tax_rate', 'record_filing', 'record_gst_payment', 'push_tally', 'set_tds_deductor', 'set_registration', 'retire_registration', 'set_business_address', 'set_costing_method', 'close_year', 'set_channel_identity', 'set_sales_tax_nexus', 'set_suta_rate', 'record_opening_balance', 'record_owner_money']));
 
 export function staffBarredFrom(state, name) {
   const actor = state && state.__actor;

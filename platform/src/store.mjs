@@ -66,6 +66,7 @@ export function createState() {
     reminders: [],
     reminderSeq: 0,
     cashReadings: [],
+    ownerEntries: [],
     customerTerms: {},
     supplierTerms: {},
     caRequests: [],
@@ -191,6 +192,7 @@ export function serialize(state) {
     reminders: state.reminders || [],
     reminderSeq: state.reminderSeq || 0,
     cashReadings: state.cashReadings || [],
+    ownerEntries: state.ownerEntries || [],
     customerTerms: state.customerTerms || {},
     supplierTerms: state.supplierTerms || {},
     caRequests: state.caRequests || [],
@@ -396,6 +398,7 @@ export function deserialize(raw) {
   state.reminders = Array.isArray(raw.reminders) ? raw.reminders : [];
   state.reminderSeq = raw.reminderSeq || 0;
   state.cashReadings = Array.isArray(raw.cashReadings) ? raw.cashReadings : [];
+  state.ownerEntries = Array.isArray(raw.ownerEntries) ? raw.ownerEntries : [];
   state.customerTerms = raw.customerTerms && typeof raw.customerTerms === 'object' ? raw.customerTerms : {};
   state.supplierTerms = raw.supplierTerms && typeof raw.supplierTerms === 'object' ? raw.supplierTerms : {};
   state.caRequests = Array.isArray(raw.caRequests) ? raw.caRequests : [];
