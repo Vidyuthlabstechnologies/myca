@@ -206,7 +206,7 @@ async function quarterPayable(read, quarter, asOf) {
   return { period: quarter.label, output, credit, toPay, unreviewed: months.some((month) => month.unreviewed) || !result.attested };
 }
 
-export function createLink({ config, keys = null, googleKeys = null, googleClientIds = [], db, secret, now = () => Date.now(), businesses, runner, consent, take, providerMode, log = () => {} }) {
+export function createLink({ config, keys = null, googleKeys = null, googleClientIds = [], db, secret, now = () => Date.now(), businesses, runner, consent, secondFactor = null, take, providerMode, log = () => {} }) {
   if (!config || !config.issuer) return null;
   const problem = linkConfigProblem(config);
   if (problem && !keys) throw new Error(problem);
@@ -226,12 +226,21 @@ export function createLink({ config, keys = null, googleKeys = null, googleClien
     if (!fresh.rowCount) throw badPass('ALREADY_USED');
   }
 
+  async function twoStepGate(pass, roles, { always = false } = {}) {
+    if (pass.twoStep || !roles.some((role) => role === 'owner' || role === 'accountant')) return;
+    if (!always) {
+      const person = await knownPerson(pass);
+      if (!person || !secondFactor || !(await secondFactor.status(person.id)).enabled) return;
+    }
+    throw refuse(403, 'PASS_NEEDS_TWO_STEP', { hint: 'Two-step sign-in is on for this person in MyCA, and this pass says they signed in without it.' });
+  }
+
   async function authorize(authorization, { roles = ['owner', 'accountant', 'staff'], single = true } = {}) {
     const pass = await readPass(authorization);
     if (single && pass.companies) throw badPass('BAD_COMPANY');
     if (!single && !pass.companies) throw badPass('BAD_COMPANIES');
     if (single && !roles.includes(pass.role)) throw refuse(403, pass.role === 'none' ? 'NO_ACCESS' : 'OWNER_ONLY');
-    if (single && (pass.role === 'owner' || pass.role === 'accountant') && !pass.twoStep) throw refuse(403, 'PASS_NEEDS_TWO_STEP', { hint: 'The person signed in without a second step. An owner or an accountant opens the books only after two-step sign-in.' });
+    await twoStepGate(pass, single ? [pass.role] : pass.companies.map((entry) => entry.role));
     await usePass(pass);
     return pass;
   }
@@ -677,6 +686,7 @@ export function createLink({ config, keys = null, googleKeys = null, googleClien
   }
 
   return {
+    requireTwoStep: (pass, roles) => twoStepGate(pass, roles, { always: true }),
     async handle({ method, parts, authorization, readBody, requestId }) {
       const rest = parts.slice(2);
       const context = { requestId };

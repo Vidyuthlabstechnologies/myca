@@ -512,7 +512,7 @@ export function createApi({ billing: billingGiven = null, db, secret, booksKey =
   const rateLimits = createRateLimits({ db, now, limits: limitsGiven });
   const whatsApp = createWhatsApp({ db, withBooks: withProviderBooks, billing, withSharedBooks: runner.withSharedBooks, syncOf, rateLimits, config: whatsapp, sender: whatsappSender, now, log, chat: (session, how) => whatsAppChat(session, how), consented: (userId) => consent.accepted(userId) });
   const consent = createConsent({ db, now, notices: noticesFor(hostedCountries()) });
-  const link = createLink({ config: linkConfig, keys: linkKeys, googleKeys, googleClientIds, db, secret, now, businesses, runner, consent, take: (kind, who) => rateLimits.take(kind, who), providerMode, log });
+  const link = createLink({ config: linkConfig, keys: linkKeys, googleKeys, googleClientIds, db, secret, now, businesses, runner, consent, secondFactor, take: (kind, who) => rateLimits.take(kind, who), providerMode, log });
   const usConsents = createUsConsents({ db, now, environment });
   const privacyRequests = createPrivacyRequests({ db, now });
   const recordAccess = createAccessLog(db);

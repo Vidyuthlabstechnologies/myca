@@ -167,15 +167,39 @@ test('a pass never lowers an owner who owned the books first', async () => {
   assert.ok(second.token);
 });
 
-test('a pass without a second step cannot open the books as an owner or an accountant', async () => {
+test('a pass without a second step opens the books unless that person turned two-step on in MyCA', async () => {
   const who = await company();
+  const sub = randomUUID();
+  for (const role of ['owner', 'accountant', 'staff']) {
+    const out = await linkCall('POST', '/v1/link/session', pass({ company: who.company, sub, role, amr: ['pwd'] }));
+    assert.equal(out.status, 200, out.text);
+  }
+  const user = await api.db.query('select id from users where oidc_sub = $1', [sub]);
+  await api.db.query("insert into user_totp (user_id, secret_sealed, attempts, enabled_at, last_step, created_at) values ($1, 'x', 0, now(), 0, now())", [user.rows[0].id]);
   for (const role of ['owner', 'accountant']) {
-    const out = await linkCall('POST', '/v1/link/session', pass({ company: who.company, sub: randomUUID(), role, amr: ['pwd'] }));
+    const out = await linkCall('POST', '/v1/link/session', pass({ company: who.company, sub, role, amr: ['pwd'] }));
     assert.equal(out.status, 403, out.text);
     assert.equal(out.body.error, 'PASS_NEEDS_TWO_STEP');
+    const single = await linkCall('GET', `/v1/link/companies/${who.company}/overview`, pass({ company: who.company, sub, role, amr: [] }));
+    assert.equal(single.status, 403, single.text);
+    const many = await linkCall('POST', '/v1/link/overview', pass({ company: undefined, role: undefined, companies: [{ id: who.company, role }], sub, amr: [] }));
+    assert.equal(many.status, 403, many.text);
+    assert.equal(many.body.error, 'PASS_NEEDS_TWO_STEP');
   }
-  const staff = await linkCall('POST', '/v1/link/session', pass({ company: who.company, sub: randomUUID(), role: 'staff', amr: ['pwd'] }));
+  const ok = await linkCall('POST', '/v1/link/session', pass({ company: who.company, sub, role: 'owner', amr: ['mfa'] }));
+  assert.equal(ok.status, 200, ok.text);
+  const staff = await linkCall('POST', '/v1/link/session', pass({ company: who.company, sub, role: 'staff', amr: [] }));
   assert.equal(staff.status, 200, staff.text);
+});
+
+test('an agent on an owner pass sees no pay in the TDS summary or the salary annexure', async () => {
+  const who = await company();
+  const owner = await ownerOf(who);
+  const agent = await sessionOf(who, owner.sub, 'owner', { kind: 'agent' });
+  const annexure = await call(who, agent, 'POST', 'query', { name: 'salary_annexure', args: {} });
+  assert.equal(annexure.body.error, 'SALARIES_PRIVATE', annexure.text);
+  const own = await call(who, owner, 'POST', 'query', { name: 'salary_annexure', args: {} });
+  assert.notEqual(own.body.error, 'SALARIES_PRIVATE', own.text);
 });
 
 test('an agent cannot swap the preview a person is about to confirm', async () => {

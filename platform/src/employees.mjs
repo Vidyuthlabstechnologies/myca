@@ -17,7 +17,7 @@ function fail(error, extra = {}) {
 
 export function salaryPrivate(state) {
   const actor = state?.__actor;
-  return Boolean(actor && actor.userId && actor.role !== 'admin');
+  return Boolean(actor && actor.userId && (actor.role !== 'admin' || actor.kind === 'agent'));
 }
 
 function nextId(state) {

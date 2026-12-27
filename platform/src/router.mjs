@@ -1152,7 +1152,7 @@ async function runConfirmation(state, decision) {
     const why = taken.error === 'EXPIRED'
       ? 'That preview is more than ten minutes old, so I discarded it. Say it again if you still want it.'
       : taken.error === 'TOKEN_MISMATCH'
-        ? (taken.kept ? 'That is the code of an older preview, so nothing was posted. The newer preview is still waiting.' : 'That confirmation code does not match the preview I am holding, so I discarded it.')
+        ? (taken.kept ? 'That code does not match the preview I am holding, so nothing was posted. The preview is still waiting.' : 'That confirmation code does not match the preview I am holding, so I discarded it.')
         : NOTHING_PENDING;
     return { reply: why, tools: [], posted: false, error: taken.error };
   }

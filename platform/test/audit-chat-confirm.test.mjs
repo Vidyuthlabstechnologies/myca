@@ -79,7 +79,9 @@ test('H10: the confirmation code only posts its own preview', async () => {
   const wrong = await chat(state, 'confirm 000000000000');
   assert.match(wrong.reply, /does not match/);
   assert.equal(state.invoices.length, 0);
-  assert.equal(state.pendingChatAction, null, 'a mismatched code discards the preview');
+  assert.notEqual(state.pendingChatAction, null, 'a mismatched code leaves the preview waiting');
+  for (let n = 1; n < 5; n += 1) await chat(state, `confirm 00000000000${n}`);
+  assert.equal(state.pendingChatAction, null, 'five wrong codes discard the preview');
 
   await chat(state, SALE);
   const right = await chat(state, `confirm ${state.pendingChatAction.token}`);
