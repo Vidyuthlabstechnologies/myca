@@ -70,12 +70,12 @@ test('a preview that was replaced, discarded or guessed at cannot be confirmed',
   const stale = await post(owner, 'confirm', { token: first.body.preview.token });
   assert.equal(stale.body.error, 'TOKEN_MISMATCH', stale.text);
   assert.equal(stale.body.posted, false);
-  const dropped = await post(owner, 'confirm', { token: second.body.preview.token });
-  assert.equal(dropped.body.error, 'NOTHING_PENDING', 'a wrong code discards what was waiting');
   for (const token of ['', 'yes', '000000000000', 'ZZZZZZZZZZZZ', null, 12, { token: 'x' }]) {
     const guessed = await post(owner, 'confirm', { token });
     assert.notEqual(guessed.body.posted, true, JSON.stringify(token));
   }
+  const dropped = await post(owner, 'confirm', { token: second.body.preview.token });
+  assert.equal(dropped.body.error, 'NOTHING_PENDING', 'a guessed code discards what was waiting');
   assert.equal(await invoices(owner), 0);
 });
 

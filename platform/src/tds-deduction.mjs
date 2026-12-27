@@ -1,3 +1,4 @@
+import { salaryPrivate } from './employees.mjs';
 import { tdsMonitor, rules } from './sprint-load.mjs';
 import { localToday, postingDate } from './dates.mjs';
 import { isPeriodLocked } from './period-lock.mjs';
@@ -201,6 +202,7 @@ export function recordTdsDeposit(state, args = {}) {
 
 export function tdsSummary(state) {
   const totals = balances(state);
+  const entries = salaryPrivate(state) ? (state.tdsEntries || []).filter((entry) => entry.section !== '192' && entry.kind !== 'salary') : (state.tdsEntries || []);
   const byMonth = new Map();
   for (const entry of state.tdsEntries || []) {
     if (entry.tds <= 0) continue;
@@ -233,7 +235,7 @@ export function tdsSummary(state) {
           filed: data ? data.filed : null,
         };
       })).sort((a, b) => a.quarter.localeCompare(b.quarter) || a.kind.localeCompare(b.kind)),
-      entries: [...(state.tdsEntries || [])].reverse().slice(0, 50),
+      entries: [...entries].reverse().slice(0, 50),
       deposits: [...(state.tdsDeposits || [])].reverse(),
     },
   };
