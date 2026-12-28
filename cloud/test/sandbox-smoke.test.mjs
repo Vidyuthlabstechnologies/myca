@@ -16,6 +16,7 @@ const KEYS = {
   MYCA_WAHA_URL: 'https://waha.myca.example',
   MYCA_WAHA_API_KEY: 'waha-key',
   NVIDIA_NIM_API_KEY: 'nvapi-smoke',
+  SARVAM_API_KEY: 'sarvam-smoke',
   MYCA_US_FILER_TEST_BASE_URL: 'https://sandbox.partner.example',
   MYCA_US_FILER_TEST_API_KEY: 'partner-key',
 };
@@ -42,6 +43,8 @@ function fakeSandboxes(seen) {
     if (u.hostname === 'api.sandbox.taxjar.com') return reply(200, { rate: { combined_rate: '0.1025' } });
     if (u.hostname === 'waha.myca.example') return reply(200, { name: 'default', status: 'WORKING' });
     if (u.hostname === 'integrate.api.nvidia.com') return reply(200, { data: [{ id: 'meta/llama' }] });
+    if (u.hostname === 'ifsc.razorpay.com') return reply(200, { BANK: 'HDFC Bank', BRANCH: 'Mumbai' });
+    if (u.hostname === 'api.sarvam.ai') return reply(200, { audios: [Buffer.from('RIFF$\0\0\0WAVEfmt ' + ' '.repeat(16) + 'data\0\0\0\0').toString('base64')] });
     if (u.hostname === 'sandbox.partner.example') return reply(200, { ok: true });
     return reply(404, {});
   };
@@ -52,7 +55,7 @@ test('every integration passes its sandbox smoke check against sandbox hosts onl
   const out = await runSmoke(KEYS, { fetchFn: fakeSandboxes(seen) });
   for (const r of out.results) assert.equal(r.status, 'passed', `${r.id}: ${r.detail}`);
   assert.equal(out.ok, true);
-  assert.deepEqual(out.results.map((r) => r.id), ['quicko', 'nic-einvoice-rcm', 'stripe', 'plaid', 'gusto', 'taxjar', 'waha', 'ai-model', 'us-filer']);
+  assert.deepEqual(out.results.map((r) => r.id), ['quicko', 'nic-einvoice-rcm', 'stripe', 'plaid', 'gusto', 'taxjar', 'waha', 'ai-model', 'ifsc', 'sarvam', 'us-filer']);
   const irn = seen.find((s) => s.path.endsWith('/e-invoice/tax-payer/invoice'));
   const payload = JSON.parse(irn.body);
   assert.equal(payload.TranDtls.RegRev, 'Y', 'the IRN request is a reverse charge self-invoice');
@@ -60,8 +63,9 @@ test('every integration passes its sandbox smoke check against sandbox hosts onl
 });
 
 test('without keys every check is skipped, not passed', async () => {
-  const out = await runSmoke({}, { fetchFn: async () => { throw new Error('nothing should be called'); } });
-  assert.ok(out.results.every((r) => r.status === 'skipped'));
+  const out = await runSmoke({}, { fetchFn: async (url) => { if (new URL(String(url)).hostname !== 'ifsc.razorpay.com') throw new Error('nothing but the keyless IFSC directory should be called'); return reply(200, { BANK: 'HDFC Bank' }); } });
+  assert.ok(out.results.filter((r) => r.id !== 'ifsc').every((r) => r.status === 'skipped'));
+  assert.equal(out.results.find((r) => r.id === 'ifsc').status, 'passed');
 });
 
 test('a live key anywhere stops the smoke run before anything is sent', async () => {

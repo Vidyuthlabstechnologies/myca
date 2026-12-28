@@ -8,6 +8,8 @@ const SANDBOX_HOSTS = new Set([
   'api.sandbox.taxjar.com',
   'sandbox.getpinwheel.com',
   'integrate.api.nvidia.com',
+  'api.sarvam.ai',
+  'ifsc.razorpay.com',
 ]);
 
 const PRODUCTION_HOSTS = new Set(['api.sandbox.co.in', 'production.plaid.com', 'development.plaid.com', 'api.gusto.com', 'api.taxjar.com', 'api.getpinwheel.com', 'einvoice1.gst.gov.in']);
@@ -160,6 +162,27 @@ export const CHECKS = [
       if (!res.ok) return { ok: false, detail: `HTTP ${res.status}` };
       const count = Array.isArray(data.data) ? data.data.length : 0;
       return count ? { ok: true, detail: `${count} models available` } : { ok: false, detail: 'no models listed' };
+    },
+  },
+  {
+    id: 'ifsc',
+    title: 'IFSC directory: look up a bank branch (free public directory, no key)',
+    needs: [],
+    async run({ fetch }) {
+      const res = await fetch('https://ifsc.razorpay.com/HDFC0000001');
+      const data = await json(res);
+      if (!res.ok) return { ok: false, detail: `HTTP ${res.status}` };
+      return data.BANK || data.BRANCH ? { ok: true, detail: `HDFC0000001 is ${data.BANK || 'a bank'}, ${data.BRANCH || 'branch given'}` } : { ok: false, detail: 'the directory answered without a bank name' };
+    },
+  },
+  {
+    id: 'sarvam',
+    title: 'Sarvam text to speech: make a short English clip for the Bahi guide',
+    needs: ['SARVAM_API_KEY'],
+    async run({ env, fetch }) {
+      const { speechReply } = await import('../../platform/src/speech.mjs');
+      const out = await speechReply({ lang: 'en', text: 'Welcome to MyCA.' }, { env, fetchImpl: fetch });
+      return out.ok ? { ok: true, detail: `${out.durationMs || '?'} ms of ${out.format} audio` } : { ok: false, detail: `speech failed: ${out.error}` };
     },
   },
   {
