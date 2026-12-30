@@ -11,8 +11,8 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
-  intl: ^0.20.2
-  rive: ^0.14.11
+  intl: ^0.20.3
+  rive: ^0.15.0
 
 dev_dependencies:
   flutter_test:
